@@ -1,0 +1,17 @@
+<!-- Sizes and spacing on a grid of 4. Colours are the theme brushes, which also have High Contrast variants. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:System;assembly=System.Runtime">
+    <s:Double x:Key="FontSizeCaption">12</s:Double>
+    <s:Double x:Key="FontSizeBody">14</s:Double>
+    <s:Double x:Key="FontSizeSection">15</s:Double>
+    <s:Double x:Key="FontSizeTitle">24</s:Double>
+    <CornerRadius x:Key="RadiusControl">4</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">8</CornerRadius>
+    <Thickness x:Key="PagePadding">24,8,24,24</Thickness>
+    <Thickness x:Key="CardPadding">16,12</Thickness>
+    <Thickness x:Key="SectionMargin">0,16,0,8</Thickness>
+    <s:Double x:Key="SidebarWidth">216</s:Double>
+    <s:Double x:Key="PageMaxWidth">760</s:Double>
+    <s:Double x:Key="LabelWidth">180</s:Double>
+</ResourceDictionary>

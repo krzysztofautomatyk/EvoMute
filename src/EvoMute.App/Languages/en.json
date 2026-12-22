@@ -151,5 +151,22 @@
   "Shortcut.Open": "Open EvoMute",
   "Shortcut.Invalid": "These keys cannot be used",
   "Shortcut.Duplicate": "Already used by another EvoMute shortcut",
-  "Shortcut.Taken": "Another program uses these keys"
+  "Shortcut.Taken": "Another program uses these keys",
+  "Section.Audio": "Audio and devices",
+  "Section.Automation": "Automation",
+  "Section.Diagnostics": "Diagnostics",
+  "Appearance": "Appearance",
+  "Theme": "Theme",
+  "Accent": "Accent color",
+  "Theme.System": "Like Windows",
+  "Theme.Light": "Light",
+  "Theme.Dark": "Dark",
+  "Accent.System": "Like Windows",
+  "Accent.Blue": "Blue",
+  "Accent.Green": "Green",
+  "Accent.Purple": "Purple",
+  "Accent.Orange": "Orange",
+  "About.Summary": "Mutes or lowers audio while you speak. Works without the Internet and records nothing.",
+  "About.More": "Licenses and details...",
+  "About.Logo": "EvoMute state icon"
 }

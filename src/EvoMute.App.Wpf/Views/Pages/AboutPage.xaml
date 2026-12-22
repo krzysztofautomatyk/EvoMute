@@ -1,0 +1,15 @@
+<UserControl x:Class="EvoMute.Desktop.Views.Pages.AboutPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:EvoMute.Desktop">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Style="{StaticResource PageBody}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text About}" />
+            <TextBlock FontSize="{StaticResource FontSizeTitle}" Text="EvoMute" />
+            <TextBlock Style="{StaticResource Note}" Text="{Binding Version}" />
+            <TextBlock Style="{StaticResource Note}" Text="{l:Text About.Summary}" />
+            <Button Content="{l:Text About.More}" Command="{Binding ShowAboutCommand}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

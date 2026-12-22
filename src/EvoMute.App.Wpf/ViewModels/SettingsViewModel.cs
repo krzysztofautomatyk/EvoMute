@@ -125,6 +125,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         Set(ShowBluetoothWarning, status.Microphone?.IsBluetooth == true, v => ShowBluetoothWarning = v, nameof(ShowBluetoothWarning));
         Set(SaveFailed, _settings.SaveFailed, v => SaveFailed = v, nameof(SaveFailed));
+        Set(PauseText, Strings.Get(status.Paused ? "Resume" : "Pause"), v => PauseText = v, nameof(PauseText));
+        var profile = Strings.Format("Profiles.Menu", ProfileRow.Label(_settings.Current.ActiveProfile));
+        Set(ProfileText, profile, v => ProfileText = v, nameof(ProfileText));
         var shortcuts = Enum.GetValues<ShortcutAction>().Select(Row).ToList();
         if (!shortcuts.SequenceEqual(Shortcuts))
         {
@@ -300,6 +303,37 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         set => Change(value, StartMinimized, s => s with { StartMinimized = value });
     }
 
+    public AppTheme Theme
+    {
+        get => Shown.Theme;
+        set => Change(value, Theme, s => s with { Theme = value });
+    }
+
+    public string AccentColor
+    {
+        get => Shown.AccentColor;
+        set => Change(value, AccentColor, s => s with { AccentColor = value });
+    }
+
+    public IReadOnlyList<Choice<AppTheme>> Themes { get; private set; } = [];
+
+    public IReadOnlyList<Choice<string>> Accents { get; private set; } = [];
+
+    public string PauseText { get; private set; } = "";
+
+    public string ProfileText { get; private set; } = "";
+
+    public string Version => ProductInfo.Version;
+
+    [RelayCommand]
+    private void TogglePause() => _tray.TogglePause();
+
+    [RelayCommand]
+    private void ShowAbout() => _actions.ShowAbout();
+
+    [RelayCommand]
+    private void OpenLogs() => _actions.OpenLogs();
+
     public bool ShowNotifications
     {
         get => Shown.ShowNotifications;
@@ -468,6 +502,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Outputs = Keep(Outputs, DeviceChoices(outputs, settings.OutputDeviceId));
         Triggers = Keep(Triggers, [.. Enum.GetValues<MuteTrigger>().Select(t => new Choice<MuteTrigger>(t, Strings.Get("Trigger." + t)))]);
         Modes = Keep(Modes, [.. Enum.GetValues<MuteMode>().Select(m => new Choice<MuteMode>(m, Strings.Get("Mode." + m)))]);
+
+        Themes = Keep(Themes, [.. Enum.GetValues<AppTheme>().Select(t => new Choice<AppTheme>(t, Strings.Get("Theme." + t)))]);
+        Accents = Keep(Accents,
+        [
+            new("", Strings.Get("Accent.System")),
+            new("#0078D4", Strings.Get("Accent.Blue")),
+            new("#107C10", Strings.Get("Accent.Green")),
+            new("#8764B8", Strings.Get("Accent.Purple")),
+            new("#C94F12", Strings.Get("Accent.Orange")),
+        ]);
 
         Strings.Load(Strings.UserFolder);
         Languages = Keep(Languages,

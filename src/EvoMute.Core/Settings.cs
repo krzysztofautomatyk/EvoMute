@@ -107,6 +107,8 @@ public sealed partial record AppSettings
         CallApplications = CleanNames(CallApplications),
         GlobalHotkey = GlobalHotkey?.Trim() ?? "",
         Shortcuts = CleanShortcuts(Shortcuts),
+        Theme = Enum.IsDefined(Theme) ? Theme : AppTheme.System,
+        AccentColor = CleanColor(AccentColor),
         Language = string.IsNullOrWhiteSpace(Language) ? "auto" : Language.Trim(),
     };
 

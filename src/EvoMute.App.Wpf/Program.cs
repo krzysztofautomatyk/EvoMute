@@ -34,25 +34,26 @@ internal static class Program
             var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.Resources.MergedDictionaries.Add(new ThemesDictionary());
             app.Resources.MergedDictionaries.Add(new ControlsDictionary());
-            ApplicationThemeManager.ApplySystemTheme();
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/EvoMute.Wpf;component/Themes/Styles.xaml"),
+            });
             app.DispatcherUnhandledException += (_, e) =>
             {
                 logger.LogError(e.Exception, "Unhandled UI exception");
                 e.Handled = true;
             };
-            // The tray menu comes from Windows Forms and follows the same theme.
-            System.Windows.Forms.Application.SetColorMode(System.Windows.Forms.SystemColorMode.System);
 
             var coordinator = services.GetRequiredService<ApplicationCoordinator>();
             var tray = services.GetRequiredService<TrayViewModel>();
             var ui = services.GetRequiredService<IUiDispatcher>();
-            var windows = new SettingsWindows(services, tray, ui);
+            using var windows = new SettingsWindows(services, tray, ui);
             using var icon = new TrayView(tray);
             using var events = new SystemEventsBridge(services.GetRequiredService<IEvoMuteController>());
 
-            tray.SettingsRequested += windows.Show;
-            tray.ApplicationsRequested += windows.ShowApplications;
-            tray.ProfilesRequested += windows.ShowProfiles;
+            tray.SettingsRequested += () => windows.Show();
+            tray.ApplicationsRequested += () => windows.Show(Section.Applications);
+            tray.ProfilesRequested += () => windows.Show(Section.Profiles);
             tray.ExitRequested += () =>
             {
                 windows.Close();
@@ -60,7 +61,7 @@ internal static class Program
                 coordinator.Dispose(); // restores audio before the message loop ends
                 app.Shutdown();
             };
-            instance.Listen(() => ui.Post(windows.Show), () => ui.Post(icon.Exit));
+            instance.Listen(() => ui.Post(() => windows.Show()), () => ui.Post(icon.Exit));
 
             tray.Refresh();
             coordinator.Start();

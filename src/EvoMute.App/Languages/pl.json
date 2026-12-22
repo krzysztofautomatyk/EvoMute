@@ -151,5 +151,22 @@
   "Shortcut.Open": "Otwórz EvoMute",
   "Shortcut.Invalid": "Tych klawiszy nie można użyć",
   "Shortcut.Duplicate": "Używa ich już inny skrót EvoMute",
-  "Shortcut.Taken": "Te klawisze zajął inny program"
+  "Shortcut.Taken": "Te klawisze zajął inny program",
+  "Section.Audio": "Dźwięk i urządzenia",
+  "Section.Automation": "Automatyka",
+  "Section.Diagnostics": "Diagnostyka",
+  "Appearance": "Wygląd",
+  "Theme": "Motyw",
+  "Accent": "Kolor akcentu",
+  "Theme.System": "Jak w Windows",
+  "Theme.Light": "Jasny",
+  "Theme.Dark": "Ciemny",
+  "Accent.System": "Jak w Windows",
+  "Accent.Blue": "Niebieski",
+  "Accent.Green": "Zielony",
+  "Accent.Purple": "Fioletowy",
+  "Accent.Orange": "Pomarańczowy",
+  "About.Summary": "Wycisza lub ścisza dźwięk, gdy mówisz. Działa bez Internetu i niczego nie nagrywa.",
+  "About.More": "Licencje i szczegóły...",
+  "About.Logo": "Ikona stanu EvoMute"
 }

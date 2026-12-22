@@ -1,0 +1,66 @@
+<UserControl x:Class="EvoMute.Desktop.Views.Pages.AudioPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:EvoMute.Desktop">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Style="{StaticResource PageBody}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text Section.Audio}" />
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text Devices}" />
+            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Microphone}">
+                <ComboBox ItemsSource="{Binding Microphones}" SelectedValuePath="Value"
+                          SelectedValue="{Binding MicrophoneId}" AutomationProperties.Name="{l:Text Microphone}" />
+            </HeaderedContentControl>
+            <TextBlock Style="{StaticResource Warning}" Text="{l:Text BluetoothWarning}"
+                       Visibility="{Binding ShowBluetoothWarning, Converter={StaticResource Visible}}" />
+            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Output}">
+                <ComboBox ItemsSource="{Binding Outputs}" SelectedValuePath="Value"
+                          SelectedValue="{Binding OutputId}" AutomationProperties.Name="{l:Text Output}" />
+            </HeaderedContentControl>
+            <TextBlock Style="{StaticResource Warning}" Text="{l:Text LoudspeakerWarning}"
+                       Visibility="{Binding ShowLoudspeakerWarning, Converter={StaticResource Visible}}" />
+            <StackPanel Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
+                <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Level}">
+                    <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" Height="8"
+                                 AutomationProperties.Name="{l:Text Level}" />
+                </HeaderedContentControl>
+                <HeaderedContentControl Style="{StaticResource Row}">
+                    <TextBlock Text="{Binding SpeechText}" />
+                </HeaderedContentControl>
+                <CheckBox Content="{l:Text OnlyInUse}" IsChecked="{Binding OnlyInUse}" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Note}" Text="{Binding TriggerHelp}" />
+
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text Muting}" />
+            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Mode}">
+                <ComboBox ItemsSource="{Binding Modes}" SelectedValuePath="Value" SelectedValue="{Binding Mode}"
+                          AutomationProperties.Name="{l:Text Mode}" />
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text MutedVolume}"
+                                    Visibility="{Binding ShowVolume, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding MutedVolume, StringFormat={}{0}%}" />
+                    <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                            Value="{Binding MutedVolume}" AutomationProperties.Name="{l:Text MutedVolume}" />
+                </DockPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Fade}"
+                                    Visibility="{Binding ShowFade, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Fade, StringFormat={}{0} ms}" />
+                    <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="1000" TickFrequency="50" SmallChange="50" LargeChange="100"
+                            Value="{Binding Fade}" AutomationProperties.Name="{l:Text Fade}" />
+                </DockPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Row}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="{l:Text AppRules.Open}" Command="{Binding OpenApplicationsCommand}" />
+                    <Button Content="{l:Text Profiles.Manage}" Command="{Binding OpenProfilesCommand}" Margin="8,0,0,0" />
+                </StackPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Row}">
+                <Button Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" />
+            </HeaderedContentControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
