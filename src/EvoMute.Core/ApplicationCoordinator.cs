@@ -24,6 +24,9 @@ public enum SuspendReason
     Sleep = 1,
     SessionEnding = 2,
     SwitchedAway = 4,
+
+    /// <summary>An application with a suspend rule runs.</summary>
+    Application = 8,
 }
 
 /// <summary>One mute period, for the settings window and the log.</summary>
@@ -44,7 +47,8 @@ public sealed record CoordinatorStatus(
     MuteMode Mode,
     MuteTrigger Trigger,
     IReadOnlyList<MuteEvent> RecentMutes,
-    bool InCall = false);
+    bool InCall = false,
+    string? SuspendedBy = null);
 
 /// <summary>Turns speech probabilities into a voiced/unvoiced decision with hysteresis.</summary>
 public static class SpeechGate
@@ -113,6 +117,10 @@ public sealed class ApplicationCoordinator : IDisposable
     private int _frameFill;
     private bool _capturing;
     private SuspendReason _suspendReasons;
+    private readonly IRunningApplications? _running;
+    private string? _suspendedBy;
+    private string? _publishedSuspendedBy;
+    private long _nextSuspendCheck;
     private bool _inCall;
     private IReadOnlyCollection<MicrophoneUser> _users = [];
     private MuteReason _publishedReason;
@@ -158,8 +166,10 @@ public sealed class ApplicationCoordinator : IDisposable
         IVoiceActivityDetector detector,
         VolumeController volume,
         SettingsService settings,
-        ILogger<ApplicationCoordinator> logger)
+        ILogger<ApplicationCoordinator> logger,
+        IRunningApplications? running = null)
     {
+        _running = running;
         _capture = capture;
         _devices = devices;
         _outputs = outputs;
@@ -203,7 +213,8 @@ public sealed class ApplicationCoordinator : IDisposable
         {
             _volume.Recover();
             UpdateUsers();
-            if (_settings.Enabled)
+            UpdateSuspendingApplication();
+            if (_settings.Enabled && !IsSuspended)
             {
                 Execute(_machine.Enable());
                 UpdateCapture();
@@ -243,21 +254,25 @@ public sealed class ApplicationCoordinator : IDisposable
     public void Suspend(SuspendReason reason)
     {
         var done = new ManualResetEventSlim(); // not disposed: the worker may signal it after the timeout
-        Post(() =>
-        {
-            _logger.LogInformation("Suspending: {Reason}", reason);
-            _suspendReasons |= reason;
-            _callMode = false;
-            Execute(_machine.Disable());
-            _volume.RestoreNow(); // before the microphone, whose driver may hang
-            done.Set();
-            StopCapture();
-        });
+        Post(() => SuspendNow(reason, done.Set));
         done.Wait(TimeSpan.FromSeconds(2));
     }
 
+    private void SuspendNow(SuspendReason reason, Action? restored = null)
+    {
+        _logger.LogInformation("Suspending: {Reason}", reason);
+        _suspendReasons |= reason;
+        _callMode = false;
+        Execute(_machine.Disable());
+        _volume.RestoreNow(); // before the microphone, whose driver may hang
+        restored?.Invoke();
+        StopCapture();
+    }
+
     /// <summary>Ends one reason; work continues when none is left.</summary>
-    public void Resume(SuspendReason reason) => Post(() =>
+    public void Resume(SuspendReason reason) => Post(() => ResumeNow(reason));
+
+    private void ResumeNow(SuspendReason reason)
     {
         if ((_suspendReasons & reason) == 0)
         {
@@ -272,7 +287,33 @@ public sealed class ApplicationCoordinator : IDisposable
             Execute(_machine.Enable());
             UpdateCapture();
         }
-    });
+    }
+
+    /// <summary>Suspends while an application with a suspend rule runs.</summary>
+    private void UpdateSuspendingApplication()
+    {
+        var suspending = _settings.Rules.Where(r => r is { Enabled: true, Policy: RulePolicy.Suspend }).ToList();
+        var found = suspending.Count == 0 || _running is null ? null : _running.GetNames()
+            .Where(n => ApplicationRules.Find(_settings.Rules, n)?.Policy == RulePolicy.Suspend)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+        _nextSuspendCheck = After(SuspendCheckInterval);
+        if (found == _suspendedBy)
+        {
+            return;
+        }
+
+        var was = _suspendedBy;
+        _suspendedBy = found;
+        if (was is null)
+        {
+            SuspendNow(SuspendReason.Application);
+        }
+        else if (found is null)
+        {
+            ResumeNow(SuspendReason.Application);
+        }
+    }
 
     public void Dispose()
     {
@@ -407,6 +448,11 @@ public sealed class ApplicationCoordinator : IDisposable
         {
             _testEnds = 0;
             Execute(_machine.ReleaseHold(MuteReason.Manual));
+        }
+
+        if (now >= _nextSuspendCheck)
+        {
+            UpdateSuspendingApplication();
         }
 
         UpdateUsers();
@@ -563,6 +609,8 @@ public sealed class ApplicationCoordinator : IDisposable
     /// <summary>After this time in call mode the user is told why there is no sound.</summary>
     public TimeSpan LongMuteTime { get; init; } = TimeSpan.FromMinutes(10);
 
+    public TimeSpan SuspendCheckInterval { get; init; } = TimeSpan.FromSeconds(2);
+
     /// <summary>How long to wait for music mode after the microphone was released. Some headsets get stuck.</summary>
     public TimeSpan CallModeTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -717,10 +765,14 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         UpdateCapture();
+        if (!previous.Rules.SequenceEqual(settings.Rules))
+        {
+            UpdateSuspendingApplication();
+        }
     }
 
     private static bool Equivalent(MuteOptions a, MuteOptions b) =>
-        a with { Excluded = b.Excluded } == b && a.Excluded.SequenceEqual(b.Excluded);
+        a with { Rules = b.Rules } == b && a.Rules.SequenceEqual(b.Rules);
 
     /// <summary>Makes the open microphone match the settings and the devices present.</summary>
     private void UpdateCapture()
@@ -880,9 +932,10 @@ public sealed class ApplicationCoordinator : IDisposable
             : _machine.Reason == MuteReason.HeadsetCallMode && DateTimeOffset.Now - _currentMute?.Start > LongMuteTime ? StatusProblem.LongMute
             : StatusProblem.None;
         _status = new CoordinatorStatus(
-            _machine.State, _machine.Reason, problem, _microphone, _level, _probability, _voiced, _settings.MuteMode, _settings.Trigger, _recentMutes, _inCall);
+            _machine.State, _machine.Reason, problem, _microphone, _level, _probability, _voiced, _settings.MuteMode, _settings.Trigger, _recentMutes, _inCall,
+            _settings.Enabled ? _suspendedBy : null);
         if (_machine.State == _publishedState && problem == _publishedProblem
-            && _machine.Reason == _publishedReason && _inCall == _publishedInCall)
+            && _machine.Reason == _publishedReason && _inCall == _publishedInCall && _status.SuspendedBy == _publishedSuspendedBy)
         {
             return;
         }
@@ -892,6 +945,7 @@ public sealed class ApplicationCoordinator : IDisposable
         _publishedProblem = problem;
         _publishedReason = _machine.Reason;
         _publishedInCall = _inCall;
+        _publishedSuspendedBy = _status.SuspendedBy;
         StateChanged?.Invoke(_status);
     }
 }

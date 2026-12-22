@@ -123,6 +123,7 @@ internal static class Program
         .AddSingleton<IAudioCapture, AudioCaptureService>()
         .AddSingleton<IVoiceActivityDetector, SileroVoiceActivityDetector>()
         .AddSingleton<VolumeController>()
+        .AddSingleton<IRunningApplications, RunningApplications>()
         .AddSingleton<ApplicationCoordinator>()
         .AddSingleton<StartupManager>()
         .AddSingleton<TrayIconController>()

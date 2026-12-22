@@ -92,6 +92,8 @@ internal sealed class FakeOutputs : IAudioOutputs
 
         public bool Muted { get; set; }
 
+        public float Volume { get; set; } = 1;
+
         public void Dispose()
         {
         }

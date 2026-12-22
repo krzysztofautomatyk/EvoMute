@@ -310,8 +310,9 @@ internal sealed class TrayIconController : ApplicationContext
         }
     }
 
-    public static string StatusText(CoordinatorStatus status) =>
-        Strings.Get(status.Reason == MuteReason.Manual ? "State.ManualMuted"
+    public static string StatusText(CoordinatorStatus status) => status is { State: EvoMuteState.Disabled, SuspendedBy: { } application }
+        ? Strings.Format("State.Suspended", application)
+        : Strings.Get(status.Reason == MuteReason.Manual ? "State.ManualMuted"
             : status.Reason == MuteReason.HeadsetCallMode ? "State.CallMuted"
             : status is { State: EvoMuteState.Standby, InCall: true } ? "State.InCall"
             : status is { State: EvoMuteState.Standby, Trigger: MuteTrigger.HeadsetCallMode } ? "State.CallStandby"

@@ -23,7 +23,11 @@ public sealed class VolumeControllerTests : IDisposable
 
     private static MuteOptions Duck { get; } = Silence with { Mode = MuteMode.AudioDucking, DuckPercent = 20 };
 
-    private static MuteOptions Apps { get; } = Silence with { Mode = MuteMode.ApplicationMuting, Excluded = ["VLC"] };
+    private static MuteOptions Apps { get; } = Silence with
+    {
+        Mode = MuteMode.ApplicationMuting,
+        Rules = [new ApplicationRule { Application = "VLC", Policy = RulePolicy.Exclude }],
+    };
 
     public void Dispose() => Directory.Delete(_directory, true);
 
@@ -723,6 +727,18 @@ internal sealed class FakeSession(string application, string instanceId) : IAudi
     public string Application => application;
 
     public bool Muted { get; set; }
+
+    public Action? BeforeVolume { get; set; }
+
+    public float Volume
+    {
+        get;
+        set
+        {
+            BeforeVolume?.Invoke();
+            field = value;
+        }
+    } = 1;
 
     public void Dispose()
     {

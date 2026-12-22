@@ -85,6 +85,7 @@
   "State.CallStandby": "Ready - waiting until the headset microphone is used",
   "State.CallMuted": "Headset microphone in use - audio muted",
   "Activity.CallMode": "{0}  {1} s  headset microphone in use",
+  "State.Suspended": "Paused while {0} is running",
   "State.InCall": "Call in progress - not muting",
   "Problem.LongMute": "Audio has been muted for over 10 minutes because an application is using the headset microphone. Click here to restore it.",
   "LoudspeakerWarning": "Made for headphones. With loudspeakers, voices in the music can reach the microphone and mute it again and again.",

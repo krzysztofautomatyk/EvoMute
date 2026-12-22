@@ -14,6 +14,7 @@ public sealed class CoordinatorTests : IDisposable
     private readonly FakeDevices _devices = new();
     private readonly SettingsService _settings;
     private readonly ApplicationCoordinator _coordinator;
+    private readonly FakeRunning _running = new();
 
     public CoordinatorTests()
     {
@@ -24,8 +25,9 @@ public sealed class CoordinatorTests : IDisposable
         _coordinator = new ApplicationCoordinator(
             _capture, _devices, _outputs, new FakeDetector(),
             new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance),
-            _settings, NullLogger<ApplicationCoordinator>.Instance)
+            _settings, NullLogger<ApplicationCoordinator>.Instance, _running)
         {
+            SuspendCheckInterval = TimeSpan.FromMilliseconds(50),
             CallModeTimeout = TimeSpan.FromSeconds(2.5),
             LongMuteTime = TimeSpan.FromSeconds(4),
         };
@@ -59,6 +61,99 @@ public sealed class CoordinatorTests : IDisposable
         WaitFor(EvoMuteState.Listening);
         Assert.False(_headphones.Muted);
         Assert.Equal(0.5f, _headphones.Volume);
+    }
+
+    private void SuspendFor(string application) =>
+        _settings.Update(s => s with { Rules = [new ApplicationRule { Application = application, Policy = RulePolicy.Suspend }] });
+
+    [Fact]
+    public void A_suspending_application_restores_audio_and_stops_everything_until_it_ends()
+    {
+        SuspendFor("game");
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+
+        _running.Names = ["game"];
+
+        WaitUntil(() => _coordinator.Status is { State: EvoMuteState.Disabled, SuspendedBy: "game" }, "suspension");
+        WaitUntil(() => _capture.OpenDevice == "", "the microphone to close");
+        Assert.False(_headphones.Muted);
+        Speak(5);
+        Thread.Sleep(200);
+        Assert.False(_headphones.Muted);
+
+        _running.Names = [];
+        WaitFor(EvoMuteState.Listening);
+        Assert.Null(_coordinator.Status.SuspendedBy);
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+    }
+
+    [Fact]
+    public void A_new_suspend_rule_applies_to_a_running_application_and_its_removal_ends_it()
+    {
+        _running.Names = ["game"];
+        SuspendFor("ga*");
+        WaitFor(EvoMuteState.Disabled);
+
+        _settings.Update(s => s with { Rules = [] });
+
+        WaitFor(EvoMuteState.Listening);
+    }
+
+    [Fact]
+    public void Processes_are_not_listed_without_a_suspend_rule()
+    {
+        Thread.Sleep(700);
+        Assert.Equal(0, _running.Calls);
+    }
+
+    [Fact]
+    public void Turning_EvoMute_off_wins_over_the_end_of_a_suspension()
+    {
+        SuspendFor("game");
+        _running.Names = ["game"];
+        WaitUntil(() => _coordinator.Status.SuspendedBy == "game", "suspension");
+
+        _settings.Update(s => s with { Enabled = false });
+        _running.Names = [];
+        WaitUntil(() => _coordinator.Status.SuspendedBy is null, "the game to be gone");
+        Thread.Sleep(200);
+
+        Assert.Equal(EvoMuteState.Disabled, _coordinator.Status.State);
+    }
+
+    [Fact]
+    public void A_suspension_outlasts_a_sleep()
+    {
+        SuspendFor("game");
+        _running.Names = ["game"];
+        WaitUntil(() => _coordinator.Status.SuspendedBy == "game", "suspension");
+
+        _coordinator.Suspend(SuspendReason.Sleep);
+        _coordinator.Resume(SuspendReason.Sleep);
+        Thread.Sleep(200);
+
+        Assert.Equal(EvoMuteState.Disabled, _coordinator.Status.State);
+    }
+
+    private sealed class FakeRunning : IRunningApplications
+    {
+        private volatile string[] _names = [];
+        private int _calls;
+
+        public string[] Names
+        {
+            set => _names = value;
+        }
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public IReadOnlyCollection<string> GetNames()
+        {
+            Interlocked.Increment(ref _calls);
+            return _names;
+        }
     }
 
     [Fact]

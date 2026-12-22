@@ -191,6 +191,12 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
             set => Marshal.ThrowExceptionForHR(((ISimpleAudioVolume)_control).SetMute(value, Com.EventContext));
         }
 
+        public float Volume
+        {
+            get => ((ISimpleAudioVolume)_control).GetMasterVolume();
+            set => ((ISimpleAudioVolume)_control).SetMasterVolume(Math.Clamp(value, 0, 1), Com.EventContext);
+        }
+
         /// <summary>Returns null for sessions whose process has already ended.</summary>
         public static Session? TryCreate(IAudioSessionControl2 control)
         {

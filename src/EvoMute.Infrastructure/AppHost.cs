@@ -124,6 +124,7 @@ public static class AppHost
         .AddSingleton<IAudioCapture, AudioCaptureService>()
         .AddSingleton<IVoiceActivityDetector, SileroVoiceActivityDetector>()
         .AddSingleton<VolumeController>()
+        .AddSingleton<IRunningApplications, RunningApplications>()
         .AddSingleton<ApplicationCoordinator>()
         .AddSingleton<IEvoMuteController, CoordinatorController>()
         .AddSingleton<StartupManager>()

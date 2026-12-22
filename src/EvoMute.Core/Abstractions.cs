@@ -95,6 +95,9 @@ public interface IAudioSession : IDisposable
     string Application { get; }
 
     bool Muted { get; set; }
+
+    /// <summary>0..1, relative to the volume of the output. Windows stores it per application, like the mute.</summary>
+    float Volume { get; set; }
 }
 
 public interface IAudioOutputs
@@ -109,6 +112,12 @@ public interface IAudioOutputs
     IAudioEndpoint? OpenEndpoint(string id);
 
     IReadOnlyList<IAudioSession> OpenSessions(string endpointId);
+}
+
+/// <summary>The programs that run at this moment, as process names without ".exe".</summary>
+public interface IRunningApplications
+{
+    IReadOnlyCollection<string> GetNames();
 }
 
 public static class KnownApplications

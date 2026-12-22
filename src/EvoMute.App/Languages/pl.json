@@ -85,6 +85,7 @@
   "State.CallStandby": "Gotowy - czekam na użycie mikrofonu słuchawek",
   "State.CallMuted": "Mikrofon słuchawek w użyciu - dźwięk wyciszony",
   "Activity.CallMode": "{0}  {1} s  mikrofon słuchawek w użyciu",
+  "State.Suspended": "Wstrzymane, dopóki działa {0}",
   "State.InCall": "Trwa rozmowa - nie wyciszam",
   "Problem.LongMute": "Dźwięk jest wyciszony od ponad 10 minut, bo program używa mikrofonu słuchawek. Kliknij tutaj, aby go przywrócić.",
   "LoudspeakerWarning": "Program jest do słuchawek. Przy głośnikach głosy z muzyki mogą trafiać do mikrofonu i co chwilę ją wyciszać.",

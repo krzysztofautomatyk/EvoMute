@@ -92,10 +92,10 @@ public sealed class RecoveryJournal(string path, ILogger<RecoveryJournal> logger
     }
 }
 
-public sealed record MuteOptions(string OutputDeviceId, MuteMode Mode, int DuckPercent, IReadOnlyList<string> Excluded)
+public sealed record MuteOptions(string OutputDeviceId, MuteMode Mode, int DuckPercent, IReadOnlyList<ApplicationRule> Rules)
 {
     public static MuteOptions From(AppSettings s) =>
-        new(s.OutputDeviceId, s.MuteMode, s.MutedVolumePercent, s.ExcludedApplications);
+        new(s.OutputDeviceId, s.MuteMode, s.MutedVolumePercent, s.Rules);
 }
 
 /// <summary>
@@ -223,7 +223,7 @@ public sealed class VolumeController
             {
                 try
                 {
-                    if (options.Mode != MuteMode.ApplicationMuting)
+                    if (!ApplicationRules.NeedSessions(options.Rules, options.Mode))
                     {
                         PlanEndpoint(endpoint, options, apply);
                         continue;
@@ -443,7 +443,15 @@ public sealed class VolumeController
                 return false; // Windows may remember the mute; undo it when the application returns
             }
 
-            if (match.Muted || !entry.Confirmed)
+            if (!entry.AppliedMute)
+            {
+                // A level we did not set is the user's; a mute they added stays in any case.
+                if (IsOurVolume(match.Volume, entry))
+                {
+                    match.Volume = entry.PriorVolume;
+                }
+            }
+            else if (match.Muted || !entry.Confirmed)
             {
                 match.Muted = entry.PriorMute;
             }
@@ -568,33 +576,46 @@ public sealed class VolumeController
             if (existing.ApplyFailed)
             {
                 apply.Add((existing, () => ApplySession(session, existing)));
+                return;
             }
-            else
+
+            if (existing.AppliedMute)
             {
                 ReleaseIfUserUnmuted(existing, session.Muted);
-                if (!_entries.Contains(existing))
-                {
-                    ForgetEndedSessions(existing, alive);
-                }
+            }
+            else if (existing.Confirmed && !IsOurVolume(session.Volume, existing))
+            {
+                _entries.Remove(existing); // the user chose another level
+                _released = true;
+            }
+
+            if (!_entries.Contains(existing))
+            {
+                ForgetEndedSessions(existing, alive);
             }
 
             return;
         }
 
         if (!_seen.Add(session.InstanceId)
-            || options.Excluded.Contains(session.Application, StringComparer.OrdinalIgnoreCase))
+            || ApplicationRules.Change(options.Rules, session.Application, options.Mode, options.DuckPercent) is not { } change)
         {
             return;
         }
 
+        if ((change.Mute ? PlanSessionMute(session, deviceId) : PlanSessionVolume(session, deviceId, change)) is { } entry)
+        {
+            _entries.Add(entry);
+            apply.Add((entry, () => ApplySession(session, entry)));
+        }
+    }
+
+    private MuteEntry? PlanSessionMute(IAudioSession session, string deviceId)
+    {
         // A new process of an application we muted starts muted, because Windows remembers it per application.
-        var inherited = _extending && session.Muted && _entries.Exists(e => e.SessionPersistentId == session.PersistentId);
-        if (session.Muted && !inherited)
-        {
-            return;
-        }
-
-        var entry = new MuteEntry
+        var inherited = _extending && session.Muted
+            && _entries.Exists(e => e.AppliedMute && e.SessionPersistentId == session.PersistentId);
+        return session.Muted && !inherited ? null : new MuteEntry
         {
             DeviceId = deviceId,
             SessionInstanceId = session.InstanceId,
@@ -602,14 +623,44 @@ public sealed class VolumeController
             AppliedMute = true,
             CreatedUtc = DateTimeOffset.UtcNow,
         };
-        _entries.Add(entry);
-        apply.Add((entry, () => ApplySession(session, entry)));
+    }
+
+    private MuteEntry? PlanSessionVolume(IAudioSession session, string deviceId, SessionChange change)
+    {
+        if (session.Muted)
+        {
+            return null; // muted by the user, nothing to do and nothing to undo
+        }
+
+        // Windows stores the level per application: a new or a sibling session may already carry our lowered one.
+        var current = session.Volume;
+        var prior = _entries.Find(e => !e.AppliedMute && e.SessionPersistentId == session.PersistentId && IsOurVolume(current, e))
+            ?.PriorVolume ?? current;
+        var target = change.Relative ? prior * change.Percent / 100f : Math.Min(prior, change.Percent / 100f);
+        return prior - target <= Tolerance ? null : new MuteEntry
+        {
+            DeviceId = deviceId,
+            SessionInstanceId = session.InstanceId,
+            SessionPersistentId = session.PersistentId,
+            PriorVolume = prior,
+            AppliedVolume = target,
+            CreatedUtc = DateTimeOffset.UtcNow,
+        };
     }
 
     private static void ApplySession(IAudioSession session, MuteEntry entry)
     {
-        session.Muted = true;
-        entry.Confirmed = session.Muted;
+        if (entry.AppliedMute)
+        {
+            session.Muted = true;
+            entry.Confirmed = session.Muted;
+        }
+        else
+        {
+            session.Volume = entry.AppliedVolume;
+            entry.LastWritten = session.Volume;
+            entry.Confirmed = IsOurVolume(entry.LastWritten.Value, entry);
+        }
     }
 
     private void StartFades()
