@@ -20,7 +20,7 @@ public enum MuteTrigger
 public sealed record AppSettings
 {
     public const string DefaultDevice = "default";
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>Version 1 files (1.0.0) have no such value and are upgraded in <see cref="Normalize"/>.</summary>
     public int SettingsVersion { get; init; } = 1;
@@ -52,7 +52,20 @@ public sealed record AppSettings
     /// <summary>Do nothing while one of <see cref="CallApplications"/> records, or the other person would be muted too.</summary>
     public bool PauseDuringCalls { get; init; } = true;
     public IReadOnlyList<string> CallApplications { get; init; } = KnownApplications.Calls;
-    public IReadOnlyList<string> ExcludedApplications { get; init; } = [];
+    public IReadOnlyList<ApplicationRule> Rules { get; init; } = [];
+
+    /// <summary>The names with an <see cref="RulePolicy.Exclude"/> rule. Setting it replaces those rules.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> ExcludedApplications
+    {
+        get => [.. Rules.Where(r => r is { Policy: RulePolicy.Exclude, Enabled: true }).Select(r => r.Application)];
+        init => Rules = WithExcluded(Rules.Where(r => r.Policy != RulePolicy.Exclude), value);
+    }
+
+    /// <summary>The list of versions 1 and 2, only read; <see cref="Normalize"/> turns it into rules.</summary>
+    [JsonPropertyName("excludedApplications")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? LegacyExcluded { get; init; }
     public string GlobalHotkey { get; init; } = "Ctrl+Alt+M";
 
     /// <summary>"auto" or the code of a language file, such as "pl".</summary>
@@ -75,11 +88,23 @@ public sealed record AppSettings
         SpeechReleaseMs = Math.Clamp(SpeechReleaseMs, 100, 10_000),
         MutedVolumePercent = Math.Clamp(MutedVolumePercent, 0, 100),
         RestoreFadeMs = Math.Clamp(RestoreFadeMs, 0, 3000),
-        ExcludedApplications = CleanNames(ExcludedApplications),
+        Rules = ApplicationRules.Clean(LegacyExcluded is null ? Rules : WithExcluded(Rules, LegacyExcluded)),
+        LegacyExcluded = null,
         CallApplications = CleanNames(CallApplications),
         GlobalHotkey = GlobalHotkey?.Trim() ?? "",
         Language = string.IsNullOrWhiteSpace(Language) ? "auto" : Language.Trim(),
     };
+
+    // An excluded name replaces any other rule with exactly that name.
+    private static ApplicationRule[] WithExcluded(IEnumerable<ApplicationRule> rules, IReadOnlyList<string>? names)
+    {
+        var excluded = CleanNames(names);
+        return
+        [
+            .. rules.Where(r => !excluded.Contains(ApplicationRules.CleanName(r.Application), StringComparer.OrdinalIgnoreCase)),
+            .. excluded.Select(n => new ApplicationRule { Application = n, Policy = RulePolicy.Exclude }),
+        ];
+    }
 
     private static string[] CleanNames(IReadOnlyList<string>? names) =>
     [
