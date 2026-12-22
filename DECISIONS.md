@@ -139,8 +139,8 @@ application that starts while you speak is heard until it is found, and a progra
 Windows stores the level of a session per application, like its mute. The journal therefore keeps the original level until
 the application is back, and a level you set yourself is never overwritten.
 
-"Suspend" is not a rule about sound: while such a program runs, automation stops as during sleep. Commands you give yourself,
-such as "Mute now", still work. Program names are read every 2 s, only when such a rule exists.
+"Suspend" is not a rule about sound: while such a program runs, EvoMute stops as during sleep and changes no audio, also not
+on "Mute now" or the test button; a manual mute ends when the program starts. Program names are read every 2 s, only when such a rule exists.
 
 Conflicts between rules: higher priority, then a name over a pattern, then the longer pattern, then the policy that does less.
 "Custom" lowers relative to the own level of the application. Delays and fades per rule, foreground-only rules and profiles

@@ -223,8 +223,14 @@ public sealed class ApplicationCoordinator : IDisposable
         _worker.Start();
     }
 
+    /// <summary>Does nothing while suspended: then no audio is changed, also not on command.</summary>
     public void MuteNow() => Post(() =>
     {
+        if (IsSuspended)
+        {
+            return;
+        }
+
         _testEnds = 0;
         Execute(_machine.Hold(MuteReason.Manual));
     });
@@ -241,9 +247,9 @@ public sealed class ApplicationCoordinator : IDisposable
 
     public void TestMute(TimeSpan duration) => Post(() =>
     {
-        if (_machine.Reason == MuteReason.Manual)
+        if (IsSuspended || _machine.Reason == MuteReason.Manual)
         {
-            return; // already muted by command; the test must not end that
+            return; // suspended, or already muted by command; the test must not end that
         }
 
         Execute(_machine.Hold(MuteReason.Manual));
@@ -741,6 +747,10 @@ public sealed class ApplicationCoordinator : IDisposable
         _settings = settings;
         _machine.ActivationMs = settings.SpeechActivationMs;
         _machine.ReleaseMs = settings.SpeechReleaseMs;
+        if (!previous.Rules.SequenceEqual(settings.Rules))
+        {
+            UpdateSuspendingApplication();
+        }
 
         if (_volume.IsActive && !Equivalent(MuteOptions.From(previous), MuteOptions.From(settings)))
         {
@@ -765,10 +775,6 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         UpdateCapture();
-        if (!previous.Rules.SequenceEqual(settings.Rules))
-        {
-            UpdateSuspendingApplication();
-        }
     }
 
     private static bool Equivalent(MuteOptions a, MuteOptions b) =>

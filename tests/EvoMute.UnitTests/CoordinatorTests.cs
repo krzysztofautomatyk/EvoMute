@@ -137,6 +137,27 @@ public sealed class CoordinatorTests : IDisposable
         Assert.Equal(EvoMuteState.Disabled, _coordinator.Status.State);
     }
 
+    [Fact]
+    public void A_suspending_application_ends_a_manual_mute_and_no_command_mutes_while_it_runs()
+    {
+        SuspendFor("game");
+        _coordinator.MuteNow();
+        WaitFor(EvoMuteState.Muted);
+
+        _running.Names = ["game"];
+
+        WaitUntil(() => _coordinator.Status is { State: EvoMuteState.Disabled, SuspendedBy: "game" }, "suspension");
+        Assert.False(_headphones.Muted);
+        _coordinator.MuteNow();
+        _coordinator.TestMute(TimeSpan.FromSeconds(5));
+        _settings.Update(s => s with { Enabled = false });
+        _coordinator.MuteNow();
+        _settings.Update(s => s with { Enabled = true });
+        Thread.Sleep(300);
+        Assert.False(_headphones.Muted);
+        Assert.Equal((EvoMuteState.Disabled, "game"), (_coordinator.Status.State, _coordinator.Status.SuspendedBy));
+    }
+
     private sealed class FakeRunning : IRunningApplications
     {
         private volatile string[] _names = [];
