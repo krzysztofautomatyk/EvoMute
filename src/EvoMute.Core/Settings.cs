@@ -17,7 +17,7 @@ public enum MuteTrigger
     HeadsetCallMode,
 }
 
-public sealed record AppSettings
+public sealed partial record AppSettings
 {
     public const string DefaultDevice = "default";
     public const int CurrentVersion = 3;
@@ -72,7 +72,21 @@ public sealed record AppSettings
     public string Language { get; init; } = "auto";
 
     /// <summary>Returns a copy in which every hand-edited value is inside its supported range.</summary>
-    public AppSettings Normalize() => this with
+    public AppSettings Normalize()
+    {
+        var profiles = CleanProfiles(Profiles);
+        string Existing(string? name) =>
+            profiles.FirstOrDefault(p => p.Name.Equals(name?.Trim(), StringComparison.OrdinalIgnoreCase))?.Name ?? Profile.Default;
+
+        return NormalizeValues() with
+        {
+            Profiles = profiles,
+            ActiveProfile = Existing(ActiveProfile),
+            DefaultProfile = Existing(DefaultProfile),
+        };
+    }
+
+    internal AppSettings NormalizeValues() => this with
     {
         MicrophoneDeviceId = string.IsNullOrWhiteSpace(MicrophoneDeviceId) ? DefaultDevice : MicrophoneDeviceId,
         OutputDeviceId = string.IsNullOrWhiteSpace(OutputDeviceId) ? DefaultDevice : OutputDeviceId,
@@ -137,6 +151,7 @@ public sealed record AppSettings
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(JournalDocument))]
+[JsonSerializable(typeof(ProfileDocument))]
 internal sealed partial class CoreJsonContext : JsonSerializerContext;
 
 public static class AtomicFile
