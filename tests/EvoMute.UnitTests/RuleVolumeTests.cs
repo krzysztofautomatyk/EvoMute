@@ -140,6 +140,21 @@ public sealed class RuleVolumeTests : IDisposable
     }
 
     [Fact]
+    public void A_session_that_could_not_be_read_is_handled_later_and_does_not_hold_back_the_others()
+    {
+        _music.BeforeRead = () => throw new COMException();
+        _controller.Mute(Options(Rule("game", RulePolicy.Exclude)));
+        _music.BeforeRead = null;
+        Assert.True(_browser.Muted);
+
+        _controller.Refresh();
+
+        Assert.True(_music.Muted);
+        _controller.RestoreNow();
+        Assert.False(_music.Muted);
+    }
+
+    [Fact]
     public void The_global_lowering_applies_per_session_next_to_an_exclusion()
     {
         _controller.Mute(Options(Rule("game", RulePolicy.Exclude)) with { Mode = MuteMode.AudioDucking, DuckPercent = 25 });

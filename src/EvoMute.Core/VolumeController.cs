@@ -237,7 +237,14 @@ public sealed class VolumeController
                     var alive = sessions.Where(s => s.DeviceId == endpoint.Id).Select(s => s.Session).ToList();
                     foreach (var session in alive)
                     {
-                        PlanSession(session, endpoint.Id, options, alive, apply);
+                        try
+                        {
+                            PlanSession(session, endpoint.Id, options, alive, apply);
+                        }
+                        catch (COMException e)
+                        {
+                            _logger.LogWarning("An application could not be read (0x{Code:X8}); trying again", e.HResult);
+                        }
                     }
                 }
                 catch (COMException e)
@@ -633,13 +640,15 @@ public sealed class VolumeController
             return;
         }
 
-        if (!_seen.Add(session.InstanceId)
+        if (_seen.Contains(session.InstanceId)
             || ApplicationRules.Change(options.Rules, session.Application, options.Mode, options.DuckPercent) is not { } change)
         {
             return;
         }
 
-        if ((change.Mute ? PlanSessionMute(session, deviceId) : PlanSessionVolume(session, deviceId, change)) is { } entry)
+        var entry = change.Mute ? PlanSessionMute(session, deviceId) : PlanSessionVolume(session, deviceId, change);
+        _seen.Add(session.InstanceId); // only now: a session that could not be read is looked at again
+        if (entry is not null)
         {
             _entries.Add(entry);
             apply.Add((entry, () => ApplySession(session, entry)));

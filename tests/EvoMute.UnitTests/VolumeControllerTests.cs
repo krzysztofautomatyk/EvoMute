@@ -726,7 +726,17 @@ internal sealed class FakeSession(string application, string instanceId) : IAudi
 
     public string Application => application;
 
-    public bool Muted { get; set; }
+    public Action? BeforeRead { get; set; }
+
+    public bool Muted
+    {
+        get
+        {
+            BeforeRead?.Invoke();
+            return field;
+        }
+        set;
+    }
 
     public Action? BeforeVolume { get; set; }
 
