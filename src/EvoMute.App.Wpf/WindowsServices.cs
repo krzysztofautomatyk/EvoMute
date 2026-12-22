@@ -1,3 +1,4 @@
+using EvoMute.Core;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
@@ -83,11 +84,13 @@ internal sealed class WindowsHotkey : IGlobalHotkey, IDisposable
 {
     private readonly HotkeyWindow _window = new();
 
-    public WindowsHotkey() => _window.Pressed += () => Pressed?.Invoke();
+    public WindowsHotkey() => _window.Pressed += action => Pressed?.Invoke(action);
 
-    public event Action? Pressed;
+    public event Action<ShortcutAction>? Pressed;
 
-    public bool Register(string text) => _window.Register(text);
+    public IReadOnlyDictionary<ShortcutAction, ShortcutState> Apply(AppSettings settings) => _window.Apply(settings);
+
+    public void Release() => _window.Release();
 
     public void Dispose() => _window.Dispose();
 }

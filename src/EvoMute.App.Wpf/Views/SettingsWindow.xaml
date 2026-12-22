@@ -191,13 +191,26 @@
                         <CheckBox Content="{l:Text StartWithWindows}" IsChecked="{Binding StartWithWindows}" />
                         <CheckBox Content="{l:Text StartMinimized}" IsChecked="{Binding StartMinimized}" />
                         <CheckBox Content="{l:Text Notifications}" IsChecked="{Binding ShowNotifications}" />
-                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Hotkey}">
-                            <TextBox Text="{Binding Hotkey, Mode=OneWay}" IsReadOnly="True" PreviewKeyDown="OnHotkeyKeyDown"
-                                     AutomationProperties.Name="{l:Text Hotkey}" AutomationProperties.HelpText="{l:Text HotkeyHelp}" />
-                        </HeaderedContentControl>
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Shortcuts}" />
+                        <ItemsControl ItemsSource="{Binding Shortcuts}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <HeaderedContentControl Style="{StaticResource Row}" Header="{Binding Label}">
+                                            <TextBox Text="{Binding Keys, Mode=OneWay}" IsReadOnly="True" Tag="{Binding Action}"
+                                                     PreviewKeyDown="OnHotkeyKeyDown" GotKeyboardFocus="OnHotkeyFocused"
+                                                     LostKeyboardFocus="OnHotkeyLeft"
+                                                     AutomationProperties.Name="{Binding Label}"
+                                                     AutomationProperties.HelpText="{l:Text HotkeyHelp}" />
+                                        </HeaderedContentControl>
+                                        <TextBlock Style="{StaticResource Problem}" Text="{Binding Problem}"
+                                                   Visibility="{Binding HasProblem, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Style="{StaticResource Note}" Text="{l:Text HotkeyHelp}" />
-                        <TextBlock Style="{StaticResource Problem}" Text="{l:Text HotkeyFailed}"
-                                   Visibility="{Binding HotkeyFailed, Converter={StaticResource Visible}}" />
+                        <Button Content="{l:Text Shortcuts.Reset}" Command="{Binding ResetShortcutsCommand}" />
                         <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Language}">
                             <ComboBox ItemsSource="{Binding Languages}" SelectedValuePath="Value" SelectedValue="{Binding Language}"
                                       AutomationProperties.Name="{l:Text Language}" />

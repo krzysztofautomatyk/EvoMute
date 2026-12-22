@@ -137,5 +137,19 @@
   "Profile.Gaming": "Gaming",
   "Profile.Work": "Work",
   "Profile.Meetings": "Meetings",
-  "Profile.Streaming": "Streaming"
+  "Profile.Streaming": "Streaming",
+  "Pause": "Pause",
+  "Resume": "Resume",
+  "State.Paused": "Paused",
+  "Shortcuts": "Keyboard shortcuts",
+  "Shortcuts.Reset": "Reset shortcuts",
+  "Shortcut.Toggle": "Enable or disable",
+  "Shortcut.PauseResume": "Pause or resume",
+  "Shortcut.EmergencyRestore": "Restore audio and pause",
+  "Shortcut.NextProfile": "Next profile",
+  "Shortcut.PreviousProfile": "Previous profile",
+  "Shortcut.Open": "Open EvoMute",
+  "Shortcut.Invalid": "These keys cannot be used",
+  "Shortcut.Duplicate": "Already used by another EvoMute shortcut",
+  "Shortcut.Taken": "Another program uses these keys"
 }

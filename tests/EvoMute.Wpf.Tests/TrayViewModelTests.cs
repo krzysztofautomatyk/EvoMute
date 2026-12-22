@@ -18,11 +18,11 @@ public sealed class TrayViewModelTests
 
         string[] keys =
         [
-            "State.Listening", "Disable", "MuteNow", "RestoreAudio", "SelectMicrophone", "SelectOutput", "AppRules", "Settings",
+            "State.Listening", "Disable", "Pause", "MuteNow", "RestoreAudio", "SelectMicrophone", "SelectOutput", "AppRules", "Settings",
             "StartWithWindows", "OpenLogs", "Diagnostics", "About", "Exit",
         ];
         var expected = keys.Select(Strings.Get).ToList();
-        expected.Insert(6, "Profile: Default");
+        expected.Insert(7, "Profile: Default");
         Assert.Equal(expected, texts);
     }
 
@@ -64,7 +64,7 @@ public sealed class TrayViewModelTests
     {
         using var h = new Harness();
         _ = h.Tray;
-        Assert.Equal("Ctrl+Alt+M", h.Hotkey.Registered);
+        Assert.Equal("Ctrl+Alt+M", h.Hotkey.Registered[ShortcutAction.Toggle]);
         Assert.True(h.Startup.Enabled);
 
         h.Hotkey.Press();

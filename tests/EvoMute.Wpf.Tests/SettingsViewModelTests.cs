@@ -150,7 +150,7 @@ public sealed class SettingsViewModelTests
         h.Hotkey.Succeeds = false;
         using var model = h.OpenSettings();
         Assert.Equal([Strings.Get("Activity.None")], model.Activity);
-        Assert.True(model.HotkeyFailed);
+        Assert.Equal(Strings.Get("Shortcut.Taken"), model.Shortcuts[0].Problem);
 
         h.Controller.Report(s => s with
         {
@@ -207,9 +207,9 @@ public sealed class SettingsViewModelTests
         using var h = new Harness();
         using var model = h.OpenSettings();
 
-        model.SetHotkey("Ctrl+Alt+P");
+        model.SetShortcut(ShortcutAction.Toggle, "Ctrl+Alt+P");
         h.Debouncer.Elapse();
 
-        Assert.Equal("Ctrl+Alt+P", h.Hotkey.Registered);
+        Assert.Equal("Ctrl+Alt+P", h.Hotkey.Registered[ShortcutAction.Toggle]);
     }
 }

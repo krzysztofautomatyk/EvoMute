@@ -7,6 +7,12 @@ using EvoMute.Infrastructure;
 
 namespace EvoMute.Desktop.ViewModels;
 
+/// <summary>One shortcut with why it does not work, or an empty text.</summary>
+public sealed record ShortcutRow(ShortcutAction Action, string Label, string Keys, string Problem)
+{
+    public bool HasProblem => Problem.Length > 0;
+}
+
 public sealed record Choice<T>(T Value, string Text)
 {
     public override string ToString() => Text;
@@ -82,7 +88,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool SaveFailed { get; private set; }
 
-    public bool HotkeyFailed { get; private set; }
+    public IReadOnlyList<ShortcutRow> Shortcuts { get; private set; } = [];
 
     public bool ShowBluetoothWarning { get; private set; }
 
@@ -119,7 +125,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         Set(ShowBluetoothWarning, status.Microphone?.IsBluetooth == true, v => ShowBluetoothWarning = v, nameof(ShowBluetoothWarning));
         Set(SaveFailed, _settings.SaveFailed, v => SaveFailed = v, nameof(SaveFailed));
-        Set(HotkeyFailed, !_tray.HotkeyRegistered, v => HotkeyFailed = v, nameof(HotkeyFailed));
+        var shortcuts = Enum.GetValues<ShortcutAction>().Select(Row).ToList();
+        if (!shortcuts.SequenceEqual(Shortcuts))
+        {
+            Shortcuts = shortcuts;
+            OnPropertyChanged(nameof(Shortcuts));
+        }
         ShowActivity(status.RecentMutes);
     }
 
@@ -295,13 +306,21 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         set => Change(value, ShowNotifications, s => s with { ShowNotifications = value });
     }
 
-    public string Hotkey => Shown.GlobalHotkey;
+    private ShortcutRow Row(ShortcutAction action)
+    {
+        var state = _tray.ShortcutStates.GetValueOrDefault(action, ShortcutState.Off);
+        return new(
+            action,
+            Strings.Get("Shortcut." + action),
+            Shown.ShortcutOf(action),
+            state is ShortcutState.Active or ShortcutState.Off ? "" : Strings.Get("Shortcut." + state));
+    }
 
     /// <summary>Takes a shortcut the user pressed; "" removes it.</summary>
-    public void SetHotkey(string hotkey)
+    public void SetShortcut(ShortcutAction action, string keys)
     {
-        Queue(nameof(Hotkey), s => s with { GlobalHotkey = hotkey });
-        OnPropertyChanged(nameof(Hotkey));
+        Queue("Shortcut." + action, s => s.WithShortcut(action, keys));
+        OnPropertyChanged(nameof(Shortcuts));
     }
 
     public string? Language
@@ -341,6 +360,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void OpenProfiles() => _tray.ShowProfiles();
+
+    [RelayCommand]
+    private void ResetShortcuts() => Apply(s => s.ResetShortcuts());
+
+    public void CaptureShortcuts(bool capturing) => _tray.CaptureShortcuts(capturing);
 
     [RelayCommand]
     private void SaveDiagnostics() => _actions.SaveDiagnostics();

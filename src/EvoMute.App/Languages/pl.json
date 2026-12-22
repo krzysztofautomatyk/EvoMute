@@ -137,5 +137,19 @@
   "Profile.Gaming": "Gry",
   "Profile.Work": "Praca",
   "Profile.Meetings": "Spotkania",
-  "Profile.Streaming": "Transmisja"
+  "Profile.Streaming": "Transmisja",
+  "Pause": "Wstrzymaj",
+  "Resume": "Wznów",
+  "State.Paused": "Wstrzymane",
+  "Shortcuts": "Skróty klawiszowe",
+  "Shortcuts.Reset": "Przywróć domyślne skróty",
+  "Shortcut.Toggle": "Włącz lub wyłącz",
+  "Shortcut.PauseResume": "Wstrzymaj lub wznów",
+  "Shortcut.EmergencyRestore": "Przywróć dźwięk i wstrzymaj",
+  "Shortcut.NextProfile": "Następny profil",
+  "Shortcut.PreviousProfile": "Poprzedni profil",
+  "Shortcut.Open": "Otwórz EvoMute",
+  "Shortcut.Invalid": "Tych klawiszy nie można użyć",
+  "Shortcut.Duplicate": "Używa ich już inny skrót EvoMute",
+  "Shortcut.Taken": "Te klawisze zajął inny program"
 }

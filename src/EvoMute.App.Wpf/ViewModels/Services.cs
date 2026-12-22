@@ -1,3 +1,4 @@
+using EvoMute.Core;
 namespace EvoMute.Desktop.ViewModels;
 
 /// <summary>Everything a view model needs from a window system, so that tests run without one.</summary>
@@ -38,11 +39,13 @@ public interface IDebouncer
     void Cancel();
 }
 
-/// <summary>The system-wide shortcut.</summary>
+/// <summary>The system-wide shortcuts.</summary>
 public interface IGlobalHotkey
 {
-    event Action? Pressed;
+    event Action<ShortcutAction>? Pressed;
 
-    /// <summary>Returns false when the text is invalid or another application owns the shortcut.</summary>
-    bool Register(string text);
+    /// <summary>Replaces what is registered with the shortcuts of the settings.</summary>
+    IReadOnlyDictionary<ShortcutAction, ShortcutState> Apply(AppSettings settings);
+
+    void Release();
 }

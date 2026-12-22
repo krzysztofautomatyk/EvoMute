@@ -34,9 +34,17 @@ internal sealed class FakeController : IEvoMuteController
 
     public void TestMute(TimeSpan duration) => Calls.Add("test " + duration.TotalSeconds);
 
-    public void Suspend(SuspendReason reason) => Calls.Add("suspend " + reason);
+    public void Suspend(SuspendReason reason)
+    {
+        Calls.Add("suspend " + reason);
+        Status = Status with { Paused = reason == SuspendReason.User };
+    }
 
-    public void Resume(SuspendReason reason) => Calls.Add("resume " + reason);
+    public void Resume(SuspendReason reason)
+    {
+        Calls.Add("resume " + reason);
+        Status = Status with { Paused = false };
+    }
 }
 
 internal sealed class FakeDevices : IAudioDeviceManager
@@ -159,19 +167,29 @@ internal sealed class ManualDebouncer : IDebouncer
 
 internal sealed class FakeHotkey : IGlobalHotkey
 {
-    public event Action? Pressed;
+    public event Action<ShortcutAction>? Pressed;
 
-    public string Registered { get; private set; } = "";
+    public Dictionary<ShortcutAction, string> Registered { get; } = [];
 
     public bool Succeeds { get; set; } = true;
 
-    public bool Register(string text)
+    public IReadOnlyDictionary<ShortcutAction, ShortcutState> Apply(AppSettings settings)
     {
-        Registered = text;
-        return Succeeds;
+        Release();
+        return ShortcutRegistrar.Apply(settings, (action, _) =>
+        {
+            if (Succeeds)
+            {
+                Registered[action] = settings.ShortcutOf(action);
+            }
+
+            return Succeeds;
+        });
     }
 
-    public void Press() => Pressed?.Invoke();
+    public void Release() => Registered.Clear();
+
+    public void Press(ShortcutAction action = ShortcutAction.Toggle) => Pressed?.Invoke(action);
 }
 
 internal sealed class FakeStartup : IStartupRegistration

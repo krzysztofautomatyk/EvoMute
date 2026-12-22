@@ -20,6 +20,7 @@ public static class StatusPresentation
 {
     public static string Text(CoordinatorStatus status) => status is { State: EvoMuteState.Disabled, SuspendedBy: { } application }
         ? Strings.Format("State.Suspended", application)
+        : status is { State: EvoMuteState.Disabled, Paused: true } ? Strings.Get("State.Paused")
         : Strings.Get(status.Reason == MuteReason.Manual ? "State.ManualMuted"
             : status.Reason == MuteReason.HeadsetCallMode ? "State.CallMuted"
             : status is { State: EvoMuteState.Standby, InCall: true } ? "State.InCall"

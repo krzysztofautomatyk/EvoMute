@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 using EvoMute.App;
+using EvoMute.Core;
 using EvoMute.Infrastructure;
 using EvoMute.Desktop.ViewModels;
 
@@ -58,6 +59,14 @@ public partial class SettingsWindow : FluentWindow
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
 
+    private void OnHotkeyFocused(object sender, KeyboardFocusChangedEventArgs e) => _model.CaptureShortcuts(true);
+
+    private void OnHotkeyLeft(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        _model.Flush();
+        _model.CaptureShortcuts(false);
+    }
+
     private void OnHotkeyKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -68,9 +77,10 @@ public partial class SettingsWindow : FluentWindow
         }
 
         e.Handled = true;
+        var action = (ShortcutAction)((System.Windows.FrameworkElement)sender).Tag;
         if (key is Key.Back or Key.Delete)
         {
-            _model.SetHotkey("");
+            _model.SetShortcut(action, "");
             return;
         }
 
@@ -93,7 +103,7 @@ public partial class SettingsWindow : FluentWindow
         var text = EvoMute.App.Hotkey.Format(new System.Windows.Forms.KeyEventArgs(pressed));
         if (EvoMute.App.Hotkey.TryParse(text, out _))
         {
-            _model.SetHotkey(text);
+            _model.SetShortcut(action, text);
         }
     }
 }

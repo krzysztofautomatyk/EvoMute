@@ -29,7 +29,7 @@ internal sealed class TrayIconController : ApplicationContext
     private readonly HotkeyWindow _hotkey = new();
     private readonly Control _invoker = new();
     private readonly Dictionary<TrayGlyph, Icon> _icons;
-    private string _registeredHotkey;
+    private string _registeredHotkey = "";
     private StatusProblem _notifiedProblem;
     private SettingsForm? _form;
 
@@ -72,9 +72,8 @@ internal sealed class TrayIconController : ApplicationContext
         };
         ShowStatus(coordinator.Status);
 
-        _registeredHotkey = settings.Current.GlobalHotkey;
-        HotkeyRegistered = _hotkey.Register(_registeredHotkey);
-        _hotkey.Pressed += ToggleEnabled;
+        RegisterShortcuts(settings.Current);
+        _hotkey.Pressed += OnShortcut;
         startup.Apply(settings.Current.StartWithWindows);
 
         coordinator.StateChanged += OnStateChanged;
@@ -151,6 +150,7 @@ internal sealed class TrayIconController : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem(StatusText(_coordinator.Status)) { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
         Add(settings.Enabled ? "Disable" : "Enable", ToggleEnabled);
+        Add(_coordinator.Status.Paused ? "Resume" : "Pause", TogglePause).Enabled = settings.Enabled;
         Add("MuteNow", _coordinator.MuteNow);
         Add("RestoreAudio", _coordinator.RestoreAudio);
         menu.Items.Add(new ToolStripSeparator());
@@ -188,6 +188,55 @@ internal sealed class TrayIconController : ApplicationContext
 
         void Add(string text, string id) => menu.DropDownItems.Add(
             new ToolStripMenuItem(text.Replace("&", "&&"), null, (_, _) => _settings.Update(s => change(s, id))) { Checked = id == selected });
+    }
+
+    private static string ShortcutTexts(AppSettings settings) =>
+        string.Join('\n', Enum.GetValues<ShortcutAction>().Select(settings.ShortcutOf));
+
+    private void RegisterShortcuts(AppSettings settings)
+    {
+        _registeredHotkey = ShortcutTexts(settings);
+        HotkeyRegistered = _hotkey.Apply(settings)[ShortcutAction.Toggle] is ShortcutState.Active or ShortcutState.Off;
+    }
+
+    // Suspend waits until audio is restored.
+    private void TogglePause()
+    {
+        if (_coordinator.Status.Paused)
+        {
+            _coordinator.Resume(SuspendReason.User);
+        }
+        else
+        {
+            _coordinator.Suspend(SuspendReason.User);
+        }
+    }
+
+    private void OnShortcut(ShortcutAction action)
+    {
+        switch (action)
+        {
+            case ShortcutAction.Toggle:
+                ToggleEnabled();
+                break;
+            case ShortcutAction.PauseResume:
+                TogglePause();
+                break;
+            case ShortcutAction.EmergencyRestore:
+                // Also paused, so that the next word does not mute again.
+                _coordinator.Suspend(SuspendReason.User);
+                _coordinator.RestoreAudio();
+                break;
+            case ShortcutAction.NextProfile:
+                _settings.Update(s => s.SwitchProfile(s.AdjacentProfile(1)));
+                break;
+            case ShortcutAction.PreviousProfile:
+                _settings.Update(s => s.SwitchProfile(s.AdjacentProfile(-1)));
+                break;
+            case ShortcutAction.Open:
+                ShowSettings();
+                break;
+        }
     }
 
     private void ToggleEnabled() => _settings.Update(s => s with { Enabled = !s.Enabled });
@@ -254,10 +303,9 @@ internal sealed class TrayIconController : ApplicationContext
     {
         Strings.Use(settings.Language);
         _startup.Apply(settings.StartWithWindows);
-        if (settings.GlobalHotkey != _registeredHotkey)
+        if (ShortcutTexts(settings) != _registeredHotkey)
         {
-            _registeredHotkey = settings.GlobalHotkey;
-            HotkeyRegistered = _hotkey.Register(_registeredHotkey);
+            RegisterShortcuts(settings);
         }
 
         ShowStatus(_coordinator.Status);
@@ -317,7 +365,9 @@ internal sealed class TrayIconController : ApplicationContext
         }
     }
 
-    public static string StatusText(CoordinatorStatus status) => status is { State: EvoMuteState.Disabled, SuspendedBy: { } application }
+    public static string StatusText(CoordinatorStatus status) => status is { State: EvoMuteState.Disabled, Paused: true, SuspendedBy: null }
+        ? Strings.Get("State.Paused")
+        : status is { State: EvoMuteState.Disabled, SuspendedBy: { } application }
         ? Strings.Format("State.Suspended", application)
         : Strings.Get(status.Reason == MuteReason.Manual ? "State.ManualMuted"
             : status.Reason == MuteReason.HeadsetCallMode ? "State.CallMuted"

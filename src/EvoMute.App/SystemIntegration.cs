@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
+using EvoMute.Core;
 
 namespace EvoMute.App;
 
@@ -119,29 +120,58 @@ internal readonly record struct Hotkey(uint Modifiers, Keys Key)
     }
 }
 
-/// <summary>Hidden window that receives the system-wide shortcut.</summary>
+internal static class ShortcutRegistrar
+{
+    /// <param name="register">Returns false when another application owns the keys.</param>
+    public static IReadOnlyDictionary<ShortcutAction, ShortcutState> Apply(
+        AppSettings settings, Func<ShortcutAction, Hotkey, bool> register)
+    {
+        var states = new Dictionary<ShortcutAction, ShortcutState>();
+        var used = new HashSet<Hotkey>();
+        foreach (var action in Enum.GetValues<ShortcutAction>())
+        {
+            var text = settings.ShortcutOf(action);
+            states[action] = text.Length == 0 ? ShortcutState.Off
+                : !Hotkey.TryParse(text, out var hotkey) ? ShortcutState.Invalid
+                : !used.Add(hotkey) ? ShortcutState.Duplicate
+                : register(action, hotkey) ? ShortcutState.Active
+                : ShortcutState.Taken;
+        }
+
+        return states;
+    }
+}
+
+/// <summary>Hidden window that receives the system-wide shortcuts.</summary>
 internal sealed partial class HotkeyWindow : NativeWindow, IDisposable
 {
     private const int WmHotkey = 0x0312;
     private const uint NoRepeat = 0x4000;
-    private bool _registered;
+    private readonly List<int> _registered = [];
 
     public HotkeyWindow() => CreateHandle(new CreateParams());
 
-    public event Action? Pressed;
+    public event Action<ShortcutAction>? Pressed;
 
-    /// <summary>Returns false when the text is invalid or another application owns the shortcut.</summary>
-    public bool Register(string text)
+    /// <summary>Replaces all registered shortcuts with those of the settings.</summary>
+    public IReadOnlyDictionary<ShortcutAction, ShortcutState> Apply(AppSettings settings)
     {
         Unregister();
-        if (text.Length == 0)
+        return ShortcutRegistrar.Apply(settings, Register);
+    }
+
+    public void Release() => Unregister();
+
+    private bool Register(ShortcutAction action, Hotkey hotkey)
+    {
+        var id = (int)action + 1;
+        if (!RegisterHotKey(Handle, id, hotkey.Modifiers | NoRepeat, (uint)hotkey.Key))
         {
-            return true;
+            return false;
         }
 
-        _registered = Hotkey.TryParse(text, out var hotkey)
-            && RegisterHotKey(Handle, 1, hotkey.Modifiers | NoRepeat, (uint)hotkey.Key);
-        return _registered;
+        _registered.Add(id);
+        return true;
     }
 
     public void Dispose()
@@ -154,7 +184,7 @@ internal sealed partial class HotkeyWindow : NativeWindow, IDisposable
     {
         if (m.Msg == WmHotkey)
         {
-            Pressed?.Invoke();
+            Pressed?.Invoke((ShortcutAction)((int)m.WParam - 1));
         }
 
         base.WndProc(ref m);
@@ -162,11 +192,8 @@ internal sealed partial class HotkeyWindow : NativeWindow, IDisposable
 
     private void Unregister()
     {
-        if (_registered)
-        {
-            UnregisterHotKey(Handle, 1);
-            _registered = false;
-        }
+        _registered.ForEach(id => UnregisterHotKey(Handle, id));
+        _registered.Clear();
     }
 
     [DllImport("user32.dll")]

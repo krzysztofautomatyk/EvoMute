@@ -27,6 +27,9 @@ public enum SuspendReason
 
     /// <summary>An application with a suspend rule runs.</summary>
     Application = 8,
+
+    /// <summary>The user paused EvoMute; not saved, so it ends with the program.</summary>
+    User = 16,
 }
 
 /// <summary>One mute period, for the settings window and the log.</summary>
@@ -48,7 +51,8 @@ public sealed record CoordinatorStatus(
     MuteTrigger Trigger,
     IReadOnlyList<MuteEvent> RecentMutes,
     bool InCall = false,
-    string? SuspendedBy = null);
+    string? SuspendedBy = null,
+    bool Paused = false);
 
 /// <summary>Turns speech probabilities into a voiced/unvoiced decision with hysteresis.</summary>
 public static class SpeechGate
@@ -120,6 +124,7 @@ public sealed class ApplicationCoordinator : IDisposable
     private readonly IRunningApplications? _running;
     private string? _suspendedBy;
     private string? _publishedSuspendedBy;
+    private bool _publishedPaused;
     private long _nextSuspendCheck;
     private bool _inCall;
     private IReadOnlyCollection<MicrophoneUser> _users = [];
@@ -955,9 +960,11 @@ public sealed class ApplicationCoordinator : IDisposable
             : StatusProblem.None;
         _status = new CoordinatorStatus(
             _machine.State, _machine.Reason, problem, _microphone, _level, _probability, _voiced, _settings.MuteMode, _settings.Trigger, _recentMutes, _inCall,
-            _settings.Enabled ? _suspendedBy : null);
+            _settings.Enabled ? _suspendedBy : null,
+            _settings.Enabled && (_suspendReasons & SuspendReason.User) != 0);
         if (_machine.State == _publishedState && problem == _publishedProblem
-            && _machine.Reason == _publishedReason && _inCall == _publishedInCall && _status.SuspendedBy == _publishedSuspendedBy)
+            && _machine.Reason == _publishedReason && _inCall == _publishedInCall && _status.SuspendedBy == _publishedSuspendedBy
+            && _status.Paused == _publishedPaused)
         {
             return;
         }
@@ -968,6 +975,7 @@ public sealed class ApplicationCoordinator : IDisposable
         _publishedReason = _machine.Reason;
         _publishedInCall = _inCall;
         _publishedSuspendedBy = _status.SuspendedBy;
+        _publishedPaused = _status.Paused;
         StateChanged?.Invoke(_status);
     }
 }

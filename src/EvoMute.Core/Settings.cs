@@ -106,6 +106,7 @@ public sealed partial record AppSettings
         LegacyExcluded = null,
         CallApplications = CleanNames(CallApplications),
         GlobalHotkey = GlobalHotkey?.Trim() ?? "",
+        Shortcuts = CleanShortcuts(Shortcuts),
         Language = string.IsNullOrWhiteSpace(Language) ? "auto" : Language.Trim(),
     };
 

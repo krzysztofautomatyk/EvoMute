@@ -198,6 +198,24 @@ public sealed class CoordinatorTests : IDisposable
         WaitUntil(() => !_headphones.Muted && !speakers.Muted, "restore");
     }
 
+    [Fact]
+    public void A_pause_restores_audio_is_reported_and_holds_until_resumed()
+    {
+        _coordinator.MuteNow();
+        WaitFor(EvoMuteState.Muted);
+
+        _coordinator.Suspend(SuspendReason.User);
+
+        WaitUntil(() => _coordinator.Status is { State: EvoMuteState.Disabled, Paused: true }, "pause");
+        Assert.False(_headphones.Muted);
+        _coordinator.MuteNow();
+        _coordinator.Resume(SuspendReason.Sleep);
+        Thread.Sleep(200);
+        Assert.False(_headphones.Muted);
+        _coordinator.Resume(SuspendReason.User);
+        WaitUntil(() => _coordinator.Status is { State: EvoMuteState.Listening, Paused: false }, "resume");
+    }
+
     private sealed class FakeRunning : IRunningApplications
     {
         private volatile string[] _names = [];

@@ -30,7 +30,7 @@ public sealed class TrayViewModel : IDisposable
     private readonly IGlobalHotkey _hotkey;
     private readonly AppActions _actions;
     private readonly IUiDispatcher _ui;
-    private string _registeredHotkey;
+    private string _registered = "";
     private StatusProblem _notifiedProblem;
 
     public TrayViewModel(
@@ -50,9 +50,8 @@ public sealed class TrayViewModel : IDisposable
         _actions = actions;
         _ui = ui;
 
-        _registeredHotkey = settings.Current.GlobalHotkey;
-        HotkeyRegistered = hotkey.Register(_registeredHotkey);
-        hotkey.Pressed += ToggleEnabled;
+        RegisterShortcuts(settings.Current);
+        hotkey.Pressed += OnShortcut;
         startup.Apply(settings.Current.StartWithWindows);
         controller.StateChanged += OnStateChanged;
         controller.ProfileRequested += OnProfileRequested;
@@ -63,7 +62,8 @@ public sealed class TrayViewModel : IDisposable
 
     public string Tooltip { get; private set; } = "EvoMute";
 
-    public bool HotkeyRegistered { get; private set; }
+    public IReadOnlyDictionary<ShortcutAction, ShortcutState> ShortcutStates { get; private set; } =
+        new Dictionary<ShortcutAction, ShortcutState>();
 
     /// <summary>Icon or tooltip changed.</summary>
     public event Action? Changed;
@@ -85,6 +85,19 @@ public sealed class TrayViewModel : IDisposable
     public void ShowSettings() => SettingsRequested?.Invoke();
 
     public void ShowApplications() => ApplicationsRequested?.Invoke();
+
+    /// <summary>While one is being typed, the keys must reach the window.</summary>
+    public void CaptureShortcuts(bool capturing)
+    {
+        if (capturing)
+        {
+            _hotkey.Release();
+        }
+        else
+        {
+            RegisterShortcuts(_settings.Current);
+        }
+    }
 
     public void ShowProfiles() => ProfilesRequested?.Invoke();
 
@@ -108,6 +121,7 @@ public sealed class TrayViewModel : IDisposable
             new(StatusPresentation.Text(_controller.Status), Enabled: false),
             MenuEntry.Separator,
             new(Strings.Get(settings.Enabled ? "Disable" : "Enable"), ToggleEnabled),
+            new(Strings.Get(_controller.Status.Paused ? "Resume" : "Pause"), TogglePause, Enabled: settings.Enabled),
             new(Strings.Get("MuteNow"), _controller.MuteNow),
             new(Strings.Get("RestoreAudio"), _controller.RestoreAudio),
             MenuEntry.Separator,
@@ -129,7 +143,7 @@ public sealed class TrayViewModel : IDisposable
 
     public void Dispose()
     {
-        _hotkey.Pressed -= ToggleEnabled;
+        _hotkey.Pressed -= OnShortcut;
         _controller.StateChanged -= OnStateChanged;
         _controller.ProfileRequested -= OnProfileRequested;
         _settings.Changed -= OnSettingsChanged;
@@ -168,6 +182,54 @@ public sealed class TrayViewModel : IDisposable
         }
     });
 
+    private static string ShortcutTexts(AppSettings settings) =>
+        string.Join('\n', Enum.GetValues<ShortcutAction>().Select(settings.ShortcutOf));
+
+    private void RegisterShortcuts(AppSettings settings)
+    {
+        _registered = ShortcutTexts(settings);
+        ShortcutStates = _hotkey.Apply(settings);
+    }
+
+    private void OnShortcut(ShortcutAction action)
+    {
+        switch (action)
+        {
+            case ShortcutAction.Toggle:
+                ToggleEnabled();
+                break;
+            case ShortcutAction.PauseResume:
+                TogglePause();
+                break;
+            case ShortcutAction.EmergencyRestore:
+                // Also paused, so that the next word does not mute again.
+                _controller.Suspend(SuspendReason.User);
+                _controller.RestoreAudio();
+                break;
+            case ShortcutAction.NextProfile:
+                SwitchProfile(_settings.Current.AdjacentProfile(1));
+                break;
+            case ShortcutAction.PreviousProfile:
+                SwitchProfile(_settings.Current.AdjacentProfile(-1));
+                break;
+            case ShortcutAction.Open:
+                ShowSettings();
+                break;
+        }
+    }
+
+    public void TogglePause()
+    {
+        if (_controller.Status.Paused)
+        {
+            _controller.Resume(SuspendReason.User);
+        }
+        else
+        {
+            _controller.Suspend(SuspendReason.User);
+        }
+    }
+
     private void ToggleEnabled() => _settings.Update(s => s with { Enabled = !s.Enabled });
 
     private void OnStateChanged(CoordinatorStatus status) => _ui.Post(() => Show(status));
@@ -176,10 +238,9 @@ public sealed class TrayViewModel : IDisposable
     {
         Strings.Use(settings.Language);
         _startup.Apply(settings.StartWithWindows);
-        if (settings.GlobalHotkey != _registeredHotkey)
+        if (ShortcutTexts(settings) != _registered)
         {
-            _registeredHotkey = settings.GlobalHotkey;
-            HotkeyRegistered = _hotkey.Register(_registeredHotkey);
+            RegisterShortcuts(settings);
         }
 
         Show(_controller.Status);
