@@ -291,6 +291,92 @@ public sealed class VolumeControllerTests : IDisposable
     }
 
     [Fact]
+    public void A_refused_unmute_at_the_start_of_a_fade_never_loses_the_mute()
+    {
+        _controller.Mute(Silence);
+        _headphones.BeforeMute = () => throw new COMException("switching profile");
+        _controller.BeginRestore(1000);
+        Assert.True(_headphones.Muted);
+        Assert.True(_controller.HasPending);
+        Assert.True(File.Exists(JournalPath));
+
+        _headphones.BeforeMute = null;
+        _controller.RestoreNow();
+        Assert.False(_headphones.Muted);
+        Assert.Equal(0.56f, _headphones.Volume);
+        Assert.False(_controller.HasPending);
+    }
+
+    [Fact]
+    public void Speech_after_a_failed_start_of_a_fade_keeps_the_mute_ours()
+    {
+        _controller.Mute(Silence);
+        _headphones.BeforeMute = () => throw new COMException("switching profile");
+        _controller.BeginRestore(1000);
+
+        _headphones.BeforeMute = null;
+        _controller.Mute(Silence);
+        _controller.RestoreNow();
+        Assert.False(_headphones.Muted);
+        Assert.Equal(0.56f, _headphones.Volume);
+    }
+
+    [Fact]
+    public void A_refused_volume_write_while_muting_again_keeps_the_original_volume()
+    {
+        _controller.Mute(Silence);
+        _controller.BeginRestore(1000);
+        _headphones.BeforeVolume = () => throw new COMException("switching profile");
+        _controller.Mute(Silence);
+        _headphones.BeforeVolume = null;
+        _controller.Refresh();
+
+        RunFade(40);
+        Assert.False(_headphones.Muted);
+        Assert.Equal(0.56f, _headphones.Volume);
+    }
+
+    [Fact]
+    public void A_mute_set_again_by_the_user_is_not_undone()
+    {
+        _controller.Mute(Silence);
+        _controller.Refresh();
+        _headphones.Muted = false;
+        NoticeUnmute();
+        _headphones.Muted = true;
+        _controller.Refresh();
+        _controller.RestoreNow();
+        Assert.True(_headphones.Muted);
+        Assert.False(_controller.HasPending);
+    }
+
+    [Fact]
+    public void A_session_muted_again_by_the_user_is_not_unmuted()
+    {
+        var session = _headphones.AddSession("Spotify");
+        _controller.Mute(Apps);
+        _controller.Refresh();
+        session.Muted = false;
+        NoticeUnmute();
+        session.Muted = true;
+        _controller.Refresh();
+        _controller.RestoreNow();
+        Assert.True(session.Muted);
+        Assert.False(_controller.HasPending);
+    }
+
+    [Fact]
+    public void A_mute_the_device_has_not_reported_yet_is_not_taken_for_the_user()
+    {
+        _headphones.DelayMute = true;
+        _controller.Mute(Silence);
+        _controller.Refresh();
+        _headphones.ApplyDelayedMute();
+        _controller.RestoreNow();
+        Assert.False(_headphones.Muted);
+    }
+
+    [Fact]
     public void A_refused_unmute_stays_pending_and_succeeds_later()
     {
         _controller.Mute(Silence);
@@ -416,6 +502,90 @@ public sealed class VolumeControllerTests : IDisposable
         Assert.False(_controller.HasTarget);
     }
 
+    [Fact]
+    public void A_mute_applied_late_is_undone_even_if_the_restore_comes_first()
+    {
+        _headphones.CanFade = false;
+        _headphones.DelayMute = true;
+        _controller.Mute(Silence);
+        _controller.BeginRestore(1000);
+        _headphones.ApplyDelayedMute();
+        Assert.False(_headphones.Muted);
+    }
+
+    [Fact]
+    public void A_ducked_volume_reported_late_is_still_restored()
+    {
+        _headphones.CanFade = false;
+        _headphones.DelayVolume = true;
+        _controller.Mute(Duck);
+        _headphones.ApplyDelayedVolume();
+        _controller.RestoreNow();
+        Assert.Equal(0.56f, _headphones.Volume);
+    }
+
+    [Fact]
+    public void A_ducked_volume_applied_after_the_restore_is_still_restored()
+    {
+        _headphones.CanFade = false;
+        _headphones.DelayVolume = true;
+        _controller.Mute(Duck);
+        _controller.RestoreNow();
+        _headphones.ApplyDelayedVolume();
+        Assert.Equal(0.56f, _headphones.Volume);
+    }
+
+    [Fact]
+    public void A_short_false_reading_does_not_leave_the_output_muted()
+    {
+        _controller.Mute(Silence);
+        _headphones.Muted = false;
+        _controller.Refresh();
+        _headphones.Muted = true;
+        _controller.Refresh();
+        _controller.RestoreNow();
+        Assert.False(_headphones.Muted);
+    }
+
+    [Fact]
+    public void A_user_mute_after_a_restarted_application_is_not_undone()
+    {
+        _headphones.AddSession("Spotify");
+        _controller.Mute(Apps);
+        _headphones.Sessions.Clear();
+        var second = _headphones.AddSession("Spotify");
+        second.Muted = true; // Windows applies the remembered state
+        _controller.Refresh();
+        second.Muted = false;
+        NoticeUnmute();
+        second.Muted = true;
+        _controller.RestoreNow();
+        Assert.True(second.Muted);
+        Assert.False(_controller.HasPending);
+    }
+
+    [Fact]
+    public void A_mute_that_reports_failure_but_took_effect_is_undone()
+    {
+        _controller.Mute(Silence);
+        _controller.BeginRestore(1000);
+        _headphones.AfterMute = () => throw new COMException("switching profile");
+        _controller.Mute(Silence);
+        _headphones.AfterMute = null;
+        _controller.Refresh();
+        _controller.RestoreNow();
+        Assert.False(_headphones.Muted);
+        Assert.Equal(0.56f, _headphones.Volume);
+    }
+
+    /// <summary>The user unmuted: it has to be seen for a while before it counts.</summary>
+    private void NoticeUnmute()
+    {
+        _controller.Refresh();
+        Thread.Sleep(TimeSpan.FromMilliseconds(450));
+        _controller.Refresh();
+    }
+
     private void RunFade(int milliseconds)
     {
         _controller.BeginRestore(milliseconds);
@@ -466,11 +636,50 @@ internal sealed class FakeEndpoint : IAudioEndpoint
 
     public Action? BeforeMute { get; set; }
 
+    public Action? BeforeVolume { get; set; }
+
+    /// <summary>Like a Bluetooth device that reports a new mute state only later.</summary>
+    public bool DelayMute { get; set; }
+
+    private bool? _delayedMute;
+
+    public void ApplyDelayedMute()
+    {
+        DelayMute = false;
+        if (_delayedMute is { } value)
+        {
+            Muted = value;
+        }
+    }
+
+    public Action? AfterMute { get; set; }
+
+    public bool DelayVolume { get; set; }
+
+    private float? _delayedVolume;
+
+    public void ApplyDelayedVolume()
+    {
+        DelayVolume = false;
+        if (_delayedVolume is { } value)
+        {
+            Volume = value;
+        }
+    }
+
     public float Volume
     {
         get;
         set
         {
+            BeforeVolume?.Invoke();
+            if (DelayVolume)
+            {
+                _delayedVolume = value;
+                return;
+            }
+
+            _delayedVolume = null;
             field = value;
             History.Add(value);
         }
@@ -482,7 +691,14 @@ internal sealed class FakeEndpoint : IAudioEndpoint
         set
         {
             BeforeMute?.Invoke();
+            if (DelayMute)
+            {
+                _delayedMute = value;
+                return;
+            }
+
             field = value;
+            AfterMute?.Invoke();
         }
     }
 

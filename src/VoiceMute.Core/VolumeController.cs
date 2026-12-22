@@ -43,6 +43,18 @@ public sealed class MuteEntry
 
     [JsonIgnore]
     public bool UndoFailureLogged { get; set; }
+
+    /// <summary>Our mute was seen in effect, so a later "not muted" is the user's doing.</summary>
+    [JsonIgnore]
+    public bool Confirmed { get; set; }
+
+    /// <summary>When a confirmed mute was first seen gone.</summary>
+    [JsonIgnore]
+    public long? UnmutedSince { get; set; }
+
+    /// <summary>A fade removed our mute, so a mute seen afterwards is the user's own.</summary>
+    [JsonIgnore]
+    public bool Unmuted { get; set; }
 }
 
 public sealed record JournalDocument(int OwnerProcessId, IReadOnlyList<MuteEntry> Entries);
@@ -98,6 +110,9 @@ public sealed class VolumeController
     /// <summary>Bluetooth headsets have as few as 16 steps and apply them late.</summary>
     private const float CoarseTolerance = 0.07f;
 
+    /// <summary>A device switching profiles may report "not muted" for a moment.</summary>
+    public static readonly TimeSpan UnmuteSettleTime = TimeSpan.FromMilliseconds(400);
+
     private static readonly TimeSpan MaxEntryAge = TimeSpan.FromDays(30);
 
     private readonly IAudioOutputs _outputs;
@@ -110,6 +125,9 @@ public sealed class VolumeController
 
     private MuteOptions? _active;
     private bool _journalDirty;
+
+    /// <summary>The user took over a target during the current look; its entry is gone.</summary>
+    private bool _released;
 
     /// <summary>False only for the first look at the sessions of a mute period.</summary>
     private bool _extending;
@@ -195,11 +213,12 @@ public sealed class VolumeController
         }
 
         HasTarget = targets.Count > 0;
+        _released = false;
         var sessions = new List<(IAudioSession Session, string DeviceId)>();
         try
         {
             var apply = new List<(MuteEntry Entry, Action Change)>();
-            var known = _entries.Count;
+            var known = _entries.ToHashSet();
             foreach (var endpoint in targets)
             {
                 try
@@ -215,9 +234,10 @@ public sealed class VolumeController
                         sessions.Add((session, endpoint.Id));
                     }
 
-                    foreach (var (session, _) in sessions.Where(s => s.DeviceId == endpoint.Id))
+                    var alive = sessions.Where(s => s.DeviceId == endpoint.Id).Select(s => s.Session).ToList();
+                    foreach (var session in alive)
                     {
-                        PlanSession(session, endpoint.Id, options, apply);
+                        PlanSession(session, endpoint.Id, options, alive, apply);
                     }
                 }
                 catch (COMException e)
@@ -227,9 +247,14 @@ public sealed class VolumeController
                 }
             }
 
-            if (_entries.Count != known)
+            if (_entries.Exists(e => !known.Contains(e)))
             {
-                _journal.Write(_entries);
+                _journal.Write(_entries); // a failure here must stop the changes below
+                _journalDirty = false;
+            }
+            else if (_released)
+            {
+                SaveJournal();
             }
 
             foreach (var (entry, change) in apply)
@@ -351,11 +376,14 @@ public sealed class VolumeController
             }
         });
 
-        if (removed == 0 && !_journalDirty)
+        if (removed > 0 || _journalDirty)
         {
-            return;
+            SaveJournal();
         }
+    }
 
+    private void SaveJournal()
+    {
         try
         {
             _journal.Write(_entries);
@@ -384,14 +412,18 @@ public sealed class VolumeController
 
         if (entry.Fading || !entry.AppliedMute)
         {
-            if (IsOurVolume(endpoint.Volume, entry))
+            var current = endpoint.Volume;
+
+            // Without a confirmed write the device may still be about to apply ours, so write the old value again.
+            if (IsOurVolume(current, entry)
+                || (entry.LastWritten is null && Math.Abs(current - entry.PriorVolume) <= ToleranceOf(entry)))
             {
                 endpoint.Volume = entry.PriorVolume;
             }
         }
 
-        // Already unmuted means the user did it. Volume set while muted is kept as well.
-        if (entry.AppliedMute && !(entry.Fading && entry.LastWritten is not null) && endpoint.Muted)
+        // Written even if it reads "not muted": a slow device may not have reported our mute yet.
+        if (entry.AppliedMute && !(entry.Fading && entry.Unmuted))
         {
             endpoint.Muted = entry.PriorMute;
         }
@@ -411,7 +443,7 @@ public sealed class VolumeController
                 return false; // Windows may remember the mute; undo it when the application returns
             }
 
-            if (match.Muted)
+            if (match.Muted || !entry.Confirmed)
             {
                 match.Muted = entry.PriorMute;
             }
@@ -431,7 +463,21 @@ public sealed class VolumeController
             _seen.Add(endpoint.Id);
             if (existing.ApplyFailed)
             {
-                apply.Add((existing, () => ApplyEndpoint(endpoint, existing)));
+                apply.Add((existing, () =>
+                {
+                    if (existing.Fading)
+                    {
+                        Reapply(existing);
+                    }
+                    else
+                    {
+                        ApplyEndpoint(endpoint, existing);
+                    }
+                }));
+            }
+            else if (existing.AppliedMute && !existing.Fading)
+            {
+                ReleaseIfUserUnmuted(existing, endpoint.Muted);
             }
 
             return;
@@ -471,6 +517,7 @@ public sealed class VolumeController
         if (entry.AppliedMute)
         {
             endpoint.Muted = true;
+            entry.Confirmed = endpoint.Muted;
         }
         else
         {
@@ -478,13 +525,57 @@ public sealed class VolumeController
         }
     }
 
-    private void PlanSession(IAudioSession session, string deviceId, MuteOptions options, List<(MuteEntry Entry, Action Change)> apply)
+    /// <summary>
+    /// The user unmuted a target we had muted. It is theirs from now on, also if they mute it again.
+    /// A device that has not reported our mute yet is left alone.
+    /// </summary>
+    private void ReleaseIfUserUnmuted(MuteEntry entry, bool muted)
+    {
+        if (muted)
+        {
+            entry.Confirmed = true;
+            entry.UnmutedSince = null;
+        }
+        else if (entry.Confirmed)
+        {
+            entry.UnmutedSince ??= Stopwatch.GetTimestamp();
+            if (Stopwatch.GetElapsedTime(entry.UnmutedSince.Value) >= UnmuteSettleTime)
+            {
+                _entries.Remove(entry);
+                _released = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Windows remembers a session mute per application. Once the user unmutes it, an entry of an ended process of
+    /// the same application must not unmute the user's next mute.
+    /// </summary>
+    private void ForgetEndedSessions(MuteEntry released, IReadOnlyList<IAudioSession> alive) =>
+        _entries.RemoveAll(e => e.DeviceId == released.DeviceId
+            && e.SessionPersistentId == released.SessionPersistentId
+            && alive.All(s => s.InstanceId != e.SessionInstanceId));
+
+    private void PlanSession(
+        IAudioSession session,
+        string deviceId,
+        MuteOptions options,
+        IReadOnlyList<IAudioSession> alive,
+        List<(MuteEntry Entry, Action Change)> apply)
     {
         if (_entries.Find(e => e.SessionInstanceId == session.InstanceId) is { } existing)
         {
             if (existing.ApplyFailed)
             {
-                apply.Add((existing, () => session.Muted = true));
+                apply.Add((existing, () => ApplySession(session, existing)));
+            }
+            else
+            {
+                ReleaseIfUserUnmuted(existing, session.Muted);
+                if (!_entries.Contains(existing))
+                {
+                    ForgetEndedSessions(existing, alive);
+                }
             }
 
             return;
@@ -512,7 +603,13 @@ public sealed class VolumeController
             CreatedUtc = DateTimeOffset.UtcNow,
         };
         _entries.Add(entry);
-        apply.Add((entry, () => session.Muted = true));
+        apply.Add((entry, () => ApplySession(session, entry)));
+    }
+
+    private static void ApplySession(IAudioSession session, MuteEntry entry)
+    {
+        session.Muted = true;
+        entry.Confirmed = session.Muted;
     }
 
     private void StartFades()
@@ -542,8 +639,14 @@ public sealed class VolumeController
 
                 if (entry.AppliedMute)
                 {
-                    entry.PriorVolume = current; // possibly adjusted by the user while muted
-                    entry.AppliedVolume = current * 0.05f;
+                    // Possibly adjusted by the user while muted. A level an unfinished fade left behind is not theirs.
+                    if (!(entry.Fading && IsOurVolume(current, entry)))
+                    {
+                        entry.PriorVolume = current;
+                    }
+
+                    entry.AppliedVolume = entry.PriorVolume * 0.05f;
+                    entry.LastWritten = null;
                 }
 
                 entry.Fading = true;
@@ -570,6 +673,7 @@ public sealed class VolumeController
                 if (entry.AppliedMute)
                 {
                     endpoint.Muted = false;
+                    entry.Unmuted = true;
                 }
             }
         }
@@ -591,8 +695,7 @@ public sealed class VolumeController
             catch (COMException e)
             {
                 _logger.LogWarning("An output refused the change (0x{Code:X8}); trying again", e.HResult);
-                entry.ApplyFailed = true;
-                entry.Fading = false;
+                entry.ApplyFailed = true; // still Fading: the original volume is not back yet
             }
         }
     }
@@ -606,7 +709,26 @@ public sealed class VolumeController
         }
 
         var ours = IsOurVolume(endpoint.Volume, entry);
-        if (endpoint.Muted || !ours)
+        var muted = endpoint.Muted;
+        if (muted && entry.AppliedMute && !entry.Unmuted)
+        {
+            // The fade never removed our mute, so only the volume needs attention.
+            if (ours)
+            {
+                endpoint.Volume = entry.PriorVolume;
+            }
+            else
+            {
+                entry.PriorVolume = endpoint.Volume;
+            }
+
+            entry.LastWritten = null;
+            entry.Fading = false;
+            SaveJournal();
+            return;
+        }
+
+        if (muted || !ours)
         {
             // Changed by the user: their state becomes the new starting point.
             if (ours)
@@ -615,13 +737,15 @@ public sealed class VolumeController
             }
 
             _entries.Remove(entry);
-            _journal.Write(_entries);
+            SaveJournal();
             return;
         }
 
         if (entry.AppliedMute)
         {
+            entry.Unmuted = false; // before the call: it may take effect and still report a failure
             endpoint.Muted = true;
+            entry.Confirmed = endpoint.Muted;
             endpoint.Volume = entry.PriorVolume;
             entry.LastWritten = null;
         }
@@ -631,11 +755,14 @@ public sealed class VolumeController
         }
 
         entry.Fading = false;
+        SaveJournal(); // otherwise a crash would treat a volume the user sets now as part of the fade
     }
+
+    private static float ToleranceOf(MuteEntry entry) => entry.Coarse ? CoarseTolerance : Tolerance;
 
     private static bool IsOurVolume(float current, MuteEntry entry)
     {
-        var tolerance = entry.Coarse ? CoarseTolerance : Tolerance;
+        var tolerance = ToleranceOf(entry);
         return entry.LastWritten is { } written
             ? Math.Abs(current - written) <= tolerance
             : entry.Fading
@@ -646,7 +773,10 @@ public sealed class VolumeController
     private static void WriteVolume(IAudioEndpoint endpoint, MuteEntry entry, float volume)
     {
         endpoint.Volume = volume;
-        entry.LastWritten = endpoint.Volume;
+        var read = endpoint.Volume;
+
+        // A slow device still reports the old level; remembering that would disown our own write.
+        entry.LastWritten = Math.Abs(read - volume) <= ToleranceOf(entry) ? read : null;
     }
 
     private static void DisposeAll(IEnumerable<IDisposable> items)

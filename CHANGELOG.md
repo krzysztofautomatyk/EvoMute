@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixed
+- The output could stay muted for good if Windows refused to unmute it at the start of a fade.
+- A refused volume change while muting again could replace your original volume with the faded one.
+- A mute you set yourself, after unmuting during speech, was undone at the end.
+
 ## 1.4.0
 
 Added
