@@ -182,5 +182,6 @@
   "Recovery.Pending": "Części dźwięku nie udało się jeszcze przywrócić, np. po odłączeniu urządzenia. EvoMute ponawia próbę.",
   "AppRules.ChooseIcon": "Własna ikona...",
   "AppRules.DefaultIcon": "Domyślna ikona",
-  "AppRules.IconFailed": "Tego pliku nie można użyć jako ikony. Wybierz PNG lub ICO o rozmiarze do 1 MB."
+  "AppRules.IconFailed": "Tego pliku nie można użyć jako ikony. Wybierz PNG lub ICO o rozmiarze do 1 MB.",
+  "Sections": "Sekcje"
 }

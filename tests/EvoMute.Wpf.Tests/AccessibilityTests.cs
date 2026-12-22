@@ -31,13 +31,20 @@ public sealed partial class AccessibilityTests
     [Fact]
     public void Every_control_without_a_text_of_its_own_has_an_accessible_name()
     {
-        string[] unnamed = ["TextBox", "ComboBox", "Slider", "ProgressBar", "ListBox", "TabItem"];
+        string[] unnamed = ["TextBox", "ComboBox", "Slider", "ProgressBar", "ListBox", "TabControl", "TabItem"];
         var missing = Files("*.xaml").SelectMany(file => XDocument.Load(file).Descendants()
             .Where(e => unnamed.Contains(e.Name.LocalName) && e.Attribute("AutomationProperties.Name") is null
                 && e.Parent?.Name.LocalName != "ResourceDictionary")
             .Select(e => $"{Path.GetFileName(file)}: {e.Name.LocalName}"));
 
         Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void The_side_bar_shows_its_page_to_screen_readers()
+    {
+        // WPF finds the content of the selected tab for automation by this name only.
+        Assert.Contains("x:Name=\"PART_SelectedContentHost\"", File.ReadAllText(Files("Styles.xaml").Single()));
     }
 
     [Fact]

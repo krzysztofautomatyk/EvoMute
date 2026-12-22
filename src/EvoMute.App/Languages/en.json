@@ -182,5 +182,6 @@
   "Recovery.Pending": "Part of the audio could not be restored yet, for example because a device is unplugged. EvoMute keeps trying.",
   "AppRules.ChooseIcon": "Own icon...",
   "AppRules.DefaultIcon": "Default icon",
-  "AppRules.IconFailed": "This file cannot be used as an icon. Choose a PNG or ICO of at most 1 MB."
+  "AppRules.IconFailed": "This file cannot be used as an icon. Choose a PNG or ICO of at most 1 MB.",
+  "Sections": "Sections"
 }

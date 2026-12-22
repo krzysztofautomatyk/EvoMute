@@ -41,7 +41,8 @@
                        Visibility="{Binding IsFirstRun, Converter={StaticResource Visible}}" />
         </StackPanel>
 
-        <TabControl Style="{StaticResource Sidebar}" SelectedIndex="{Binding SelectedIndex}">
+        <TabControl Style="{StaticResource Sidebar}" SelectedIndex="{Binding SelectedIndex}"
+                    AutomationProperties.Name="{l:Text Sections}">
             <TabItem Header="{l:Text Section.Overview}" AutomationProperties.Name="{l:Text Section.Overview}">
                 <pages:OverviewPage DataContext="{Binding Overview}" />
             </TabItem>
