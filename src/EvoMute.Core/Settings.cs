@@ -59,7 +59,7 @@ public sealed record AppSettings
     public IReadOnlyList<string> ExcludedApplications
     {
         get => [.. Rules.Where(r => r is { Policy: RulePolicy.Exclude, Enabled: true }).Select(r => r.Application)];
-        init => Rules = WithExcluded(Rules.Where(r => r.Policy != RulePolicy.Exclude), value);
+        init => Rules = WithExcluded(WithoutUnlisted(Rules, CleanNames(value)), value);
     }
 
     /// <summary>The list of versions 1 and 2, only read; <see cref="Normalize"/> turns it into rules.</summary>
@@ -95,16 +95,29 @@ public sealed record AppSettings
         Language = string.IsNullOrWhiteSpace(Language) ? "auto" : Language.Trim(),
     };
 
-    // An excluded name replaces any other rule with exactly that name.
+    // A list of names knows nothing about priorities or other policies, so it must not destroy them.
     private static ApplicationRule[] WithExcluded(IEnumerable<ApplicationRule> rules, IReadOnlyList<string>? names)
     {
         var excluded = CleanNames(names);
+        ApplicationRule[] kept =
+        [
+            .. rules.Select(r => r.Policy == RulePolicy.Exclude && Lists(excluded, r) ? r with { Enabled = true } : r),
+        ];
         return
         [
-            .. rules.Where(r => !excluded.Contains(ApplicationRules.CleanName(r.Application), StringComparer.OrdinalIgnoreCase)),
-            .. excluded.Select(n => new ApplicationRule { Application = n, Policy = RulePolicy.Exclude }),
+            .. kept,
+            .. excluded.Where(n => !kept.Any(r => Lists([n], r)))
+                .Select(n => new ApplicationRule { Application = n, Policy = RulePolicy.Exclude }),
         ];
     }
+
+    // A name taken off the list: its plain exclusion goes, one with a priority is only switched off.
+    private static IEnumerable<ApplicationRule> WithoutUnlisted(IEnumerable<ApplicationRule> rules, string[] listed) =>
+        rules.Where(r => r is not { Policy: RulePolicy.Exclude, Enabled: true, Priority: 0 } || Lists(listed, r))
+            .Select(r => r is { Policy: RulePolicy.Exclude, Enabled: true } && !Lists(listed, r) ? r with { Enabled = false } : r);
+
+    private static bool Lists(string[] names, ApplicationRule rule) =>
+        names.Contains(ApplicationRules.CleanName(rule.Application), StringComparer.OrdinalIgnoreCase);
 
     private static string[] CleanNames(IReadOnlyList<string>? names) =>
     [

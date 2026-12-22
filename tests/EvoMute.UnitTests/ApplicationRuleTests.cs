@@ -115,12 +115,42 @@ public sealed class ApplicationRuleTests : IDisposable
     }
 
     [Fact]
-    public void Excluding_by_name_replaces_the_rule_of_that_application_only()
+    public void Setting_the_excluded_names_never_replaces_or_deletes_a_more_specific_rule()
     {
-        var settings = new AppSettings { Rules = [Rule("vlc", RulePolicy.Duck), Rule("game", RulePolicy.Suspend), Rule("obs64", RulePolicy.Exclude)] };
+        var settings = new AppSettings
+        {
+            Rules =
+            [
+                Rule("vlc", RulePolicy.Duck),
+                Rule("chrome", RulePolicy.Custom) with { Enabled = false },
+                Rule("game", RulePolicy.Exclude) with { Priority = 7 },
+                Rule("discord", RulePolicy.Exclude) with { Enabled = false },
+                Rule("teams", RulePolicy.Exclude) with { Priority = 3 },
+                Rule("obs64", RulePolicy.Exclude),
+            ],
+        };
 
-        var changed = (settings with { ExcludedApplications = ["vlc"] }).Normalize();
+        var changed = (settings with { ExcludedApplications = ["VLC", "chrome", "game", "steam"] }).Normalize();
 
-        Assert.Equal([("game", RulePolicy.Suspend), ("vlc", RulePolicy.Exclude)], changed.Rules.Select(r => (r.Application, r.Policy)));
+        Assert.Equal(
+            [
+                Rule("vlc", RulePolicy.Duck),
+                Rule("chrome", RulePolicy.Custom) with { Enabled = false },
+                Rule("game", RulePolicy.Exclude) with { Priority = 7 },
+                Rule("discord", RulePolicy.Exclude) with { Enabled = false },
+                Rule("teams", RulePolicy.Exclude) with { Priority = 3, Enabled = false },
+                Rule("steam", RulePolicy.Exclude),
+            ],
+            changed.Rules);
+    }
+
+    [Fact]
+    public void Excluding_a_name_again_enables_its_disabled_exclusion_with_its_priority()
+    {
+        var settings = new AppSettings { Rules = [Rule("game", RulePolicy.Exclude) with { Enabled = false, Priority = 7 }] };
+
+        var changed = (settings with { ExcludedApplications = ["game"] }).Normalize();
+
+        Assert.Equal([Rule("game", RulePolicy.Exclude) with { Priority = 7 }], changed.Rules);
     }
 }

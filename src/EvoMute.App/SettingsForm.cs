@@ -453,7 +453,10 @@ internal sealed class SettingsForm : Form
             .Concat(RunningApplications(settings.OutputDeviceId))
             .Concat(settings.ExcludedApplications)
             .Append(KnownApplications.SystemSounds)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            // A tick cannot express ducking and the like; such rules are not offered here, so they cannot be lost.
+            .Where(name => !settings.Rules.Any(r => r.Policy != RulePolicy.Exclude
+                && ApplicationRules.CleanName(r.Application).Equals(name, StringComparison.OrdinalIgnoreCase)));
         foreach (var name in names)
         {
             list.Items.Add(name, !settings.ExcludedApplications.Contains(name, StringComparer.OrdinalIgnoreCase));
