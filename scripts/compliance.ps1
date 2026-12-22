@@ -14,12 +14,12 @@ $allowed = 'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause'
 # Packages that ship a licence file instead of an SPDX id; the text was reviewed and is checked here.
 $reviewed = @{ 'Microsoft.ML.OnnxRuntime' = 'MIT License'; 'Microsoft.ML.OnnxRuntime.Managed' = 'MIT License' }
 
-$app = 'src/VoiceMute.App/VoiceMute.App.csproj'
+$app = 'src/EvoMute.App/EvoMute.App.csproj'
 dotnet restore $app -v q -nr:false
-$assets = Get-Content src/VoiceMute.App/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable
+$assets = Get-Content src/EvoMute.App/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable
 $cache = @($assets.packageFolders.Keys)[0]
 $notices = [Text.StringBuilder]::new()
-[void]$notices.AppendLine('VoiceMute includes the following third-party components.')
+[void]$notices.AppendLine('EvoMute includes the following third-party components.')
 
 function Add-Notice([string]$title, [string]$text) {
     [void]$notices.AppendLine().AppendLine('=' * 78).AppendLine($title).AppendLine('=' * 78).AppendLine($text.Trim())
@@ -56,12 +56,12 @@ Add-Notice '.NET runtime - third-party notices' (Get-Content "$dotnet/ThirdParty
 [IO.File]::WriteAllText("$OutputDirectory/THIRD-PARTY-NOTICES.txt", $notices.ToString())
 
 dotnet tool restore | Out-Null
-dotnet tool run dotnet-CycloneDX -- $app -o $OutputDirectory -fn VoiceMute.sbom.cdx.json -F Json | Out-Null
+dotnet tool run dotnet-CycloneDX -- $app -o $OutputDirectory -fn EvoMute.sbom.cdx.json -F Json | Out-Null
 
 # The model is a file, not a package, and the runtime is bundled by publishing, so both are added by hand.
-$sbomPath = "$OutputDirectory/VoiceMute.sbom.cdx.json"
+$sbomPath = "$OutputDirectory/EvoMute.sbom.cdx.json"
 $sbom = Get-Content $sbomPath -Raw | ConvertFrom-Json -AsHashtable
-$model = 'src/VoiceMute.Vad/Models/silero_vad_16k_op15.onnx'
+$model = 'src/EvoMute.Vad/Models/silero_vad_16k_op15.onnx'
 $sbom.components = @($sbom.components) + @(
     [ordered]@{
         type = 'machine-learning-model'; name = 'silero-vad'; version = '6.3'

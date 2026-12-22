@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-  Samples CPU and memory of a running VoiceMute and reports averages and growth.
+  Samples CPU and memory of a running EvoMute and reports averages and growth.
 .EXAMPLE
   pwsh scripts/soak-test.ps1 -Hours 24
 #>
 param([double]$Hours = 24, [int]$IntervalSeconds = 30, [string]$Csv = 'soak.csv')
 $ErrorActionPreference = 'Stop'
-# The main process is the one with a parent other than VoiceMute itself.
-$all = Get-CimInstance Win32_Process -Filter "Name='VoiceMute.exe'"
+# The main process is the one with a parent other than EvoMute itself.
+$all = Get-CimInstance Win32_Process -Filter "Name='EvoMute.exe'"
 $main = $all | Where-Object CommandLine -notmatch '--watchdog' | Select-Object -First 1
-if (!$main) { throw 'VoiceMute is not running.' }
+if (!$main) { throw 'EvoMute is not running.' }
 $process = Get-Process -Id $main.ProcessId
 $start = Get-Date
 $startCpu = $process.TotalProcessorTime.TotalSeconds
@@ -18,7 +18,7 @@ $rows = [Collections.Generic.List[object]]::new()
 while (((Get-Date) - $start).TotalHours -lt $Hours) {
     Start-Sleep $IntervalSeconds
     $process.Refresh()
-    if ($process.HasExited) { throw "VoiceMute ended after $((Get-Date) - $start)" }
+    if ($process.HasExited) { throw "EvoMute ended after $((Get-Date) - $start)" }
     $row = [pscustomobject]@{
         Private = $process.PrivateMemorySize64 / 1MB; Working = $process.WorkingSet64 / 1MB
         Handles = $process.HandleCount; Threads = $process.Threads.Count; Cpu = $process.TotalProcessorTime.TotalSeconds

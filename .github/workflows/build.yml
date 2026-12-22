@@ -21,23 +21,23 @@ jobs:
 
       # The NuGet audit runs here; a known vulnerability is an error.
       - name: Restore
-        run: dotnet restore VoiceMute.slnx
+        run: dotnet restore EvoMute.slnx
 
       # .NET analyzers run as part of the build; warnings are errors.
       - name: Build and static analysis
-        run: dotnet build VoiceMute.slnx -c Release --no-restore
+        run: dotnet build EvoMute.slnx -c Release --no-restore
 
       - name: Unit tests
-        run: dotnet test --project tests/VoiceMute.UnitTests -c Release --no-build
+        run: dotnet test --project tests/EvoMute.UnitTests -c Release --no-build
 
       # Hosted runners have no microphone or headphones. Hardware tests are run by hand, see TEST_PLAN.md.
       - name: Integration tests (without audio hardware)
-        run: dotnet test --project tests/VoiceMute.IntegrationTests -c Release --no-build --filter-not-trait "Category=Hardware"
+        run: dotnet test --project tests/EvoMute.IntegrationTests -c Release --no-build --filter-not-trait "Category=Hardware"
 
       - name: Dependency vulnerability audit
         shell: pwsh
         run: |
-          $report = dotnet list VoiceMute.slnx package --vulnerable --include-transitive --format json | Out-String
+          $report = dotnet list EvoMute.slnx package --vulnerable --include-transitive --format json | Out-String
           $report
           if ($report -match '"severity"') { throw 'Vulnerable packages found' }
 
@@ -47,7 +47,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: VoiceMute
+          name: EvoMute
           path: artifacts/release/*
           if-no-files-found: error
 
@@ -65,5 +65,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download ${{ github.run_id }} -n VoiceMute -D release
+          gh run download ${{ github.run_id }} -n EvoMute -D release
           gh release create $env:GITHUB_REF_NAME (Get-ChildItem release).FullName --draft --verify-tag --title $env:GITHUB_REF_NAME

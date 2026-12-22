@@ -1,4 +1,4 @@
-# VoiceMute
+# EvoMute
 
 *[English](README.md)*
 
@@ -7,19 +7,19 @@ tego, w jakiej aplikacji dyktujesz. Mikrofon jest analizowany tylko w pamięci k
 
 ## Instalacja
 
-1. Uruchom `VoiceMute-1.4.0-x64-setup.exe` (sprawdzony na Windows 11; Windows 10 22H2 i instalator `arm64` nie były testowane). Uprawnienia administratora i .NET nie są potrzebne.
+1. Uruchom `EvoMute-1.4.0-x64-setup.exe` (sprawdzony na Windows 11; Windows 10 22H2 i instalator `arm64` nie były testowane). Uprawnienia administratora i .NET nie są potrzebne.
 2. Pliki nie mają podpisu cyfrowego, więc SmartScreen może wyświetlić ostrzeżenie. Sumę kontrolną sprawdzisz poleceniem
    `Get-FileHash <plik>` i porównasz z `SHA256SUMS.txt`.
 3. Po instalacji otworzy się okno ustawień. Wybierz mikrofon i powiedz coś: wskaźnik powinien pokazać "Wykryto mowę".
 
 Aktualizacja: uruchom nowszy instalator. Sam zamknie działający program.
-Deinstalacja: Ustawienia Windows > Aplikacje > VoiceMute. Program zapyta, czy usunąć też ustawienia i logi.
-Wersja portable: rozpakuj zip i uruchom `VoiceMute.exe`. Przed usunięciem folderu wyłącz "Uruchamiaj z Windows".
+Deinstalacja: Ustawienia Windows > Aplikacje > EvoMute. Program zapyta, czy usunąć też ustawienia i logi.
+Wersja portable: rozpakuj zip i uruchom `EvoMute.exe`. Przed usunięciem folderu wyłącz "Uruchamiaj z Windows".
 
 ## Mikrofon słuchawek Bluetooth
 
 Gdy jakikolwiek program używa mikrofonu słuchawek Bluetooth, słuchawki przechodzą w tryb rozmowy i **muzyka brzmi wyraźnie
-gorzej**. Dlatego VoiceMute domyślnie otwiera mikrofon tylko wtedy, gdy robi to inny program, na przykład podczas dyktowania. W tym
+gorzej**. Dlatego EvoMute domyślnie otwiera mikrofon tylko wtedy, gdy robi to inny program, na przykład podczas dyktowania. W tym
 czasie jakość i tak spada; to ograniczenie Bluetooth (A2DP/HFP), którego program nie obejdzie. Najlepszy zestaw: słuchawki Bluetooth do słuchania i mikrofon USB, laptopa lub kamery.
 
 ## Używanie
@@ -38,7 +38,7 @@ strzałką obok zegara; przeciągnij ją na pasek, aby była zawsze widoczna.
 **Wyciszaj, gdy:** *mówię* reaguje na wykrytą mowę. *Mikrofon słuchawek jest używany* wycisza na cały czas, gdy jakiś program używa
 mikrofonu słuchawek Bluetooth, a potem aż słuchawki odzyskają dobrą jakość, zwykle po ok. 5 s; tego czasu program nie może skrócić.
 
-**Rozmowy:** podczas rozmów w Teams, Zoom, Discord i podobnych programach VoiceMute nic nie robi, więc słyszysz rozmówcę. Listę
+**Rozmowy:** podczas rozmów w Teams, Zoom, Discord i podobnych programach EvoMute nic nie robi, więc słyszysz rozmówcę. Listę
 znajdziesz w "Zaawansowane". Rozmowy w przeglądarce nie rozpozna: najpierw wyłącz go skrótem `Ctrl+Alt+M`.
 
 **Głośniki:** program jest do słuchawek. Głosy z muzyki granej przez głośniki mogą go uruchamiać.
@@ -48,7 +48,7 @@ ustawionego poziomu.
 
 ## Rozwiązywanie problemów
 
-* **Dźwięk pozostał wyciszony** (np. po zaniku zasilania): uruchom VoiceMute ponownie albo wyłącz wyciszenie w Windows.
+* **Dźwięk pozostał wyciszony** (np. po zaniku zasilania): uruchom EvoMute ponownie albo wyłącz wyciszenie w Windows.
 * **Program nie słyszy:** Ustawienia Windows > Prywatność > Mikrofon > zezwól aplikacjom klasycznym.
 * **Nie wycisza, gdy mówię:** domyślnie działa tylko, gdy inny program używa mikrofonu. Aby reagował zawsze, odznacz "Nasłuchuj
   tylko, gdy inny program używa mikrofonu".
@@ -60,7 +60,7 @@ ustawionego poziomu.
 * **Wycisza za późno:** zwiększ czułość lub zmniejsz "Wycisz po".
 * **Początek słowa słychać z muzyką:** to normalne, wykrycie mowy trwa ułamek sekundy.
 
-Ustawienia i logi: `%LOCALAPPDATA%\VoiceMute`.
+Ustawienia i logi: `%LOCALAPPDATA%\EvoMute`.
 
 ## Języki
 

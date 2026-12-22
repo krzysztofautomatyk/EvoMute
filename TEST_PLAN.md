@@ -4,14 +4,14 @@ Results are in [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 
 | Level | How | Needs |
 |---|---|---|
-| Unit | `dotnet test --project tests/VoiceMute.UnitTests -c Release` | nothing; also in CI |
-| Integration, VAD | `dotnet test --project tests/VoiceMute.IntegrationTests -c Release --filter-not-trait "Category=Hardware"` | nothing; also in CI |
+| Unit | `dotnet test --project tests/EvoMute.UnitTests -c Release` | nothing; also in CI |
+| Integration, VAD | `dotnet test --project tests/EvoMute.IntegrationTests -c Release --filter-not-trait "Category=Hardware"` | nothing; also in CI |
 | Integration, audio | the same without the filter | an audio output that is not muted |
-| Detector comparison | `VoiceMute.Bench vad` | installed Windows voices |
-| Latency | `VoiceMute.Bench latency`, about 5 min | an audio output; it is muted repeatedly |
-| Crash | `pwsh scripts/crash-test.ps1 -App <VoiceMute.exe>` | an audio output |
+| Detector comparison | `EvoMute.Bench vad` | installed Windows voices |
+| Latency | `EvoMute.Bench latency`, about 5 min | an audio output; it is muted repeatedly |
+| Crash | `pwsh scripts/crash-test.ps1 -App <EvoMute.exe>` | an audio output |
 | Installation | `pwsh scripts/install-test.ps1`, after `scripts/publish.ps1` | nothing; uses a separate name |
-| Endurance | start VoiceMute, then `pwsh scripts/soak-test.ps1 -Hours 24` | a microphone; no sleep |
+| Endurance | start EvoMute, then `pwsh scripts/soak-test.ps1 -Hours 24` | a microphone; no sleep |
 
 ## Mandatory scenarios
 
@@ -31,9 +31,9 @@ A = automated, H = automated on real hardware, M = manual.
 | 10 | Default device changed | A, M | Change the output in Windows while muted. The new one is muted too; both are restored. |
 | 11 | Sleep and resume | A, M | Sleep while speaking, then wake. Audio is on and detection works within 5 s. |
 | 12 | Exit while muted | A, M | "Mute now", then "Exit". Audio is back. |
-| 13 | Process killed | H, M | "Mute now", then end the main VoiceMute process in Task Manager. Audio is back within 1 s. |
+| 13 | Process killed | H, M | "Mute now", then end the main EvoMute process in Task Manager. Audio is back within 1 s. |
 | 14 | Restart after a crash | A, H | |
-| 15 | User changes the volume | A, M | Press volume up while muted. Windows unmutes and VoiceMute leaves it alone. |
+| 15 | User changes the volume | A, M | Press volume up while muted. Windows unmutes and EvoMute leaves it alone. |
 | 16 | ChatGPT and Spotify together | M | As 1, for 10 min in mode "Selected applications". |
 | 17 | Started twice | H | |
 | 18 | Start at sign-in | H (command), M | Sign out and in. The icon appears without a window. |
@@ -46,7 +46,7 @@ A = automated, H = automated on real hardware, M = manual.
 |---|---|---|
 | 21 | 20 dictations with music, trigger "the headset microphone is in use" | silent within 1 s, music only in good quality, 20 of 20 |
 | 22 | Dictate again within 3 s | no sound in between |
-| 23 | Start VoiceMute during a dictation | as 21, if the headset was seen in music mode before |
+| 23 | Start EvoMute during a dictation | as 21, if the headset was seen in music mode before |
 | 24 | Real call in Teams, Zoom and Discord, both triggers | the other person is audible throughout |
 | 25 | Call in a browser | is muted, as documented; the shortcut turns it off |
 

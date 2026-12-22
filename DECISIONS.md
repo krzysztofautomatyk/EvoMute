@@ -4,7 +4,7 @@ Versions and licences were checked on 2026-12-22 against nuget.org and the proje
 
 ## D1. Silero VAD v6.3 on ONNX Runtime
 
-Measured with `VoiceMute.Bench vad` on an i7-8700K: 40 synthetic Polish and English utterances and five kinds of non-speech.
+Measured with `EvoMute.Bench vad` on an i7-8700K: 40 synthetic Polish and English utterances and five kinds of non-speech.
 Latency is from speech onset to the mute decision, in audio time, with 80 ms activation. "Early" means the detector was already
 muted before speech began, so it reacted to the background.
 
@@ -49,7 +49,7 @@ Lesson: synthetic negatives did not predict a real room.
 
 ## D3. Own Core Audio interop instead of NAudio
 
-NAudio's current packages carry mismatched versions (`NAudio.Core` 3.4.0, `NAudio.Wasapi` 22.0.0). VoiceMute needs about ten COM
+NAudio's current packages carry mismatched versions (`NAudio.Core` 3.4.0, `NAudio.Wasapi` 22.0.0). EvoMute needs about ten COM
 interfaces, all stable since Windows 7. Declaring them removes a dependency and gives control over COM lifetimes. Windows itself
 resamples to 16 kHz mono (`AUTOCONVERTPCM`).
 
@@ -61,7 +61,7 @@ handler can. It cannot cover a power loss.
 
 ## D5. Bluetooth microphones (revised in 1.4.0)
 
-Opening a headset's microphone switches it from A2DP to the hands-free profile. VoiceMute therefore opens the microphone only while
+Opening a headset's microphone switches it from A2DP to the hands-free profile. EvoMute therefore opens the microphone only while
 another program records, or not at all with the headset trigger (D14). Listening all the time is possible and comes with a warning.
 
 ## D6. No echo cancellation
@@ -92,7 +92,7 @@ under its own terms, not a condition, but the owner should decide before commerc
 
 ## D11. Portable zip without portable settings
 
-The zip runs without installation but uses the same `%LOCALAPPDATA%\VoiceMute` folder. The recovery journal must be found by the
+The zip runs without installation but uses the same `%LOCALAPPDATA%\EvoMute` folder. The recovery journal must be found by the
 next start regardless of where the program was started from.
 
 ## D12. Languages are JSON files
@@ -117,7 +117,7 @@ closing the headset microphone:
 | Mix format, device period, endpoint properties, device events | unchanged | unchanged |
 
 Two independent signals agree in time, so the channel count is used: it is a state, needs no stream and never opens the microphone. The
-5.1 s were the same in five runs. The delay belongs to Windows or the headset and cannot be shortened by VoiceMute.
+5.1 s were the same in five runs. The delay belongs to Windows or the headset and cannot be shortened by EvoMute.
 
 Safeguards: an output counts as in call mode only after it has been stereo once, so a single earpiece is not muted forever. If the
 headset stays in call mode 30 s after the last microphone use, audio returns anyway. Without a readable profile the open headset

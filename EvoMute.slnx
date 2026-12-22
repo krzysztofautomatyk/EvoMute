@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EvoMute.App/EvoMute.App.csproj" />
+    <Project Path="src/EvoMute.Audio.Windows/EvoMute.Audio.Windows.csproj" />
+    <Project Path="src/EvoMute.Core/EvoMute.Core.csproj" />
+    <Project Path="src/EvoMute.Vad/EvoMute.Vad.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EvoMute.IntegrationTests/EvoMute.IntegrationTests.csproj" />
+    <Project Path="tests/EvoMute.UnitTests/EvoMute.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/EvoMute.Bench/EvoMute.Bench.csproj" />
+  </Folder>
+</Solution>

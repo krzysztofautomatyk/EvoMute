@@ -7,8 +7,8 @@
 param([Parameter(Mandatory)][string]$App)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$bench = Join-Path $root 'tools/VoiceMute.Bench/bin/Release/net11.0-windows/VoiceMute.Bench.exe'
-$env:VOICEMUTE_DATA_DIR = Join-Path ([IO.Path]::GetTempPath()) "voicemute-crash-$PID"
+$bench = Join-Path $root 'tools/EvoMute.Bench/bin/Release/net11.0-windows/EvoMute.Bench.exe'
+$env:EVOMUTE_DATA_DIR = Join-Path ([IO.Path]::GetTempPath()) "evomute-crash-$PID"
 $failed = 0
 
 function Get-Output {
@@ -31,7 +31,7 @@ foreach ($mode in 'CompleteSilence', 'AudioDucking', 'ApplicationMuting') {
         $active = switch ($mode) {
             'CompleteSilence' { $during.Muted }
             'AudioDucking' { $during.Volume -ne $before.Volume }
-            default { Test-Path "$env:VOICEMUTE_DATA_DIR/recovery.json" }
+            default { Test-Path "$env:EVOMUTE_DATA_DIR/recovery.json" }
         }
         if ($mode -eq 'ApplicationMuting' -and !$active) {
             # Nothing to mute, e.g. no application has opened the output. That proves nothing either way.
@@ -44,9 +44,9 @@ foreach ($mode in 'CompleteSilence', 'AudioDucking', 'ApplicationMuting') {
         if ($path -eq 'watchdog') { $watchdog.WaitForExit(5000) | Out-Null } else { Start-Process $App '--restore' -Wait }
         $after = Get-Output
         Assert-That "$mode killed, restored by $path (volume $($after.Volume), muted $($after.Muted))" `
-            ($after.Volume -eq $before.Volume -and !$after.Muted -and !(Test-Path "$env:VOICEMUTE_DATA_DIR/recovery.json"))
+            ($after.Volume -eq $before.Volume -and !$after.Muted -and !(Test-Path "$env:EVOMUTE_DATA_DIR/recovery.json"))
     }
 }
-Remove-Item $env:VOICEMUTE_DATA_DIR -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item $env:EVOMUTE_DATA_DIR -Recurse -Force -ErrorAction SilentlyContinue
 "$failed failed"
 exit $failed

@@ -1,0 +1,226 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+
+namespace EvoMute.Core;
+
+public enum MuteMode
+{
+    CompleteSilence,
+    ApplicationMuting,
+    AudioDucking,
+}
+
+public enum MuteTrigger
+{
+    Speech,
+    HeadsetCallMode,
+}
+
+public sealed record AppSettings
+{
+    public const string DefaultDevice = "default";
+    public const int CurrentVersion = 2;
+
+    /// <summary>Version 1 files (1.0.0) have no such value and are upgraded in <see cref="Normalize"/>.</summary>
+    public int SettingsVersion { get; init; } = 1;
+
+    public bool Enabled { get; init; } = true;
+    public bool StartWithWindows { get; init; } = true;
+    public bool StartMinimized { get; init; } = true;
+    public string MicrophoneDeviceId { get; init; } = DefaultDevice;
+    public string OutputDeviceId { get; init; } = DefaultDevice;
+    public MuteTrigger Trigger { get; init; } = MuteTrigger.Speech;
+    public MuteMode MuteMode { get; init; } = MuteMode.CompleteSilence;
+    public double VoiceSensitivity { get; init; } = 0.5;
+
+    /// <summary>Anything quieter never counts as speech, whatever the detector says.</summary>
+    public int MinimumLevelDb { get; init; } = -60;
+
+    /// <summary>
+    /// Keep the microphone closed until another application uses one. On by default: measured on a real headset, a person
+    /// who was not dictating still caused about two mutes a minute by talking and by short sounds.
+    /// </summary>
+    public bool OnlyWhenMicrophoneInUse { get; init; } = true;
+
+    public int SpeechActivationMs { get; init; } = 60;
+    public int SpeechReleaseMs { get; init; } = 1200;
+    public int MutedVolumePercent { get; init; }
+    public int RestoreFadeMs { get; init; } = 150;
+    public bool ShowNotifications { get; init; } = true;
+
+    /// <summary>Do nothing while one of <see cref="CallApplications"/> records, or the other person would be muted too.</summary>
+    public bool PauseDuringCalls { get; init; } = true;
+    public IReadOnlyList<string> CallApplications { get; init; } = KnownApplications.Calls;
+    public IReadOnlyList<string> ExcludedApplications { get; init; } = [];
+    public string GlobalHotkey { get; init; } = "Ctrl+Alt+M";
+
+    /// <summary>"auto" or the code of a language file, such as "pl".</summary>
+    public string Language { get; init; } = "auto";
+
+    /// <summary>Returns a copy in which every hand-edited value is inside its supported range.</summary>
+    public AppSettings Normalize() => this with
+    {
+        MicrophoneDeviceId = string.IsNullOrWhiteSpace(MicrophoneDeviceId) ? DefaultDevice : MicrophoneDeviceId,
+        OutputDeviceId = string.IsNullOrWhiteSpace(OutputDeviceId) ? DefaultDevice : OutputDeviceId,
+        Trigger = Enum.IsDefined(Trigger) ? Trigger : MuteTrigger.Speech,
+        MuteMode = Enum.IsDefined(MuteMode) ? MuteMode : MuteMode.CompleteSilence,
+        SettingsVersion = CurrentVersion,
+
+        // 0.65 was the default of 1.0.0 and muted on faint noises. A value the user chose is kept.
+        VoiceSensitivity = SettingsVersion < 2 && VoiceSensitivity == 0.65 ? 0.5
+            : double.IsFinite(VoiceSensitivity) ? Math.Clamp(VoiceSensitivity, 0.05, 0.95) : 0.5,
+        MinimumLevelDb = Math.Clamp(MinimumLevelDb, -90, -20),
+        SpeechActivationMs = Math.Clamp(SpeechActivationMs, 0, 1000),
+        SpeechReleaseMs = Math.Clamp(SpeechReleaseMs, 100, 10_000),
+        MutedVolumePercent = Math.Clamp(MutedVolumePercent, 0, 100),
+        RestoreFadeMs = Math.Clamp(RestoreFadeMs, 0, 3000),
+        ExcludedApplications = CleanNames(ExcludedApplications),
+        CallApplications = CleanNames(CallApplications),
+        GlobalHotkey = GlobalHotkey?.Trim() ?? "",
+        Language = string.IsNullOrWhiteSpace(Language) ? "auto" : Language.Trim(),
+    };
+
+    private static string[] CleanNames(IReadOnlyList<string>? names) =>
+    [
+        .. (names ?? [])
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => n.Trim())
+            .Select(n => n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n[..^4] : n)
+            .Distinct(StringComparer.OrdinalIgnoreCase),
+    ];
+}
+
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    UseStringEnumConverter = true,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = true)]
+[JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(JournalDocument))]
+internal sealed partial class CoreJsonContext : JsonSerializerContext;
+
+public static class AtomicFile
+{
+    /// <summary>Readers see either the old or the new content, also after a power loss.</summary>
+    public static void Write(string path, byte[] content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + ".tmp";
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                WriteOnce(path, temp, content);
+                return;
+            }
+            catch (Exception e) when (attempt < 4 && (e is IOException or UnauthorizedAccessException))
+            {
+                Thread.Sleep(15); // virus scanners and indexers hold new files for a moment
+            }
+        }
+    }
+
+    private static void WriteOnce(string path, string temp, byte[] content)
+    {
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(content);
+            stream.Flush(flushToDisk: true);
+        }
+
+        File.Move(temp, path, overwrite: true);
+    }
+}
+
+public static class AppPaths
+{
+    /// <summary>EVOMUTE_INSTANCE lets a test copy run next to the installed one without sharing its autostart entry.</summary>
+    public static string InstanceName { get; } =
+        Environment.GetEnvironmentVariable("EVOMUTE_INSTANCE") is { Length: > 0 } custom ? custom : "EvoMute";
+
+    /// <summary>EVOMUTE_DATA_DIR redirects all files, e.g. for tests.</summary>
+    public static string DataDirectory { get; } =
+        Environment.GetEnvironmentVariable("EVOMUTE_DATA_DIR") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EvoMute");
+
+    public static string Settings => Path.Combine(DataDirectory, "settings.json");
+
+    public static string Journal => Path.Combine(DataDirectory, "recovery.json");
+
+    public static string Logs => Path.Combine(DataDirectory, "logs");
+}
+
+public sealed class SettingsService
+{
+    private readonly string _path;
+    private readonly ILogger<SettingsService> _logger;
+
+    public SettingsService(string path, ILogger<SettingsService> logger)
+    {
+        _path = path;
+        _logger = logger;
+        Current = Load();
+    }
+
+    public event Action<AppSettings>? Changed;
+
+    /// <summary>No settings were found, so this is the first start.</summary>
+    public bool IsFirstRun { get; private set; }
+
+    /// <summary>The last change could not be written to disk.</summary>
+    public bool SaveFailed { get; private set; }
+
+    public AppSettings Current { get; private set; }
+
+    public void Update(Func<AppSettings, AppSettings> change)
+    {
+        Current = change(Current).Normalize();
+        try
+        {
+            AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(Current, CoreJsonContext.Default.AppSettings));
+            SaveFailed = false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveFailed = true;
+            _logger.LogError(e, "Settings could not be saved; the change applies to this run only");
+        }
+
+        Changed?.Invoke(Current);
+    }
+
+    private AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(_path))
+            {
+                var loaded = JsonSerializer.Deserialize(File.ReadAllBytes(_path), CoreJsonContext.Default.AppSettings);
+                return (loaded ?? new AppSettings()).Normalize();
+            }
+
+            IsFirstRun = true;
+        }
+        catch (JsonException e)
+        {
+            _logger.LogWarning(e, "Settings are damaged; defaults are used and the file is kept as .bad");
+            try
+            {
+                File.Copy(_path, _path + ".bad", overwrite: true);
+            }
+            catch (IOException copyError)
+            {
+                _logger.LogWarning(copyError, "The damaged settings file could not be copied");
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(e, "Settings could not be read; defaults are used");
+        }
+
+        return new AppSettings().Normalize();
+    }
+}

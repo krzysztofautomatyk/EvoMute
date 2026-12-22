@@ -1,9 +1,9 @@
 <Project>
   <PropertyGroup>
-    <Version>1.4.0</Version>
-    <PathMap>$(MSBuildThisFileDirectory)=/voicemute/</PathMap>
-    <Product>VoiceMute</Product>
-    <Company>VoiceMute</Company>
+    <Version>2.0.0-beta.1</Version>
+    <PathMap>$(MSBuildThisFileDirectory)=/evomute/</PathMap>
+    <Product>EvoMute</Product>
+    <Company>EvoMute contributors</Company>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

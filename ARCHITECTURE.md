@@ -1,11 +1,11 @@
 # Architecture
 
-VoiceMute is one per-user desktop process plus a small watchdog copy of the same executable.
+EvoMute is one per-user desktop process plus a small watchdog copy of the same executable.
 
 ```
 microphone -> AudioCaptureService -> queue -> ApplicationCoordinator (worker thread)
                                                | SileroVoiceActivityDetector -> SpeechGate
-                                               | VoiceMuteStateMachine -> MuteCommand
+                                               | EvoMuteStateMachine -> MuteCommand
                                                v
                                              VolumeController -> RecoveryJournal (disk)
                                                |
@@ -15,11 +15,11 @@ microphone -> AudioCaptureService -> queue -> ApplicationCoordinator (worker thr
 
 | Project | Responsibility |
 |---|---|
-| `VoiceMute.Core` | State machine, coordinator, volume controller, journal, settings. No Windows API, fully testable with fakes. |
-| `VoiceMute.Vad` | Silero VAD v6.3 on ONNX Runtime, model embedded in the assembly. |
-| `VoiceMute.Audio.Windows` | WASAPI capture, device enumeration and notifications, endpoint and session volume. |
-| `VoiceMute.App` | Tray, settings window, autostart, hotkey, single instance, watchdog, logging. |
-| `tools/VoiceMute.Bench` | Detector comparison and latency measurement. Not shipped. |
+| `EvoMute.Core` | State machine, coordinator, volume controller, journal, settings. No Windows API, fully testable with fakes. |
+| `EvoMute.Vad` | Silero VAD v6.3 on ONNX Runtime, model embedded in the assembly. |
+| `EvoMute.Audio.Windows` | WASAPI capture, device enumeration and notifications, endpoint and session volume. |
+| `EvoMute.App` | Tray, settings window, autostart, hotkey, single instance, watchdog, logging. |
+| `tools/EvoMute.Bench` | Detector comparison and latency measurement. Not shipped. |
 
 The specification's `RecoveryService` is `VolumeController.Recover` plus `RecoveryJournal`: undoing after a crash and undoing
 after speech must follow the same rules, so they share one implementation.
@@ -76,9 +76,9 @@ before speech can mute again.
 Rules that protect the user's own changes:
 
 * An output or session that is already muted is not touched and not unmuted later.
-* If the user unmutes during speech, VoiceMute does not mute that target again until the next utterance.
+* If the user unmutes during speech, EvoMute does not mute that target again until the next utterance.
 * If the user changes the volume while muted or during a fade, the new volume stays.
-* A volume is written back only if the current value is still the one VoiceMute set.
+* A volume is written back only if the current value is still the one EvoMute set.
 * What cannot be undone (device unplugged, application closed) stays in the journal for up to 30 days and is undone when the
   device or application returns. It is retried every second. Windows remembers a session mute per application, so this case is real.
 
@@ -95,9 +95,9 @@ expose a separate output for calls.
 
 1. Normal exit, disable, suspend, log-off and handled exceptions restore directly.
 2. The unhandled exception handler restores from the journal.
-3. The watchdog (`VoiceMute.exe --watchdog <pid>`) waits on the main process handle and restores when it ends for any reason.
+3. The watchdog (`EvoMute.exe --watchdog <pid>`) waits on the main process handle and restores when it ends for any reason.
    It acts only on a journal written by that process.
-4. The next start recovers what is left. `VoiceMute.exe --restore` does the same by hand.
+4. The next start recovers what is left. `EvoMute.exe --restore` does the same by hand.
 
-Not covered: both processes killed together, power loss or a system crash. Audio then stays muted until VoiceMute starts again or
+Not covered: both processes killed together, power loss or a system crash. Audio then stays muted until EvoMute starts again or
 the user unmutes in Windows.
