@@ -1,3 +1,22 @@
+# Test report, version 2.0.0-beta.1
+
+2026-12-22, Windows 11, x64.
+
+| Test | Result |
+|---|---|
+| Release build of the solution | no errors, no warnings |
+| Unit tests | 121 passed |
+| Integration tests without hardware | 6 passed |
+| View model tests of the WPF application | 21 passed |
+| WinForms application: start with a test data folder, listen, `--exit` | passed |
+| WPF application: start with a test data folder, settings window in Polish and English, `--exit` | passed |
+| WPF application with muting enabled: reaches listening, no journal or process left after `--exit` | passed |
+| `scripts/publish.ps1`: installers and portable zips for x64 and arm64, SBOM, checksums | built |
+
+NOT VERIFIED: the WPF tray menu, notifications and shortcut by hand, dialogs from the tray, muting of real audio by the WPF
+application, light theme, high contrast, scaling above 100 %, keyboard and screen reader use, the built installers, ARM64 at
+run time, migration from a real VoiceMute installation, hardware tests.
+
 # Test report, version 1.4.0
 
 2026-12-22, Poly Bluetooth headset, Windows 11.

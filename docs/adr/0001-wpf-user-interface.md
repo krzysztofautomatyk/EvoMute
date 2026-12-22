@@ -1,6 +1,6 @@
 # ADR 0001: WPF for the EvoMute user interface
 
-Status: accepted, 2026-12-22. Implementation not started.
+Status: accepted, 2026-12-22. Implemented next to the WinForms application, which is still the one that is shipped.
 
 ## Context
 
@@ -28,7 +28,8 @@ WPF with MVVM.
 | CommunityToolkit.Mvvm | 8.4.2 | MIT |
 | Velopack (updates) | 1.2.161 | MIT |
 
-The packages are not referenced yet; compatibility with .NET 11 has to be proven by a build and a run.
+WPF-UI 4.3.0 and CommunityToolkit.Mvvm 8.4.2 build and run on .NET 11. `WPF-UI.Tray` is not used: the tray is a WinForms
+`NotifyIcon`, because a notification that restores the audio when clicked is required. Velopack is not referenced yet.
 
 ## Consequences
 

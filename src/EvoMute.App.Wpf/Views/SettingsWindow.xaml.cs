@@ -61,7 +61,8 @@ public partial class SettingsWindow : FluentWindow
     private void OnHotkeyKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (key == Key.Tab)
+        // Tab and Esc keep their meaning: move on, and close the window.
+        if (key == Key.Tab || (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None))
         {
             return;
         }

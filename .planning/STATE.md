@@ -10,16 +10,26 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 | 1 Audio reliability | P0 stuck mute, P0 lost volume, P1 user re-mute, review findings 1-6 | 116 unit tests, tests seen failing first |
 | 2 Rebrand and migration | EvoMute names, version 2.0.0-beta.1, data of VoiceMute taken over | 121 unit tests, build without warnings |
 | ADR | `docs/adr/0001-wpf-user-interface.md` | - |
+| Check after the rename | build, 121 unit and 6 integration tests, WinForms start and `--exit`, `scripts/publish.ps1` for x64 and arm64 | 2026-12-22 |
+| 3 WPF, code | `src/EvoMute.App.Wpf`, `src/EvoMute.Infrastructure`; settings window and tray menu with view models | 21 view model tests, window captured in Polish and English |
 
 ## Not verified
 
-* Nothing was started after the rename: no run of the application, no hardware tests, no `scripts/publish.ps1`, no installer.
-* Integration tests were last run before the rename.
-* Migration from a real VoiceMute installation.
-* Performance baseline of the WinForms application was not measured in this modernization.
+* WPF, by hand: tray icon and menu, balloon notifications, global shortcut, dialogs opened from the tray, a second start
+  opening the settings, a crash with the watchdog restoring, sleep, sign-out, user switching.
+* WPF appearance: light theme, high contrast, scaling above 100 %, several monitors, keyboard only, screen reader.
+* WPF muting of real audio (it was started and listened; nothing was muted).
+* Hardware tests, the installers and portable zips that `publish.ps1` built, migration from a real VoiceMute installation.
+* Performance of neither application was measured in this modernization.
 
 ## Known limits and open points
 
+* The WPF application is not published, installed or listed in the SBOM; `scripts/publish.ps1` and `compliance.ps1` cover
+  the WinForms project only. Its assembly is `EvoMute.Wpf` until it replaces `EvoMute.exe`.
+* Until the WinForms project is removed, single instance and watchdog exist twice (`Program.cs`, `Infrastructure/AppHost.cs`),
+  as do the state texts and icons (`TrayIconController.cs`, `Infrastructure/StatusPresentation.cs`). Change both.
+* `Infrastructure` links `Strings.cs`, `SystemIntegration.cs`, `DiagnosticReport.cs` and `Languages/` from
+  `src/EvoMute.App`. Moving them there for good was blocked by the permission mode of the session; do it when WinForms goes.
 * After a crash in the middle of a fade, a mute the user sets before the restart is undone by recovery.
 * The installer has a new AppId, so VoiceMute stays installed until the user removes it.
 * The icon is still the VoiceMute artwork (phase 6).
@@ -27,16 +37,13 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 * `docs/sales/` describes selling VoiceMute; decide whether it belongs in a public repository.
 * The local Git identity is a placeholder; set the public identity before publication.
 
-## Next: phase 3, WPF
+## Next
 
-1. Move composition, single instance, watchdog, autostart, logging and migration out of the WinForms project so that both
-   applications use them.
-2. New WPF project with MVVM (CommunityToolkit.Mvvm, WPF-UI), view models tested without a window.
-3. Parity with `SettingsForm` and `TrayIconController`; keep WinForms until parity is shown.
-4. Run it with `EVOMUTE_DATA_DIR` and `EVOMUTE_INSTANCE` set.
+1. Verify the WPF application by hand (list above); then it can replace WinForms: move the linked files, rename the assembly
+   to `EvoMute`, point `publish.ps1`, `compliance.ps1` and the installer at it, delete `src/EvoMute.App`.
+2. Phase 4, application rules (specification section 12).
 
 ## Resume prompt
 
 > Kontynuuj EvoMute 2.0. Przeczytaj `.planning/STATE.md` i `.planning/SPEC.md`. Jesteś na gałęzi `modernization/evomute-2`.
-> Zacznij od uruchomienia testów i aplikacji po rebrandingu (z `EVOMUTE_DATA_DIR` i `EVOMUTE_INSTANCE`), potem wykonaj
-> fazę 3 (WPF) zgodnie z sekcją "Next". Commituj po każdym etapie i nie publikuj niczego.
+> Zacznij od sekcji "Next". Commituj po każdym etapie i nie publikuj niczego.

@@ -19,6 +19,8 @@ microphone -> AudioCaptureService -> queue -> ApplicationCoordinator (worker thr
 | `EvoMute.Vad` | Silero VAD v6.3 on ONNX Runtime, model embedded in the assembly. |
 | `EvoMute.Audio.Windows` | WASAPI capture, device enumeration and notifications, endpoint and session volume. |
 | `EvoMute.App` | Tray, settings window, autostart, hotkey, single instance, watchdog, logging. |
+| `EvoMute.Infrastructure` | Composition, single instance, watchdog and texts for the WPF application; links files of `EvoMute.App`. |
+| `EvoMute.App.Wpf` | The WPF application that will replace `EvoMute.App`: views over view models that are tested without a window. |
 | `tools/EvoMute.Bench` | Detector comparison and latency measurement. Not shipped. |
 
 The specification's `RecoveryService` is `VolumeController.Recover` plus `RecoveryJournal`: undoing after a crash and undoing
