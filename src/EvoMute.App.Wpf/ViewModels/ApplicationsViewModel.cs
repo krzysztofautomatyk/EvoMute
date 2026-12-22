@@ -36,6 +36,23 @@ public sealed partial class ApplicationRow : ObservableObject
 
     public bool IsRunning { get; }
 
+    // Every row has the same controls, so a screen reader needs to hear which application they belong to.
+    public string PolicyName => Named("AppRules.Policy");
+
+    public string VolumeName => Named("AppRules.Volume");
+
+    public string EnabledName => Named("AppRules.Enabled");
+
+    public string PriorityName => Named("AppRules.Priority");
+
+    public string RemoveName => Named("AppRules.Remove");
+
+    public string ChooseIconName => Named("AppRules.ChooseIcon");
+
+    public string DefaultIconName => Named("AppRules.DefaultIcon");
+
+    private string Named(string key) => $"{Name}: {Strings.Get(key)}";
+
     /// <summary>A PNG, or null; then <see cref="Letter"/> stands in.</summary>
     public byte[]? Icon => _icons.Get(Name);
 

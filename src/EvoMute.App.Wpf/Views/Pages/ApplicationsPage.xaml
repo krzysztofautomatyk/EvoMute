@@ -55,7 +55,7 @@
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" SelectedValuePath="Value" SelectedValue="{Binding Policy}"
                                               ItemsSource="{Binding DataContext.Policies, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                              AutomationProperties.Name="{l:Text AppRules.Policy}" />
+                                              AutomationProperties.Name="{Binding PolicyName}" />
                                 </Grid>
                                 <DockPanel Margin="0,6,0,0" Visibility="{Binding ShowVolume, Converter={StaticResource Visible}}">
                                     <TextBlock Text="{l:Text AppRules.Volume}" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -63,17 +63,17 @@
                                                Text="{Binding VolumePercent, StringFormat={}{0}%}" />
                                     <Slider Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
                                             IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Value="{Binding VolumePercent}"
-                                            AutomationProperties.Name="{l:Text AppRules.Volume}" />
+                                            AutomationProperties.Name="{Binding VolumeName}" />
                                 </DockPanel>
                                 <WrapPanel Margin="0,6,0,0"
                                             Visibility="{Binding HasRule, Converter={StaticResource Visible}}">
-                                    <CheckBox Content="{l:Text AppRules.Enabled}" IsChecked="{Binding Enabled}" MinWidth="0" />
+                                    <CheckBox Content="{l:Text AppRules.Enabled}" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding EnabledName}" MinWidth="0" />
                                     <TextBlock Text="{l:Text AppRules.Priority}" VerticalAlignment="Center" Margin="20,0,8,0" />
                                     <TextBox Width="56" Text="{Binding Priority, UpdateSourceTrigger=LostFocus}"
-                                             AutomationProperties.Name="{l:Text AppRules.Priority}" />
-                                    <Button Content="{l:Text AppRules.Remove}" Command="{Binding RemoveCommand}" Margin="20,0,0,0" />
-                                    <Button Content="{l:Text AppRules.ChooseIcon}" Command="{Binding ChooseIconCommand}" Margin="8,0,0,0" />
-                                    <Button Content="{l:Text AppRules.DefaultIcon}" Command="{Binding DefaultIconCommand}" Margin="8,0,0,0"
+                                             AutomationProperties.Name="{Binding PriorityName}" />
+                                    <Button Content="{l:Text AppRules.Remove}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding RemoveName}" Margin="20,0,0,0" />
+                                    <Button Content="{l:Text AppRules.ChooseIcon}" Command="{Binding ChooseIconCommand}" AutomationProperties.Name="{Binding ChooseIconName}" Margin="8,0,0,0" />
+                                    <Button Content="{l:Text AppRules.DefaultIcon}" Command="{Binding DefaultIconCommand}" AutomationProperties.Name="{Binding DefaultIconName}" Margin="8,0,0,0"
                                             Visibility="{Binding HasCustomIcon, Converter={StaticResource Visible}}" />
                                 </WrapPanel>
                             </StackPanel>

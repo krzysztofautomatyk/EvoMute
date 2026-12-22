@@ -13,6 +13,14 @@ public sealed record ProfileRow(string Name, bool IsActive, bool IsDefault)
 
     public bool IsCustom => !Profile.IsBuiltIn(Name);
 
+    /// <summary>What a screen reader says for the list item.</summary>
+    public override string ToString() => string.Join(", ", new[]
+    {
+        Display,
+        IsActive ? Strings.Get("Profiles.Active") : null,
+        IsDefault ? Strings.Get("Profiles.Default") : null,
+    }.OfType<string>());
+
     /// <summary>Built-in profiles have a translated name, the user's own ones the name they were given.</summary>
     public static string Label(string name) => Profile.IsBuiltIn(name) ? Strings.Get("Profile." + name) : name;
 }

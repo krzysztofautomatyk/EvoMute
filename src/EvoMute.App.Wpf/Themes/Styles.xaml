@@ -78,12 +78,16 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
                     <Grid Margin="8,2">
-                        <Border x:Name="Back" CornerRadius="{StaticResource RadiusControl}" Background="Transparent" />
+                        <Border x:Name="Back" CornerRadius="{StaticResource RadiusControl}" Background="Transparent"
+                                BorderThickness="2" BorderBrush="Transparent" />
                         <Border x:Name="Mark" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left"
                                 Background="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Hidden" />
                         <ContentPresenter x:Name="Text" ContentSource="Header" Margin="12,9" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                         </Trigger>
