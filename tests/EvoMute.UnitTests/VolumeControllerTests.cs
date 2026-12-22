@@ -740,12 +740,26 @@ internal sealed class FakeSession(string application, string instanceId) : IAudi
 
     public Action? BeforeVolume { get; set; }
 
+    /// <summary>A slow device reports the old level until <see cref="Arrive"/>.</summary>
+    public bool DelayVolume { get; set; }
+
+    private float? _arriving;
+
+    public void Arrive() => (Volume, _arriving, DelayVolume) = (_arriving!.Value, null, false);
+
     public float Volume
     {
         get;
         set
         {
             BeforeVolume?.Invoke();
+            if (DelayVolume)
+            {
+                _arriving = value;
+                DelayVolume = false;
+                return;
+            }
+
             field = value;
         }
     } = 1;

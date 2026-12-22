@@ -626,7 +626,11 @@ public sealed class VolumeController
             {
                 ReleaseIfUserUnmuted(existing, session.Muted);
             }
-            else if (existing.Confirmed && !IsOurVolume(session.Volume, existing))
+            else if (IsOurVolume(session.Volume, existing))
+            {
+                existing.Confirmed = true; // also a write that arrived late
+            }
+            else if (existing.Confirmed)
             {
                 _entries.Remove(existing); // the user chose another level
                 _released = true;
@@ -703,8 +707,11 @@ public sealed class VolumeController
         else
         {
             session.Volume = entry.AppliedVolume;
-            entry.LastWritten = session.Volume;
-            entry.Confirmed = IsOurVolume(entry.LastWritten.Value, entry);
+            var read = session.Volume;
+
+            // A slow application still reports the old level; remembering that would disown our own write.
+            entry.LastWritten = Math.Abs(read - entry.AppliedVolume) <= ToleranceOf(entry) ? read : null;
+            entry.Confirmed = entry.LastWritten is not null;
         }
     }
 

@@ -155,6 +155,19 @@ public sealed class RuleVolumeTests : IDisposable
     }
 
     [Fact]
+    public void A_late_read_back_is_not_taken_for_the_users_change()
+    {
+        _browser.DelayVolume = true;
+        _controller.Mute(DuckBrowser);
+        _browser.Arrive();
+
+        _controller.Refresh();
+        _controller.RestoreNow();
+
+        Assert.Equal(0.8f, _browser.Volume, 0.001f);
+    }
+
+    [Fact]
     public void The_global_lowering_applies_per_session_next_to_an_exclusion()
     {
         _controller.Mute(Options(Rule("game", RulePolicy.Exclude)) with { Mode = MuteMode.AudioDucking, DuckPercent = 25 });
