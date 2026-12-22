@@ -26,6 +26,12 @@ internal sealed class WindowsDialogs : IDialogs
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    public string? ChooseProgram()
+    {
+        var dialog = new OpenFileDialog { Filter = "EXE|*.exe" };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
     public void OpenFolder(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
 
     public void RevealFile(string path) => Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();

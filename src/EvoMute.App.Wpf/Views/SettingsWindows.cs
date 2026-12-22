@@ -5,10 +5,32 @@ using EvoMute.Desktop.ViewModels;
 
 namespace EvoMute.Desktop.Views;
 
-/// <summary>At most one settings window; it is built when opened and released when closed.</summary>
+/// <summary>At most one window of each kind; it is built when opened and released when closed.</summary>
 internal sealed class SettingsWindows(IServiceProvider services, TrayViewModel tray, IUiDispatcher ui)
 {
     private SettingsWindow? _window;
+    private ApplicationsWindow? _applications;
+
+    public void ShowApplications()
+    {
+        if (_applications is null)
+        {
+            Localizer.Instance.Refresh();
+            var model = new ApplicationsViewModel(
+                services.GetRequiredService<SettingsService>(),
+                services.GetRequiredService<IAudioOutputs>(),
+                services.GetRequiredService<IDialogs>(),
+                new TimerDebouncer());
+            _applications = new ApplicationsWindow(model);
+            _applications.Closed += (_, _) =>
+            {
+                model.Dispose();
+                _applications = null;
+            };
+        }
+
+        Bring(_applications);
+    }
 
     public void Show()
     {
@@ -19,7 +41,6 @@ internal sealed class SettingsWindows(IServiceProvider services, TrayViewModel t
                 services.GetRequiredService<IEvoMuteController>(),
                 services.GetRequiredService<SettingsService>(),
                 services.GetRequiredService<IAudioDeviceManager>(),
-                services.GetRequiredService<IAudioOutputs>(),
                 services.GetRequiredService<AppActions>(),
                 tray,
                 services.GetRequiredService<IDialogs>(),
@@ -33,14 +54,23 @@ internal sealed class SettingsWindows(IServiceProvider services, TrayViewModel t
             };
         }
 
-        _window.Show();
-        if (_window.WindowState == System.Windows.WindowState.Minimized)
-        {
-            _window.WindowState = System.Windows.WindowState.Normal;
-        }
-
-        _window.Activate();
+        Bring(_window);
     }
 
-    public void Close() => _window?.Close();
+    public void Close()
+    {
+        _applications?.Close();
+        _window?.Close();
+    }
+
+    private static void Bring(System.Windows.Window window)
+    {
+        window.Show();
+        if (window.WindowState == System.Windows.WindowState.Minimized)
+        {
+            window.WindowState = System.Windows.WindowState.Normal;
+        }
+
+        window.Activate();
+    }
 }

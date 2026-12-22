@@ -72,12 +72,16 @@ public sealed class TrayViewModel : IDisposable
 
     public event Action? SettingsRequested;
 
+    public event Action? ApplicationsRequested;
+
     public event Action? ExitRequested;
 
     /// <summary>Shows the current status; call after subscribing to the events.</summary>
     public void Refresh() => Show(_controller.Status);
 
     public void ShowSettings() => SettingsRequested?.Invoke();
+
+    public void ShowApplications() => ApplicationsRequested?.Invoke();
 
     public void NotificationClicked()
     {
@@ -105,6 +109,7 @@ public sealed class TrayViewModel : IDisposable
             DeviceMenu("SelectMicrophone", _devices.GetMicrophones(), settings.MicrophoneDeviceId, (s, id) => s with { MicrophoneDeviceId = id }),
             DeviceMenu("SelectOutput", _devices.GetOutputs(), settings.OutputDeviceId, (s, id) => s with { OutputDeviceId = id }),
             MenuEntry.Separator,
+            new(Strings.Get("AppRules"), ShowApplications),
             new(Strings.Get("Settings"), ShowSettings, IsDefault: true),
             new(Strings.Get("StartWithWindows"),
                 () => _settings.Update(s => s with { StartWithWindows = !s.StartWithWindows }), settings.StartWithWindows),

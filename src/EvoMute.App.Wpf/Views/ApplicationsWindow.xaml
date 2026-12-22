@@ -1,0 +1,80 @@
+<ui:FluentWindow x:Class="EvoMute.Desktop.Views.ApplicationsWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:l="clr-namespace:EvoMute.Desktop"
+                 Title="{l:Text AppRules}" Width="720" Height="620" MinWidth="620" MinHeight="360"
+                 ExtendsContentIntoTitleBar="True" WindowStartupLocation="CenterScreen"
+                 TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <ui:FluentWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </ui:FluentWindow.Resources>
+
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{l:Text AppRules}" />
+        <StackPanel DockPanel.Dock="Top" Margin="20,6,20,8">
+            <TextBlock Text="{l:Text AppRules.Help}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <DockPanel Margin="0,10,0,0">
+                <Button DockPanel.Dock="Right" Content="{l:Text AppRules.Rescan}" Command="{Binding RescanCommand}" Margin="8,0,0,0" />
+                <ui:TextBox PlaceholderText="{l:Text AppRules.Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                            AutomationProperties.Name="{l:Text AppRules.Search}" />
+            </DockPanel>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="20,8,20,16">
+            <Button DockPanel.Dock="Right" Content="{l:Text AppRules.ChooseFile}" Command="{Binding ChooseFileCommand}" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="{l:Text AppRules.Add}" Command="{Binding AddCommand}" Margin="8,0,0,0" />
+            <ui:TextBox PlaceholderText="{l:Text AppRules.NewName}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
+                        AutomationProperties.Name="{l:Text AppRules.NewName}">
+                <ui:TextBox.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
+                </ui:TextBox.InputBindings>
+            </ui:TextBox>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Rows}" Margin="20,0" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,6" Padding="12,8" CornerRadius="6" BorderThickness="1"
+                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="270" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{l:Text AppRules.Running}" FontSize="12"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="1" SelectedValuePath="Value" SelectedValue="{Binding Policy}"
+                                              ItemsSource="{Binding DataContext.Policies, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                              AutomationProperties.Name="{l:Text AppRules.Policy}" />
+                                </Grid>
+                                <DockPanel Margin="0,6,0,0" Visibility="{Binding ShowVolume, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="{l:Text AppRules.Volume}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock DockPanel.Dock="Right" Width="48" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding VolumePercent, StringFormat={}{0}%}" />
+                                    <Slider Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                            IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Value="{Binding VolumePercent}"
+                                            AutomationProperties.Name="{l:Text AppRules.Volume}" />
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0"
+                                            Visibility="{Binding HasRule, Converter={StaticResource Visible}}">
+                                    <CheckBox Content="{l:Text AppRules.Enabled}" IsChecked="{Binding Enabled}" MinWidth="0" />
+                                    <TextBlock Text="{l:Text AppRules.Priority}" VerticalAlignment="Center" Margin="20,0,8,0" />
+                                    <TextBox Width="56" Text="{Binding Priority, UpdateSourceTrigger=LostFocus}"
+                                             AutomationProperties.Name="{l:Text AppRules.Priority}" />
+                                    <Button Content="{l:Text AppRules.Remove}" Command="{Binding RemoveCommand}" Margin="20,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</ui:FluentWindow>

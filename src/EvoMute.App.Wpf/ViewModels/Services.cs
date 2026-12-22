@@ -13,6 +13,9 @@ public interface IDialogs
     string? ChooseSaveFile(string fileName);
 
     /// <summary>Throws what starting the shell throws.</summary>
+    /// <summary>Returns the path of a program file, or null when the user cancels.</summary>
+    string? ChooseProgram();
+
     void OpenFolder(string path);
 
     void RevealFile(string path);

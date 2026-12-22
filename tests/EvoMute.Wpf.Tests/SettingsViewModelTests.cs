@@ -69,7 +69,6 @@ public sealed class SettingsViewModelTests
         Assert.Equal(MuteMode.AudioDucking, h.Settings.Current.MuteMode);
         Assert.Equal(20, h.Settings.Current.MutedVolumePercent);
         Assert.True(model.ShowVolume);
-        Assert.False(model.ShowApplications);
     }
 
     [Fact]
@@ -89,23 +88,6 @@ public sealed class SettingsViewModelTests
         Assert.False(model.ShowTuning);
         Assert.Equal(Strings.Get("Trigger.HeadsetHelp"), model.TriggerHelp);
         Assert.Equal(MuteTrigger.HeadsetCallMode, h.Settings.Current.Trigger);
-    }
-
-    [Fact]
-    public void Unchecked_applications_are_excluded()
-    {
-        using var h = new Harness(new AppSettings { ExcludedApplications = ["obs"] });
-        using var model = h.OpenSettings();
-        var names = model.Applications.Select(a => a.Name).ToList();
-        Assert.Contains("game", names); // running
-        Assert.Contains(KnownApplications.SystemSounds, names);
-        Assert.False(model.Applications.Single(a => a.Name == "obs").IsMuted);
-
-        model.Applications.Single(a => a.Name == "game").IsMuted = false;
-        model.Applications.Single(a => a.Name == "obs").IsMuted = true;
-        h.Debouncer.Elapse();
-
-        Assert.Equal(["game"], h.Settings.Current.ExcludedApplications);
     }
 
     [Fact]

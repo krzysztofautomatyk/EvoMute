@@ -51,6 +51,7 @@ internal static class Program
             using var events = new SystemEventsBridge(services.GetRequiredService<IEvoMuteController>());
 
             tray.SettingsRequested += windows.Show;
+            tray.ApplicationsRequested += windows.ShowApplications;
             tray.ExitRequested += () =>
             {
                 windows.Close();

@@ -18,7 +18,7 @@ public sealed class TrayViewModelTests
 
         string[] keys =
         [
-            "State.Listening", "Disable", "MuteNow", "RestoreAudio", "SelectMicrophone", "SelectOutput", "Settings",
+            "State.Listening", "Disable", "MuteNow", "RestoreAudio", "SelectMicrophone", "SelectOutput", "AppRules", "Settings",
             "StartWithWindows", "OpenLogs", "Diagnostics", "About", "Exit",
         ];
         Assert.Equal(keys.Select(Strings.Get), texts);

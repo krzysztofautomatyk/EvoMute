@@ -177,19 +177,8 @@
                                         Value="{Binding Fade}" AutomationProperties.Name="{l:Text Fade}" />
                             </DockPanel>
                         </HeaderedContentControl>
-                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Applications}"
-                                                Visibility="{Binding ShowApplications, Converter={StaticResource Visible}}">
-                            <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="4">
-                                <ScrollViewer Height="120" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                    <ItemsControl ItemsSource="{Binding Applications}" Margin="8,2" Focusable="False">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsMuted}" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Border>
+                        <HeaderedContentControl Style="{StaticResource Row}">
+                            <Button Content="{l:Text AppRules.Open}" Command="{Binding OpenApplicationsCommand}" />
                         </HeaderedContentControl>
                         <HeaderedContentControl Style="{StaticResource Row}">
                             <Button Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" />

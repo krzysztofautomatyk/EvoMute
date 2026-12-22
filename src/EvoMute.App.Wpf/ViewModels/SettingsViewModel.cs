@@ -12,26 +12,6 @@ public sealed record Choice<T>(T Value, string Text)
     public override string ToString() => Text;
 }
 
-/// <summary>One program in the list of applications to mute.</summary>
-public sealed class ApplicationItem(string name, bool isMuted, Action<string, bool> changed) : ObservableObject
-{
-    private bool _isMuted = isMuted;
-
-    public string Name { get; } = name;
-
-    public bool IsMuted
-    {
-        get => _isMuted;
-        set
-        {
-            if (SetProperty(ref _isMuted, value))
-            {
-                changed(Name, value);
-            }
-        }
-    }
-}
-
 /// <summary>
 /// The settings window. Every change is applied and saved by itself; sliders fire often, so those changes
 /// are collected for a moment and only the last value of each is saved.
@@ -41,7 +21,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IEvoMuteController _controller;
     private readonly SettingsService _settings;
     private readonly IAudioDeviceManager _devices;
-    private readonly IAudioOutputs _outputs;
     private readonly AppActions _actions;
     private readonly TrayViewModel _tray;
     private readonly IDialogs _dialogs;
@@ -57,7 +36,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IEvoMuteController controller,
         SettingsService settings,
         IAudioDeviceManager devices,
-        IAudioOutputs outputs,
         AppActions actions,
         TrayViewModel tray,
         IDialogs dialogs,
@@ -67,7 +45,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _controller = controller;
         _settings = settings;
         _devices = devices;
-        _outputs = outputs;
         _actions = actions;
         _tray = tray;
         _dialogs = dialogs;
@@ -76,7 +53,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IsFirstRun = settings.IsFirstRun;
 
         LoadChoices();
-        LoadApplications();
         Refresh();
         settings.Changed += OnSettingsChanged;
         devices.DevicesChanged += OnDevicesChanged;
@@ -157,8 +133,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<Choice<MuteMode>> Modes { get; private set; } = [];
 
     public IReadOnlyList<Choice<string>> Languages { get; private set; } = [];
-
-    public ObservableCollection<ApplicationItem> Applications { get; } = [];
 
     public bool ShowLoudspeakerWarning { get; private set; }
 
@@ -283,7 +257,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             Queue(nameof(Mode), s => s with { MuteMode = value });
             OnPropertyChanged(nameof(ShowVolume));
             OnPropertyChanged(nameof(ShowFade));
-            OnPropertyChanged(nameof(ShowApplications));
         }
     }
 
@@ -302,8 +275,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool ShowVolume => Mode == MuteMode.AudioDucking;
 
     public bool ShowFade => IsAdvanced && Mode != MuteMode.ApplicationMuting;
-
-    public bool ShowApplications => Mode == MuteMode.ApplicationMuting;
 
     public bool StartWithWindows
     {
@@ -365,6 +336,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void TestMute() => _controller.TestMute(TimeSpan.FromSeconds(2));
 
     [RelayCommand]
+    private void OpenApplications() => _tray.ShowApplications();
+
+    [RelayCommand]
     private void SaveDiagnostics() => _actions.SaveDiagnostics();
 
     [RelayCommand]
@@ -379,7 +353,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             _debouncer.Cancel();
             _callText = null;
             Apply(_ => new AppSettings());
-            LoadApplications();
         }
     }
 
@@ -485,48 +458,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         return choices;
-    }
-
-    private void LoadApplications()
-    {
-        var settings = Shown;
-        var names = KnownApplications.Defaults
-            .Concat(RunningApplications(settings.OutputDeviceId))
-            .Concat(settings.ExcludedApplications)
-            .Append(KnownApplications.SystemSounds)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-        Applications.Clear();
-        foreach (var name in names)
-        {
-            var muted = !settings.ExcludedApplications.Contains(name, StringComparer.OrdinalIgnoreCase);
-            Applications.Add(new ApplicationItem(name, muted, OnApplicationChanged));
-        }
-    }
-
-    private void OnApplicationChanged(string name, bool muted) => Queue("App:" + name, s => s with
-    {
-        ExcludedApplications =
-        [
-            .. s.ExcludedApplications.Where(a => !a.Equals(name, StringComparison.OrdinalIgnoreCase)),
-            .. muted ? Array.Empty<string>() : [name],
-        ],
-    });
-
-    private List<string> RunningApplications(string outputId)
-    {
-        var names = new List<string>();
-        foreach (var endpoint in _outputs.OpenTargets(outputId))
-        {
-            foreach (var session in _outputs.OpenSessions(endpoint.Id))
-            {
-                names.Add(session.Application);
-                session.Dispose();
-            }
-
-            endpoint.Dispose();
-        }
-
-        return names;
     }
 
     private void ShowActivity(IReadOnlyList<MuteEvent> events)

@@ -108,6 +108,10 @@ internal sealed class FakeDialogs : IDialogs
 
     public List<string> Shown { get; } = [];
 
+    public string? OpenFile { get; set; }
+
+    public string? ChooseProgram() => OpenFile;
+
     public void Info(string text) => Shown.Add("info:" + text);
 
     public void Error(string text) => Shown.Add("error:" + text);
@@ -204,7 +208,9 @@ internal sealed class Harness : IDisposable
     public TrayViewModel Tray => _tray ??= new TrayViewModel(Controller, Settings, Devices, Startup, Hotkey, Actions, new ImmediateUi());
 
     public SettingsViewModel OpenSettings() =>
-        new(Controller, Settings, Devices, new FakeOutputs(), Actions, Tray, Dialogs, Debouncer, new ImmediateUi());
+        new(Controller, Settings, Devices, Actions, Tray, Dialogs, Debouncer, new ImmediateUi());
+
+    public ApplicationsViewModel OpenApplications() => new(Settings, new FakeOutputs(), Dialogs, Debouncer);
 
     public string Folder => _folder;
 
