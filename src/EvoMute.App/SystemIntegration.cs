@@ -13,6 +13,19 @@ internal sealed class StartupManager(ILogger<StartupManager> logger)
 
     public static string Command => $"\"{Environment.ProcessPath}\" {MinimizedArgument}";
 
+    public static void RemoveLegacyEntry(ILogger logger)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+            key?.DeleteValue("VoiceMute", throwOnMissingValue: false);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            logger.LogError(e, "The autostart entry of VoiceMute could not be removed");
+        }
+    }
+
     public void Apply(bool enabled)
     {
         try

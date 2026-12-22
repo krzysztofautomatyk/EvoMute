@@ -92,5 +92,6 @@
   "PauseDuringCallsHelp": "Rozpoznaje Teams, Zoom, Discord i podobne programy. Na czas rozmowy w przeglądarce wyłącz EvoMute skrótem, inaczej nie usłyszysz rozmówcy.",
   "CallApplications": "Programy do rozmów",
   "Advanced": "Zaawansowane...",
-  "Simple": "Mniej ustawień"
+  "Simple": "Mniej ustawień",
+  "LegacyRunning": "VoiceMute nadal działa. Zakończ go z zasobnika systemowego i uruchom EvoMute ponownie."
 }

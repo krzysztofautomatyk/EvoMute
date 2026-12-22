@@ -92,5 +92,6 @@
   "PauseDuringCallsHelp": "Recognises Teams, Zoom, Discord and similar programs. For a call in a browser, turn EvoMute off with the shortcut, or you will not hear the other person.",
   "CallApplications": "Call programs",
   "Advanced": "Advanced...",
-  "Simple": "Fewer settings"
+  "Simple": "Fewer settings",
+  "LegacyRunning": "VoiceMute is still running. Exit it from the notification area, then start EvoMute again."
 }

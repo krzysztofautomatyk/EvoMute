@@ -1,0 +1,64 @@
+using Microsoft.Extensions.Logging;
+
+namespace EvoMute.Core;
+
+/// <summary>
+/// Takes over the data of VoiceMute 1.x once. The old folder is left in place, except for the recovery journal,
+/// which is moved so that only one program undoes the changes recorded in it.
+/// </summary>
+public static class LegacyMigration
+{
+    private const string Marker = "migrated-from-voicemute";
+    private const string Journal = "recovery.json";
+
+    /// <returns>True when data was taken over now.</returns>
+    public static bool Run(string legacyDirectory, string dataDirectory, ILogger logger)
+    {
+        var marker = Path.Combine(dataDirectory, Marker);
+        if (!Directory.Exists(legacyDirectory)
+            || File.Exists(marker)
+            || File.Exists(Path.Combine(dataDirectory, "settings.json")))
+        {
+            return false;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dataDirectory, "languages"));
+            Copy("headsets.txt");
+            var languages = Path.Combine(legacyDirectory, "languages");
+            if (Directory.Exists(languages))
+            {
+                foreach (var file in Directory.EnumerateFiles(languages, "*.json"))
+                {
+                    Copy(Path.Combine("languages", Path.GetFileName(file)));
+                }
+            }
+
+            var journal = Path.Combine(legacyDirectory, Journal);
+            if (File.Exists(journal))
+            {
+                File.Move(journal, Path.Combine(dataDirectory, Journal), overwrite: false);
+            }
+
+            Copy("settings.json"); // last: its presence means the migration is complete
+            File.WriteAllText(marker, "");
+            logger.LogInformation("Data of VoiceMute was taken over");
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(e, "Data of VoiceMute could not be taken over; trying again at the next start");
+            return false;
+        }
+
+        void Copy(string name)
+        {
+            var source = Path.Combine(legacyDirectory, name);
+            if (File.Exists(source))
+            {
+                File.Copy(source, Path.Combine(dataDirectory, name), overwrite: true);
+            }
+        }
+    }
+}

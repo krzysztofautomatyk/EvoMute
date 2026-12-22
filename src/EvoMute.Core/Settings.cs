@@ -146,6 +146,12 @@ public static class AppPaths
             ? custom
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EvoMute");
 
+    /// <summary>Data of VoiceMute 1.x; null for test copies, which must not touch a real installation.</summary>
+    public static string? LegacyDataDirectory { get; } =
+        InstanceName == "EvoMute" && Environment.GetEnvironmentVariable("EVOMUTE_DATA_DIR") is null or ""
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoiceMute")
+            : null;
+
     public static string Settings => Path.Combine(DataDirectory, "settings.json");
 
     public static string Journal => Path.Combine(DataDirectory, "recovery.json");

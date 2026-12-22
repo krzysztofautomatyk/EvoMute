@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## Unreleased (2.0.0-beta.1)
+
+Changed
+- VoiceMute is now EvoMute. Settings, translations and the recovery journal of VoiceMute 1.x are taken over at the first start.
 
 Fixed
 - The output could stay muted for good if Windows refused to unmute it at the start of a fade.

@@ -37,8 +37,32 @@ internal static class Program
             return 0;
         }
 
+        // Two programs muting the same output would undo each other's work.
+        if (AppPaths.LegacyDataDirectory is not null && SingleInstance.IsLegacyRunning())
+        {
+            Strings.Use(new AppSettings().Language);
+            MessageBox.Show(Strings.Get("LegacyRunning"), "EvoMute", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 1;
+        }
+
+        MigrateFromVoiceMute();
         RunApplication(instance, args);
         return 0;
+    }
+
+    private static void MigrateFromVoiceMute()
+    {
+        if (AppPaths.LegacyDataDirectory is not { } legacy)
+        {
+            return;
+        }
+
+        using var logging = new FileLoggerProvider(AppPaths.Logs);
+        if (LegacyMigration.Run(legacy, AppPaths.DataDirectory, logging.CreateLogger("Migration")))
+        {
+            // The old program must not start next to this one at the next sign-in.
+            StartupManager.RemoveLegacyEntry(logging.CreateLogger("Migration"));
+        }
     }
 
     private static void RunApplication(SingleInstance instance, string[] args)
@@ -198,6 +222,13 @@ internal sealed class SingleInstance : IDisposable
     public readonly bool IsFirst;
 
     public static void RequestSettings() => Signal("ShowSettings");
+
+    public static bool IsLegacyRunning()
+    {
+        var exists = Mutex.TryOpenExisting(@"Local\VoiceMute.Instance", out var mutex);
+        mutex?.Dispose();
+        return exists;
+    }
 
     public static IDisposable MarkWatchdogRunning() => new Mutex(false, Prefix + "Watchdog");
 
