@@ -72,22 +72,30 @@
     </Style>
 
     <!-- A side bar built from a TabControl, so that arrow keys, Ctrl+Tab and screen readers work as for any tabs. -->
+    <!-- WPF draws the focus visual only when the focus came from the keyboard. -->
+    <Style x:Key="SidebarFocus">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="8,2" BorderThickness="2" CornerRadius="{StaticResource RadiusControl}"
+                            BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="SidebarItem" TargetType="TabItem">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource SidebarFocus}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
                     <Grid Margin="8,2">
-                        <Border x:Name="Back" CornerRadius="{StaticResource RadiusControl}" Background="Transparent"
-                                BorderThickness="2" BorderBrush="Transparent" />
+                        <Border x:Name="Back" CornerRadius="{StaticResource RadiusControl}" Background="Transparent" />
                         <Border x:Name="Mark" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left"
                                 Background="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Hidden" />
                         <ContentPresenter x:Name="Text" ContentSource="Header" Margin="12,9" />
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                         </Trigger>

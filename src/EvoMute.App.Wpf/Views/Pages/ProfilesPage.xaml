@@ -41,8 +41,7 @@
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <DockPanel Margin="4">
-                        <TextBlock DockPanel.Dock="Right" Text="{l:Text Profiles.Default}" Margin="12,0,0,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        <TextBlock DockPanel.Dock="Right" Text="{l:Text Profiles.Default}" Margin="12,0,0,0" Opacity="0.85"
                                    Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
                         <TextBlock DockPanel.Dock="Right" Text="{l:Text Profiles.Active}" FontWeight="SemiBold" Margin="12,0,0,0"
                                    Visibility="{Binding IsActive, Converter={StaticResource Visible}}" />
