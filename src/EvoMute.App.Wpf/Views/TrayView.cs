@@ -1,3 +1,4 @@
+using EvoMute.App;
 using System.Drawing;
 using System.Windows.Forms;
 using EvoMute.Infrastructure;

@@ -100,7 +100,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public void Refresh()
     {
         var status = _controller.Status;
-        Set(Glyph, StatusPresentation.Glyph(status.State), v => Glyph = v, nameof(Glyph));
+        Set(Glyph, TrayIcons.GlyphOf(status), v => Glyph = v, nameof(Glyph));
         Set(StatusText, StatusPresentation.Text(status), v => StatusText = v, nameof(StatusText));
         if (status.IsSpeech != IsSpeech)
         {

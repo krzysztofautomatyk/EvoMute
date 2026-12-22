@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Wpf.Ui.Controls;
+using EvoMute.App;
 using EvoMute.Infrastructure;
 using EvoMute.Desktop.ViewModels;
 

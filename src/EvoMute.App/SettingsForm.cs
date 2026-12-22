@@ -649,7 +649,7 @@ internal sealed class SettingsForm : Form
     private void RefreshStatus()
     {
         var status = _coordinator.Status;
-        _header.Show(TrayIconController.Glyph(status.State), TrayIconController.StatusText(status));
+        _header.Show(TrayIcons.GlyphOf(status), TrayIconController.StatusText(status));
         _meter.Set(status.Level, TrayIcons.ColorOf(status.IsSpeech ? TrayGlyph.Muted : TrayGlyph.Listening));
         SetText(_speech, Strings.Get(status.IsSpeech ? "SpeechYes" : "SpeechNo"));
         ShowActivity(status.RecentMutes);

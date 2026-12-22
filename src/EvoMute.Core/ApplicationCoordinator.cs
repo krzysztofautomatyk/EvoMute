@@ -127,6 +127,7 @@ public sealed class ApplicationCoordinator : IDisposable
     private string? _suspendedBy;
     private string? _publishedSuspendedBy;
     private bool _publishedPaused;
+    private bool _publishedRestorePending;
     private long _nextSuspendCheck;
     private bool _inCall;
     private IReadOnlyCollection<MicrophoneUser> _users = [];
@@ -968,7 +969,8 @@ public sealed class ApplicationCoordinator : IDisposable
             !_volume.IsActive && _machine.State != EvoMuteState.Restoring && _volume.HasPending);
         if (_machine.State == _publishedState && problem == _publishedProblem
             && _machine.Reason == _publishedReason && _inCall == _publishedInCall && _status.SuspendedBy == _publishedSuspendedBy
-            && _status.Paused == _publishedPaused)
+            && _status.Paused == _publishedPaused
+            && _status.RestorePending == _publishedRestorePending)
         {
             return;
         }
@@ -980,6 +982,7 @@ public sealed class ApplicationCoordinator : IDisposable
         _publishedInCall = _inCall;
         _publishedSuspendedBy = _status.SuspendedBy;
         _publishedPaused = _status.Paused;
+        _publishedRestorePending = _status.RestorePending;
         StateChanged?.Invoke(_status);
     }
 }

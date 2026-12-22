@@ -9,6 +9,7 @@
   <ItemGroup>
     <!-- Shared with the WinForms application as links, until that project is removed. -->
     <Compile Include="..\EvoMute.App\Strings.cs" Link="Shared\Strings.cs" />
+    <Compile Include="..\EvoMute.App\TrayIcons.cs" Link="Shared\TrayIcons.cs" />
     <Compile Include="..\EvoMute.App\SystemIntegration.cs" Link="Shared\SystemIntegration.cs" />
     <Compile Include="..\EvoMute.App\DiagnosticReport.cs" Link="Shared\DiagnosticReport.cs" />
     <EmbeddedResource Include="..\EvoMute.App\Languages\*.json" LogicalName="language.%(Filename).json" />

@@ -248,7 +248,7 @@ public sealed class TrayViewModel : IDisposable
 
     private void Show(CoordinatorStatus status)
     {
-        Glyph = StatusPresentation.Glyph(status.State);
+        Glyph = TrayIcons.GlyphOf(status);
         var text = "EvoMute - " + StatusPresentation.Text(status);
         Tooltip = text.Length <= MaxTooltip ? text : text[..MaxTooltip];
         Changed?.Invoke();

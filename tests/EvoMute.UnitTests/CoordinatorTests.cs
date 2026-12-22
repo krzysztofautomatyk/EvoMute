@@ -226,9 +226,12 @@ public sealed class CoordinatorTests : IDisposable
         WaitUntil(() => _coordinator.Status is { MutedApplications: 1, RestorePending: false }, "one muted application");
 
         _headphones.Connected = false;
+        var published = false;
+        _coordinator.StateChanged += status => published |= status.RestorePending;
         _coordinator.RestoreAudio();
 
         WaitUntil(() => _coordinator.Status.RestorePending, "pending restore");
+        WaitUntil(() => Volatile.Read(ref published), "the tray being told");
         _headphones.Connected = true;
         WaitUntil(() => _coordinator.Status is { MutedApplications: 0, RestorePending: false }, "restored");
     }
