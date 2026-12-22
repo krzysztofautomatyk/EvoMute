@@ -159,3 +159,9 @@ begins with the default profile.
 
 A switch goes through the normal settings change: audio is restored through the journal and muted again if speech goes on.
 The coordinator only asks for a profile; the user interface thread writes the settings.
+
+## D18. Pause and emergency restore are suspensions of the user
+
+Both use the same suspension as a running "suspend" rule, so audio is restored through the journal and nothing listens.
+Pause is not saved: a restart of EvoMute works again. Emergency restore pauses and restores, so that speech does not mute
+again at once. A shortcut Windows refuses, or one given twice, is shown as such; the first action in the list keeps it.

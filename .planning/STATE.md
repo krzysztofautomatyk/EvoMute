@@ -14,6 +14,7 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 | 4 Application rules | `ApplicationRules`, per-session muting and lowering, suspend by running program, Applications screen | 162 unit, 34 view model and 6 integration tests; window captured |
 | 4 review | six findings fixed: commands during suspension, inherited session levels, retries, unreadable sessions, the excluded list, late read-back | a test seen failing first for each |
 | 5 Profiles | `Profiles.cs`, automatic activation, import and export, Profiles screen, tray menu | 189 unit, 40 view model and 6 integration tests; window captured |
+| 6 Design, branding, accessibility, shortcuts | global shortcuts with conflict detection; themes and tokens; side bar; Overview; own logo, state and application icons; accessible names | 202 unit, 69 view model and 6 integration tests; all sections captured in both themes and languages |
 | 3 WPF, code | `src/EvoMute.App.Wpf`, `src/EvoMute.Infrastructure`; settings window and tray menu with view models | 21 view model tests, window captured in Polish and English |
 
 ## Not verified
@@ -22,17 +23,25 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
   and suspend scenarios of specification section 14, packaged applications, programs with several sessions.
 * WPF, by hand: tray icon and menu, balloon notifications, global shortcut, dialogs opened from the tray, a second start
   opening the settings, a crash with the watchdog restoring, sleep, sign-out, user switching.
-* WPF appearance: light theme, high contrast, scaling above 100 %, several monitors, keyboard only, screen reader.
+* WPF appearance: high contrast, the "like Windows" theme while Windows switches, scaling above 100 %, several monitors,
+  keyboard only by hand, a screen reader (names were read through UI Automation only). No claim of accessibility compliance.
+* Shortcuts pressed on real keys, the pause and profile entries of the tray menu, the new state icons seen in the real
+  notification area, choosing an own application icon in the real dialog, icons of elevated programs (expected: letter).
+* The WinForms window with the new icons was not looked at; the installers were not rebuilt with the new icon.
+* CPU with automation enabled (it would listen and could mute the user's audio).
 * WPF muting of real audio (it was started and listened; nothing was muted).
 * Hardware tests, the installers and portable zips that `publish.ps1` built, migration from a real VoiceMute installation.
-* Performance of neither application was measured in this modernization.
+* Performance of the WinForms application was not measured. WPF with automation disabled, after 30 s: tray only
+  141-281 ms of CPU per 20 s (0.7-1.4 % of one core), Overview open 484 ms per 20 s (2.4 %); private memory 40 and 92 MB.
 
 * Profiles with real programs and devices, the tray profile menu by hand, a switch during real muting, the WinForms window
   following a switch.
 
 ## Known limits and open points
 
-* Keyboard shortcuts of specification section 22 (pause, emergency restore, next and previous profile, open) are not built.
+* Specification sections 16 to 21 are not complete: no sorting, filtering, multiple selection or group operations of
+  applications, no detail panel, no snackbar or skeleton, only the sections that have a function (no Updates).
+* The WinForms window edits only the on/off shortcut; the others work there but are edited in WPF or `settings.json`.
 * Profiles have the restore fade only; there is no fade-in in the application. The WinForms application switches profiles
   automatically and at start but has no menu or screen for them.
 * A settings change still waiting to be saved (under a second) is dropped if the profile switches at that moment.
@@ -49,7 +58,7 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
   `src/EvoMute.App`. Moving them there for good was blocked by the permission mode of the session; do it when WinForms goes.
 * After a crash in the middle of a fade, a mute the user sets before the restart is undone by recovery.
 * The installer has a new AppId, so VoiceMute stays installed until the user removes it.
-* The icon is still the VoiceMute artwork (phase 6).
+* `assets/logo` and `EvoMute.ico` are drawn by `scripts/make-icons.ps1`; change the script, not the files.
 * `LICENSE.txt` is not MIT yet (phase 10). Confirm the right to publish the code under MIT before publication.
 * `docs/sales/` describes selling VoiceMute; decide whether it belongs in a public repository.
 * The local Git identity is a placeholder; set the public identity before publication.
@@ -59,7 +68,7 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 1. Verify the WPF application by hand (list above); then it can replace WinForms: move the linked files, rename the assembly
    to `EvoMute`, point `publish.ps1`, `compliance.ps1` and the installer at it, delete `src/EvoMute.App`.
 2. Try the rules with real programs.
-3. Keyboard shortcuts (section 22), then the next phase of the specification (design system, sections 16 to 21).
+3. The next phase of the specification.
 
 ## Resume prompt
 
