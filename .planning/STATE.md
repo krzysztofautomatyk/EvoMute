@@ -11,10 +11,13 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 | 2 Rebrand and migration | EvoMute names, version 2.0.0-beta.1, data of VoiceMute taken over | 121 unit tests, build without warnings |
 | ADR | `docs/adr/0001-wpf-user-interface.md` | - |
 | Check after the rename | build, 121 unit and 6 integration tests, WinForms start and `--exit`, `scripts/publish.ps1` for x64 and arm64 | 2026-12-22 |
+| 4 Application rules | `ApplicationRules`, per-session muting and lowering, suspend by running program, Applications screen | 162 unit, 34 view model and 6 integration tests; window captured |
 | 3 WPF, code | `src/EvoMute.App.Wpf`, `src/EvoMute.Infrastructure`; settings window and tray menu with view models | 21 view model tests, window captured in Polish and English |
 
 ## Not verified
 
+* Application rules on real audio: session volume through `ISimpleAudioVolume`, recovery of a lowered session, the StarCraft
+  and suspend scenarios of specification section 14, packaged applications, programs with several sessions.
 * WPF, by hand: tray icon and menu, balloon notifications, global shortcut, dialogs opened from the tray, a second start
   opening the settings, a crash with the watchdog restoring, sleep, sign-out, user switching.
 * WPF appearance: light theme, high contrast, scaling above 100 %, several monitors, keyboard only, screen reader.
@@ -24,6 +27,10 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 
 ## Known limits and open points
 
+* Not built from sections 12 and 13: delays and fades per rule, foreground-only rules, profile matching (phase 5), child
+  processes, packaged application picker. A full path is reduced to the program name.
+* With a rule that needs sessions there is no fade, and a program started while speaking is heard until it is found.
+* The WinForms window shows only excluded applications; other rules are edited in WPF or `settings.json`.
 * The WPF application is not published, installed or listed in the SBOM; `scripts/publish.ps1` and `compliance.ps1` cover
   the WinForms project only. Its assembly is `EvoMute.Wpf` until it replaces `EvoMute.exe`.
 * Until the WinForms project is removed, single instance and watchdog exist twice (`Program.cs`, `Infrastructure/AppHost.cs`),
@@ -41,7 +48,8 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 
 1. Verify the WPF application by hand (list above); then it can replace WinForms: move the linked files, rename the assembly
    to `EvoMute`, point `publish.ps1`, `compliance.ps1` and the installer at it, delete `src/EvoMute.App`.
-2. Phase 4, application rules (specification section 12).
+2. Try the rules with real programs.
+3. Phase 5, profiles and automation (specification section 15).
 
 ## Resume prompt
 

@@ -129,3 +129,19 @@ Muting the output during a call silences the other person. Windows does not say 
 dictation, so a list of known call programs is used, and it can be edited. Limits: a call in a browser looks like dictation in a
 browser. When a call starts with the headset trigger, audio can stop for about 0.6 s, because the profile changes before Windows
 names the program. After a call, music stays silent until the headset is back in A2DP.
+
+## D16. Application rules work per session
+
+An output mute cannot spare one application. So as soon as a rule asks for something the output mute would not do, the mute
+works on application sessions, also when that application is not running. Costs: no fade (sessions are restored at once), an
+application that starts while you speak is heard until it is found, and a program whose process cannot be read stays audible.
+
+Windows stores the level of a session per application, like its mute. The journal therefore keeps the original level until
+the application is back, and a level you set yourself is never overwritten.
+
+"Suspend" is not a rule about sound: while such a program runs, automation stops as during sleep. Commands you give yourself,
+such as "Mute now", still work. Program names are read every 2 s, only when such a rule exists.
+
+Conflicts between rules: higher priority, then a name over a pattern, then the longer pattern, then the policy that does less.
+"Custom" lowers relative to the own level of the application. Delays and fades per rule, foreground-only rules and profiles
+are not built.
