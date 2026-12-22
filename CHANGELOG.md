@@ -1,0 +1,53 @@
+# Changelog
+
+## 1.4.0
+
+Added
+- VoiceMute does nothing during calls in Teams, Zoom, Discord and similar programs. The list can be changed under "Advanced".
+- A warning when the output is a loudspeaker, and a message after 10 minutes of silence caused by an open headset microphone.
+- "Advanced" hides the tuning options. An icon of its own shows that VoiceMute is ready. English instructions.
+
+Changed
+- Problems are reported by a notification unless you turn that off.
+
+Fixed
+- "Restore audio" was undone by the next word. It now lasts until you pause.
+- "Mute now" during call mode ended with the call, and "Test muting" ended the mute of the call.
+- A headset is recognised in call mode even if VoiceMute starts during a call, once it has been seen in music mode.
+- Lowered volume could stay low on Bluetooth headsets with coarse volume steps.
+- In "Selected applications", a second process of a muted application could stay muted, and a leftover entry could undo your own mute.
+- Waking the computer could reactivate VoiceMute for a user who had switched away.
+- After an internal error in call mode, muting did not resume until the next call.
+
+## 1.3.0
+
+Fixed
+- With "the headset is in call mode (HFP)" the sound came back while the headset was still in call mode. It now returns only when the
+  headset is really back in music mode (A2DP).
+
+Added
+- The log names every opening and release of the microphone, the recording program, every profile change and its delay.
+
+## 1.2.0
+
+Added
+- "Mute when the headset is in call mode (HFP)" as an alternative to speech detection. Audio is muted for as long as an application
+  uses the microphone of a Bluetooth headset. VoiceMute itself does not open the microphone.
+
+## 1.1.0
+
+Fixed
+- Music was interrupted by faint sounds nobody noticed. Two uncertain frames (64 ms) at a probability of 0.35 were enough. The
+  threshold is now 0.5, uncertain sound needs twice the time, and anything below -60 dB is ignored.
+- A restore that Windows refused, for example while a Bluetooth headset switched profile, was not tried again.
+- A failing output or application closed the microphone and restored the sound in the middle of speech.
+- A late error of a replaced microphone closed the new one. Repeated failures now wait 3, 6, 12 and 30 s.
+- Bluetooth outputs are restored without a fade, because their coarse volume steps could leave the volume too low.
+- Listening resumes after a cancelled sign-out and stops when Windows switches to another user.
+- "Lower the volume" started at 0 %. The settings window no longer jumps when a message appears.
+
+Added
+- Recent mutes with time, duration, speech probability and level in the settings window.
+- Complete event log (up to 10 MB) and "Save diagnostic report", with user and computer name removed.
+- "Listen only while another application uses a microphone": no mutes outside dictation, and full Bluetooth quality until then.
+- Further languages as JSON files. Polish and English are built in.

@@ -1,0 +1,34 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+
+# Test output
+TestResults/
+coverage*/
+*.coverage
+*.cobertura.xml
+*.trx
+
+# Local tools and caches
+.vs/
+.vscode/
+.idea/
+.work/
+.claude/settings.local.json
+graphify-out/
+.context-mode/
+
+# Local and diagnostic files
+*.user
+*.suo
+*.log
+*.dmp
+*.pfx
+*.snk
+*.key
+.env
+.env.*
+recovery.json
+headsets.txt

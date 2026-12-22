@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>VoiceMute</AssemblyName>
+    <RootNamespace>VoiceMute.App</RootNamespace>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>VoiceMute.ico</ApplicationIcon>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Languages\*.json" LogicalName="language.%(Filename).json" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <ProjectReference Include="..\VoiceMute.Audio.Windows\VoiceMute.Audio.Windows.csproj" />
+    <ProjectReference Include="..\VoiceMute.Core\VoiceMute.Core.csproj" />
+    <ProjectReference Include="..\VoiceMute.Vad\VoiceMute.Vad.csproj" />
+  </ItemGroup>
+</Project>

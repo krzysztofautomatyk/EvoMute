@@ -1,0 +1,156 @@
+# Test report, version 1.4.0
+
+2026-12-22, Poly Bluetooth headset, Windows 11.
+
+| Test | Result |
+|---|---|
+| Unit 104, integration VAD 6 | 110 passed, 0 failed |
+| Audio output of the headset: three modes, recovery, device list, profile in idle | 6 passed, 0 skipped |
+| Killed process, published build, output of the headset: 3 modes, by watchdog and by next start | 12 checks passed |
+| Install, update while running, autostart command, uninstall, published files under a test name | 11 checks passed |
+| A test program named Zoom opens the headset microphone | recognised as a call; audio stopped for 0.6 s, then stayed on |
+| Another program opens the microphone afterwards | muted; audio restored 0.2 s after the return to A2DP |
+
+The last two used a test copy that muted the unused S/PDIF output, next to the installed 1.3.0.
+
+NOT VERIFIED: a real call, real use of 1.4.0, other headset brands, the loudspeaker warning in use, user switching, an update from an
+older real installation, and everything marked so below.
+
+---
+
+# Test report, version 1.3.0
+
+2026-12-22, Poly Bluetooth headset.
+
+| Test | Result |
+|---|---|
+| Unit 93, integration VAD 6 | 99 passed, 0 failed |
+| Real headset, test copy of the application, another program opens and closes the microphone | muted 0.6 s before Windows showed the microphone as open; headset back in A2DP 5.2 s after release; audio restored 0.2 s later |
+| Installed 1.2.0 during the same run | restored 1.1 s after release, about 4 s too early |
+
+In that test the headset really changed its profile, but the test copy muted the unused S/PDIF output, so that it did not interfere with
+the installed version. Muting the headset itself was not part of it.
+
+Log of the installed 1.3.0 in real use on the same headset, three dictations (Brave twice, Claude once): muted 0.8 s before the
+microphone was shown as open; back in A2DP 5.0 to 5.2 s after release; audio restored 0.2 s later each time; no warnings or errors.
+
+NOT VERIFIED: other headsets, LE Audio, a headset stuck in call mode (only simulated), starting during call mode, an update from an
+older real installation. `install-test.ps1` builds its own installer from the published files; the release file itself was only
+checked by hash. The latency of 1.0.0 below does not include opening the microphone when dictation starts, which is now the default.
+
+---
+
+# Test report, version 1.2.0
+
+2026-12-22, Poly Bluetooth headset. Only the headset trigger was added; the results of 1.1.0 below still describe the rest.
+
+| Test | Result |
+|---|---|
+| Unit 90, integration VAD 6 | 96 passed, 0 failed |
+| A second program opened and closed the headset microphone | Windows reported it within about 0.1 s; one check takes at most 5 ms |
+| Test copy started while the microphone was already in use | recognised, muted, restored on exit |
+
+NOT VERIFIED: the complete change from music to call mode and back with real dictation, because the installed 1.0.0 kept the microphone
+open all the time; other headsets; LE Audio.
+
+---
+
+# Test report, version 1.1.0
+
+2026-12-22, same computer as below, output and microphone: Poly Bluetooth headset. Version 1.0.0 was running at the same time.
+
+| Test | Result |
+|---|---|
+| Unit | 86 passed, 0 failed |
+| Integration: VAD 6, real audio output 5 | 11 passed, 0 failed |
+| Killed process: 3 modes, by watchdog and by next start | 12 checks passed |
+| Install, update while running, autostart command, uninstall (separate test name) | 11 checks passed |
+| Speech onset to muted output, replayed speech, 8 utterances | p50 57 ms, maximum 146 ms; none missed |
+| End of speech to restored output, 7 utterances | p50 1234 ms, p95 1260 ms |
+| Memory shortly after the first start, settings window open | private 37 MB, working set 96.5 MB; watchdog 6 and 22 MB |
+
+The installed 1.0.0 reached a working set of 107 MB with its window opened, above the target of 100 MB. Private memory is about a third.
+
+False mutes, live headset microphone (numbers only, nobody was asked what made the sound):
+
+* 10 minutes: rule of 1.0.0 23 mutes, new rule 20. Most were clear speech.
+* 4 minutes: nothing was playing; 3 mutes, 2 of them sounds shorter than 0.3 s.
+* Listening only during dictation removes mutes at other times. This was tested with simulated devices. On this computer it could
+  not be observed, because the installed 1.0.0 kept the microphone in use.
+
+NOT VERIFIED in 1.1.0: real dictation, 24 hours, user switching, light theme, scaling above 100 %, a saved report opened by a user,
+upgrade of a real 1.0.0 installation (only 1.1.0 over 1.1.0), and everything marked so below.
+
+---
+
+# Test report, version 1.0.0
+
+2026-12-22, Windows 11 Pro 10.0.22631, Intel i7-8700K (12 logical processors), .NET SDK 11.0.100.
+Outputs: Soundcore Life Q30 (Bluetooth) in the first part of the session, LG TV (HDMI) after the headset disconnected.
+The only microphone was that of the headset.
+
+## Automated tests
+
+| Suite | Result |
+|---|---|
+| Unit | 64 passed, 0 failed |
+| Integration, VAD with the real model | 6 passed, 0 failed |
+| Integration, real audio output | 5 passed, 0 failed, on the headset and again on the TV (application mode had nothing to mute on the TV) |
+| Killed process (`crash-test.ps1`): 3 modes, by watchdog and by next start | Headset: 12 checks passed. Repeated on the TV with the final build: complete silence and ducking passed; application mode could not be tested there, because no application had an unmuted session |
+| Installation (`install-test.ps1`): install, start, autostart command, update while running, uninstall while running | 10 checks passed |
+| Portable zip: starts and exits | passed |
+| Vulnerability audit, transitive | none known |
+| Licence audit | 5 packages, all MIT |
+
+## Performance
+
+| Target | Measured | Verdict |
+|---|---|---|
+| Mute p95 < 150 ms | p50 80 ms, **p95 125 ms**, max 156 ms; 40 of 40 utterances | met, with the limits below |
+| Restore follows the setting | 1200 ms release: unmuted after p50 1294 ms, p95 1315 ms | met; detector tail and frame rounding add about 0.1 s |
+| CPU < 1 % | detector and coordinator under continuous audio: 0.10 % of one core by process time; 0.34 % of one core by detector benchmark | met |
+| RAM < 100 MB | published build: private 28.6 MB, working set at most 76 MB; watchdog: private 6.2 MB, working set 22 MB | met; the sum of both working sets is 98 MB and counts shared pages twice |
+| No memory growth | 10.2 min of continuous audio: 63.7 MB at the start, 62.9 MB at the end (test tool); 9 min application: 28.5 and 28.6 MB, handles 377 and 368 | no growth in this time |
+| 24 h stable | | **NOT VERIFIED** |
+
+The latency, load and 9-minute runs were made just before the last change, which only resumes listening after a cancelled
+sign-out. All automated tests were repeated on the final build.
+
+Limits of these numbers:
+
+* **Latency** is measured from the moment the first speech sample would leave the microphone until Windows reports the output as
+  muted. The audio was replayed synthetic speech. The delay of the microphone itself is not included; Bluetooth headsets add a
+  noticeable amount. Quiet or noisy speech is slower: p95 about 190 to 200 ms in audio time (DECISIONS.md, D1 and D2).
+* **CPU by process time** undercounts very short bursts, so the detector benchmark is the safer figure.
+* The 9-minute application run had **no microphone**, because the headset was off. CPU of WASAPI capture was not measured.
+
+## Observed with the real microphone
+
+With the headset microphone (opened in 17 ms, packets every 9 to 18 ms), the application detected live speech, muted, held the mute
+through pauses and restored on exit, in Polish and English and in two modes. Who or what was speaking was not checked.
+While a measurement was running the headset disconnected. VoiceMute moved to the new default output by itself.
+An interrupted benchmark left the headset muted for about ten seconds; `VoiceMute.exe --restore` repaired it from the journal.
+
+## Mandatory scenarios
+
+| # | Scenario | Result |
+|---|---|---|
+| 1, 2 | Speech start and end | automated PASS; real music with dictation NOT VERIFIED |
+| 3, 4 | Pauses; speech during restore | automated PASS |
+| 5 | Music without speech | instrumental PASS (0.5 false mutes per minute); vocals and real listening NOT VERIFIED |
+| 6 | Ambient noise | synthetic noise PASS; real room NOT VERIFIED |
+| 7 | Cough, keyboard | synthetic PASS (0 false mutes); real sounds NOT VERIFIED |
+| 8 | Headphones disconnected | simulated PASS; deliberate test on hardware NOT VERIFIED |
+| 9, 10 | Microphone or default output changed | simulated PASS; change of default output also observed on hardware |
+| 11 | Sleep and resume | simulated PASS; real sleep NOT VERIFIED |
+| 12 | Exit while muted | automated PASS |
+| 13, 14 | Killed process, restart after crash | PASS on hardware |
+| 15 | User changes the volume | simulated PASS; volume keys NOT VERIFIED |
+| 16 | ChatGPT and Spotify together | NOT VERIFIED |
+| 17 | Started twice | PASS |
+| 18 | Start at sign-in | registered command PASS; real sign-in NOT VERIFIED |
+| 19 | Install, update, uninstall | PASS for x64; ARM64 NOT VERIFIED |
+| 20 | 24 hours | NOT VERIFIED |
+
+Also NOT VERIFIED: Windows 10, light theme, display scaling above 100 %, tray menu by hand, the CI workflow on GitHub.
+Steps for all of these are in [TEST_PLAN.md](../TEST_PLAN.md).

@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VoiceMute.App/VoiceMute.App.csproj" />
+    <Project Path="src/VoiceMute.Audio.Windows/VoiceMute.Audio.Windows.csproj" />
+    <Project Path="src/VoiceMute.Core/VoiceMute.Core.csproj" />
+    <Project Path="src/VoiceMute.Vad/VoiceMute.Vad.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VoiceMute.IntegrationTests/VoiceMute.IntegrationTests.csproj" />
+    <Project Path="tests/VoiceMute.UnitTests/VoiceMute.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/VoiceMute.Bench/VoiceMute.Bench.csproj" />
+  </Folder>
+</Solution>
