@@ -1,0 +1,229 @@
+<ui:FluentWindow x:Class="EvoMute.Desktop.Views.SettingsWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:l="clr-namespace:EvoMute.Desktop"
+                 Title="EvoMute" Width="940" SizeToContent="Height" MinWidth="700"
+                 ExtendsContentIntoTitleBar="True" WindowStartupLocation="CenterScreen" ShowInTaskbar="False"
+                 TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <ui:FluentWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,6" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="Warning" TargetType="TextBlock" BasedOn="{StaticResource Note}">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        </Style>
+        <Style x:Key="Problem" TargetType="TextBlock" BasedOn="{StaticResource Note}">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
+        <!-- Label in the first column, control in the second. -->
+        <Style x:Key="Row" TargetType="HeaderedContentControl">
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HeaderedContentControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Tuner" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="Width" Value="64" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="EvoMute" ShowMaximize="False" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="20,6,20,18">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Image x:Name="StateIcon" Width="34" Height="34" />
+                    <TextBlock Text="{Binding StatusText}" FontSize="18" FontWeight="SemiBold" Margin="12,0,0,0"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Problem}" Text="{Binding ProblemText}"
+                           Visibility="{Binding HasProblem, Converter={StaticResource Visible}}" />
+                <TextBlock Style="{StaticResource Problem}" Text="{l:Text SaveFailed}"
+                           Visibility="{Binding SaveFailed, Converter={StaticResource Visible}}" />
+                <TextBlock Style="{StaticResource Note}" Text="{l:Text FirstRun}"
+                           Visibility="{Binding IsFirstRun, Converter={StaticResource Visible}}" />
+                <CheckBox Content="{l:Text Enabled}" IsChecked="{Binding Enabled}" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="36" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Devices}" />
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Microphone}">
+                            <ComboBox ItemsSource="{Binding Microphones}" SelectedValuePath="Value"
+                                      SelectedValue="{Binding MicrophoneId}" AutomationProperties.Name="{l:Text Microphone}" />
+                        </HeaderedContentControl>
+                        <TextBlock Style="{StaticResource Warning}" Text="{l:Text BluetoothWarning}"
+                                   Visibility="{Binding ShowBluetoothWarning, Converter={StaticResource Visible}}" />
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Output}">
+                            <ComboBox ItemsSource="{Binding Outputs}" SelectedValuePath="Value"
+                                      SelectedValue="{Binding OutputId}" AutomationProperties.Name="{l:Text Output}" />
+                        </HeaderedContentControl>
+                        <TextBlock Style="{StaticResource Warning}" Text="{l:Text LoudspeakerWarning}"
+                                   Visibility="{Binding ShowLoudspeakerWarning, Converter={StaticResource Visible}}" />
+                        <StackPanel Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
+                            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Level}">
+                                <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" Height="8"
+                                             AutomationProperties.Name="{l:Text Level}" />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Row}">
+                                <TextBlock Text="{Binding SpeechText}" />
+                            </HeaderedContentControl>
+                            <CheckBox Content="{l:Text OnlyInUse}" IsChecked="{Binding OnlyInUse}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding TriggerHelp}" />
+
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Detection}" />
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Trigger}">
+                            <ComboBox ItemsSource="{Binding Triggers}" SelectedValuePath="Value"
+                                      SelectedValue="{Binding Trigger}" AutomationProperties.Name="{l:Text Trigger}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Sensitivity}"
+                                                Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Sensitivity, StringFormat={}{0}%}" />
+                                <Slider Style="{StaticResource Tuner}" Minimum="5" Maximum="95" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                        Value="{Binding Sensitivity}" AutomationProperties.Name="{l:Text Sensitivity}" />
+                            </DockPanel>
+                        </HeaderedContentControl>
+                        <StackPanel Visibility="{Binding ShowTuning, Converter={StaticResource Visible}}">
+                            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text MinimumLevel}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding MinimumLevel, StringFormat={}{0} dB}" />
+                                    <Slider Style="{StaticResource Tuner}" Minimum="-90" Maximum="-20" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                            Value="{Binding MinimumLevel}" AutomationProperties.Name="{l:Text MinimumLevel}" />
+                                </DockPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Activation}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Activation, StringFormat={}{0} ms}" />
+                                    <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="500" TickFrequency="10" SmallChange="10" LargeChange="50"
+                                            Value="{Binding Activation}" AutomationProperties.Name="{l:Text Activation}" />
+                                </DockPanel>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Release}"
+                                                Visibility="{Binding IsAdvanced, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Release, StringFormat={}{0} ms}" />
+                                <Slider Style="{StaticResource Tuner}" Minimum="200" Maximum="5000" TickFrequency="100" SmallChange="100" LargeChange="500"
+                                        Value="{Binding Release}" AutomationProperties.Name="{l:Text Release}" />
+                            </DockPanel>
+                        </HeaderedContentControl>
+                        <CheckBox Content="{l:Text PauseDuringCalls}" IsChecked="{Binding PauseDuringCalls}" />
+                        <TextBlock Style="{StaticResource Note}" Text="{l:Text PauseDuringCallsHelp}" />
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text CallApplications}"
+                                                Visibility="{Binding IsAdvanced, Converter={StaticResource Visible}}">
+                            <TextBox Text="{Binding CallApplications, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{l:Text CallApplications}" />
+                        </HeaderedContentControl>
+
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Activity}" />
+                        <ListBox ItemsSource="{Binding Activity}" Height="96" Focusable="False"
+                                 AutomationProperties.Name="{l:Text Activity}" />
+                        <TextBlock Style="{StaticResource Note}" Text="{l:Text Activity.Help}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Muting}" />
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Mode}">
+                            <ComboBox ItemsSource="{Binding Modes}" SelectedValuePath="Value" SelectedValue="{Binding Mode}"
+                                      AutomationProperties.Name="{l:Text Mode}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text MutedVolume}"
+                                                Visibility="{Binding ShowVolume, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding MutedVolume, StringFormat={}{0}%}" />
+                                <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                        Value="{Binding MutedVolume}" AutomationProperties.Name="{l:Text MutedVolume}" />
+                            </DockPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Fade}"
+                                                Visibility="{Binding ShowFade, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Fade, StringFormat={}{0} ms}" />
+                                <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="1000" TickFrequency="50" SmallChange="50" LargeChange="100"
+                                        Value="{Binding Fade}" AutomationProperties.Name="{l:Text Fade}" />
+                            </DockPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Applications}"
+                                                Visibility="{Binding ShowApplications, Converter={StaticResource Visible}}">
+                            <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="4">
+                                <ScrollViewer Height="120" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsControl ItemsSource="{Binding Applications}" Margin="8,2" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsMuted}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}">
+                            <Button Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" />
+                        </HeaderedContentControl>
+
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text System}" />
+                        <CheckBox Content="{l:Text StartWithWindows}" IsChecked="{Binding StartWithWindows}" />
+                        <CheckBox Content="{l:Text StartMinimized}" IsChecked="{Binding StartMinimized}" />
+                        <CheckBox Content="{l:Text Notifications}" IsChecked="{Binding ShowNotifications}" />
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Hotkey}">
+                            <TextBox Text="{Binding Hotkey, Mode=OneWay}" IsReadOnly="True" PreviewKeyDown="OnHotkeyKeyDown"
+                                     AutomationProperties.Name="{l:Text Hotkey}" AutomationProperties.HelpText="{l:Text HotkeyHelp}" />
+                        </HeaderedContentControl>
+                        <TextBlock Style="{StaticResource Note}" Text="{l:Text HotkeyHelp}" />
+                        <TextBlock Style="{StaticResource Problem}" Text="{l:Text HotkeyFailed}"
+                                   Visibility="{Binding HotkeyFailed, Converter={StaticResource Visible}}" />
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Language}">
+                            <ComboBox ItemsSource="{Binding Languages}" SelectedValuePath="Value" SelectedValue="{Binding Language}"
+                                      AutomationProperties.Name="{l:Text Language}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource Row}"
+                                                Visibility="{Binding IsAdvanced, Converter={StaticResource Visible}}">
+                            <Button Content="{l:Text AddLanguage}" Command="{Binding AddLanguageCommand}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </Grid>
+
+                <WrapPanel Margin="0,16,0,0">
+                    <Button Content="{Binding AdvancedText}" Command="{Binding ToggleAdvancedCommand}" Margin="0,0,8,0" />
+                    <Button Content="{l:Text Diagnostics}" Command="{Binding SaveDiagnosticsCommand}" Margin="0,0,8,0" />
+                    <Button Content="{l:Text Reset}" Command="{Binding ResetCommand}" Margin="0,0,8,0" />
+                    <Button Content="{l:Text Close}" IsCancel="True" Click="OnCloseClick" />
+                </WrapPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</ui:FluentWindow>

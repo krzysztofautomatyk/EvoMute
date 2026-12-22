@@ -1,0 +1,282 @@
+using System.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using EvoMute.App;
+using EvoMute.Audio.Windows;
+using EvoMute.Core;
+using EvoMute.Vad;
+
+namespace EvoMute.Infrastructure;
+
+/// <summary>What a user interface adds to the application.</summary>
+public interface IUserInterface
+{
+    /// <summary>A message before anything else exists.</summary>
+    void Warn(string message);
+
+    void Register(IServiceCollection services);
+
+    /// <summary>Starts the coordinator, runs the message loop and returns after the user exits.</summary>
+    void Run(IServiceProvider services, SingleInstance instance, bool showSettings);
+}
+
+/// <summary>Start and end of the process, the same for every user interface.</summary>
+public static class AppHost
+{
+    public static int Run(string[] args, IUserInterface ui)
+    {
+        switch (args.FirstOrDefault())
+        {
+            case Watchdog.Argument when args.Length == 2 && int.TryParse(args[1], out var pid):
+                return Watchdog.Run(pid);
+            case "--restore":
+                Watchdog.RestoreFromJournal(ownerProcessId: null);
+                return 0;
+            case "--exit":
+                return SingleInstance.RequestExit(TimeSpan.FromSeconds(10)) ? 0 : 1;
+        }
+
+        using var instance = new SingleInstance();
+        if (!instance.IsFirst)
+        {
+            if (!args.Contains(StartupManager.MinimizedArgument))
+            {
+                SingleInstance.RequestSettings();
+            }
+
+            return 0;
+        }
+
+        // Two programs muting the same output would undo each other's work.
+        if (AppPaths.LegacyDataDirectory is not null && SingleInstance.IsLegacyRunning())
+        {
+            Strings.Use(new AppSettings().Language);
+            ui.Warn(Strings.Get("LegacyRunning"));
+            return 1;
+        }
+
+        MigrateFromVoiceMute();
+        RunApplication(instance, args, ui);
+        return 0;
+    }
+
+    private static void MigrateFromVoiceMute()
+    {
+        if (AppPaths.LegacyDataDirectory is not { } legacy)
+        {
+            return;
+        }
+
+        using var logging = new FileLoggerProvider(AppPaths.Logs);
+        if (LegacyMigration.Run(legacy, AppPaths.DataDirectory, logging.CreateLogger("Migration")))
+        {
+            // The old program must not start next to this one at the next sign-in.
+            StartupManager.RemoveLegacyEntry(logging.CreateLogger("Migration"));
+        }
+    }
+
+    private static void RunApplication(SingleInstance instance, string[] args, IUserInterface ui)
+    {
+        var collection = CoreServices();
+        ui.Register(collection);
+        using var services = collection.BuildServiceProvider();
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("EvoMute");
+        logger.LogInformation("Starting: {System}", DiagnosticReport.SystemSummary());
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            logger.LogCritical(e.ExceptionObject as Exception, "Fatal error; restoring audio");
+            Watchdog.RestoreFromJournal(Environment.ProcessId);
+        };
+
+        var settings = services.GetRequiredService<SettingsService>();
+        foreach (var problem in Strings.Load(Strings.UserFolder))
+        {
+            logger.LogWarning("Language file {Problem}", problem);
+        }
+
+        Strings.Use(settings.Current.Language);
+        logger.LogInformation("{Settings}; excluded: {Excluded}; call programs: {Calls}",
+            settings.Current, string.Join(", ", settings.Current.ExcludedApplications), string.Join(", ", settings.Current.CallApplications));
+        var devices = services.GetRequiredService<IAudioDeviceManager>();
+        logger.LogInformation(
+            "Microphones: {Microphones}; outputs: {Outputs}",
+            string.Join(", ", devices.GetMicrophones()), string.Join(", ", devices.GetOutputs()));
+
+        using var watchdog = new Watchdog(services.GetRequiredService<ILogger<Watchdog>>());
+        watchdog.Start();
+
+        var showSettings = settings.IsFirstRun || args.Contains("--settings")
+            || (!settings.Current.StartMinimized && !args.Contains(StartupManager.MinimizedArgument));
+        ui.Run(services, instance, showSettings);
+        services.GetRequiredService<ApplicationCoordinator>().Dispose();
+        logger.LogInformation("Stopped");
+    }
+
+    private static IServiceCollection CoreServices() => new ServiceCollection()
+        .AddLogging(b => b.SetMinimumLevel(LogLevel.Debug).AddProvider(new FileLoggerProvider(AppPaths.Logs)))
+        .AddSingleton(p => new SettingsService(AppPaths.Settings, p.GetRequiredService<ILogger<SettingsService>>()))
+        .AddSingleton(p => new RecoveryJournal(AppPaths.Journal, p.GetRequiredService<ILogger<RecoveryJournal>>()))
+        .AddSingleton<AudioSessionManager>()
+        .AddSingleton<IAudioOutputs>(p => p.GetRequiredService<AudioSessionManager>())
+        .AddSingleton<IAudioDeviceManager>(_ => new AudioDeviceManager(Path.Combine(AppPaths.DataDirectory, "headsets.txt")))
+        .AddSingleton<IAudioCapture, AudioCaptureService>()
+        .AddSingleton<IVoiceActivityDetector, SileroVoiceActivityDetector>()
+        .AddSingleton<VolumeController>()
+        .AddSingleton<ApplicationCoordinator>()
+        .AddSingleton<IEvoMuteController, CoordinatorController>()
+        .AddSingleton<StartupManager>()
+        .AddSingleton<IStartupRegistration, StartupRegistration>();
+}
+
+/// <summary>
+/// A second copy of this executable that only waits for the main process to end. If the main
+/// process dies without cleaning up, the journal still exists and the watchdog undoes it.
+/// </summary>
+internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
+{
+    public const string Argument = "--watchdog";
+    private const int MaxRestarts = 5;
+
+    private Process? _process;
+    private int _restarts;
+    private volatile bool _disposed;
+
+    public static int Run(int processId)
+    {
+        using var running = SingleInstance.MarkWatchdogRunning();
+        try
+        {
+            using var main = Process.GetProcessById(processId);
+            main.WaitForExit();
+        }
+        catch (ArgumentException)
+        {
+            // Already gone.
+        }
+
+        RestoreFromJournal(processId);
+        return 0;
+    }
+
+    /// <summary>Works without any state of the main process, so it is also safe while that process is failing.</summary>
+    public static void RestoreFromJournal(int? ownerProcessId)
+    {
+        using var outputs = new AudioSessionManager();
+        var journal = new RecoveryJournal(AppPaths.Journal, NullLogger<RecoveryJournal>.Instance);
+        new VolumeController(outputs, journal, NullLogger<VolumeController>.Instance).Recover(ownerProcessId);
+    }
+
+    public void Start()
+    {
+        try
+        {
+            var process = new Process
+            {
+                StartInfo = new ProcessStartInfo(Environment.ProcessPath!, [Argument, Environment.ProcessId.ToString()])
+                {
+                    UseShellExecute = false,
+                },
+                EnableRaisingEvents = true,
+            };
+            process.Exited += (_, _) => Restart();
+            process.Start();
+            _process = process;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            logger.LogError(e, "Watchdog could not be started; recovery works at the next start only");
+        }
+    }
+
+    public void Dispose()
+    {
+        // The watchdog ends by itself right after this process.
+        _disposed = true;
+        _process?.Dispose();
+    }
+
+    private void Restart()
+    {
+        if (_disposed || ++_restarts > MaxRestarts)
+        {
+            return;
+        }
+
+        logger.LogWarning("Watchdog ended unexpectedly; starting it again");
+        Start();
+    }
+}
+
+/// <summary>One instance per user session, with a small signal channel for later instances.</summary>
+public sealed class SingleInstance : IDisposable
+{
+    private static readonly string Prefix = $@"Local\{AppPaths.InstanceName}.";
+
+    private readonly Mutex _mutex;
+    private readonly EventWaitHandle _show = new(false, EventResetMode.AutoReset, Prefix + "ShowSettings");
+    private readonly EventWaitHandle _exit = new(false, EventResetMode.AutoReset, Prefix + "Exit");
+
+    public SingleInstance() => _mutex = new Mutex(true, Prefix + "Instance", out IsFirst);
+
+    public readonly bool IsFirst;
+
+    public static void RequestSettings() => Signal("ShowSettings");
+
+    public static bool IsLegacyRunning()
+    {
+        var exists = Mutex.TryOpenExisting(@"Local\VoiceMute.Instance", out var mutex);
+        mutex?.Dispose();
+        return exists;
+    }
+
+    public static IDisposable MarkWatchdogRunning() => new Mutex(false, Prefix + "Watchdog");
+
+    /// <summary>Returns true once neither the application nor its watchdog is running, so files can be replaced.</summary>
+    public static bool RequestExit(TimeSpan timeout)
+    {
+        Signal("Exit");
+        var watch = Stopwatch.StartNew();
+        while (Exists("Instance") || Exists("Watchdog"))
+        {
+            if (watch.Elapsed > timeout)
+            {
+                return false;
+            }
+
+            Thread.Sleep(100);
+        }
+
+        return true;
+    }
+
+    public void Listen(Action showSettings, Action exit)
+    {
+        ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => showSettings(), null, Timeout.Infinite, false);
+        ThreadPool.RegisterWaitForSingleObject(_exit, (_, _) => exit(), null, Timeout.Infinite, false);
+    }
+
+    public void Dispose()
+    {
+        _mutex.Dispose();
+        _show.Dispose();
+        _exit.Dispose();
+    }
+
+    private static bool Exists(string name)
+    {
+        var exists = Mutex.TryOpenExisting(Prefix + name, out var mutex);
+        mutex?.Dispose();
+        return exists;
+    }
+
+    private static void Signal(string name)
+    {
+        if (EventWaitHandle.TryOpenExisting(Prefix + name, out var handle))
+        {
+            handle.Set();
+            handle.Dispose();
+        }
+    }
+}

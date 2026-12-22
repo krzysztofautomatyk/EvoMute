@@ -1,0 +1,42 @@
+namespace EvoMute.Desktop.ViewModels;
+
+/// <summary>Everything a view model needs from a window system, so that tests run without one.</summary>
+public interface IDialogs
+{
+    void Info(string text);
+
+    void Error(string text);
+
+    bool Confirm(string text);
+
+    /// <summary>Returns null when the user cancels.</summary>
+    string? ChooseSaveFile(string fileName);
+
+    /// <summary>Throws what starting the shell throws.</summary>
+    void OpenFolder(string path);
+
+    void RevealFile(string path);
+}
+
+/// <summary>Runs an action on the user interface thread.</summary>
+public interface IUiDispatcher
+{
+    void Post(Action action);
+}
+
+/// <summary>Runs the latest action once after a short quiet time.</summary>
+public interface IDebouncer
+{
+    void Schedule(Action action);
+
+    void Cancel();
+}
+
+/// <summary>The system-wide shortcut.</summary>
+public interface IGlobalHotkey
+{
+    event Action? Pressed;
+
+    /// <summary>Returns false when the text is invalid or another application owns the shortcut.</summary>
+    bool Register(string text);
+}

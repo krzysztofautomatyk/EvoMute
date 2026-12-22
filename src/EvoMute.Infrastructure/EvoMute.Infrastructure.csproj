@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What a second user interface needs besides the engine. Windows Forms is referenced for the system events,
+       the message window and the icon drawing; no window is defined here. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Shared with the WinForms application as links, until that project is removed. -->
+    <Compile Include="..\EvoMute.App\Strings.cs" Link="Shared\Strings.cs" />
+    <Compile Include="..\EvoMute.App\SystemIntegration.cs" Link="Shared\SystemIntegration.cs" />
+    <Compile Include="..\EvoMute.App\DiagnosticReport.cs" Link="Shared\DiagnosticReport.cs" />
+    <EmbeddedResource Include="..\EvoMute.App\Languages\*.json" LogicalName="language.%(Filename).json" />
+    <InternalsVisibleTo Include="EvoMute.Wpf" />
+    <InternalsVisibleTo Include="EvoMute.Wpf.Tests" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <ProjectReference Include="..\EvoMute.Audio.Windows\EvoMute.Audio.Windows.csproj" />
+    <ProjectReference Include="..\EvoMute.Core\EvoMute.Core.csproj" />
+    <ProjectReference Include="..\EvoMute.Vad\EvoMute.Vad.csproj" />
+  </ItemGroup>
+</Project>

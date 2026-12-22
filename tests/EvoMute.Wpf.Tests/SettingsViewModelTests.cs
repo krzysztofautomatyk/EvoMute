@@ -1,0 +1,233 @@
+using EvoMute.App;
+using EvoMute.Core;
+
+// The current language is global, so tests that read texts must not run side by side.
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
+
+namespace EvoMute.Desktop.Tests;
+
+public sealed class SettingsViewModelTests
+{
+    [Fact]
+    public void Sliders_are_saved_once_after_the_quiet_time()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+        var saves = 0;
+        h.Settings.Changed += _ => saves++;
+
+        model.Sensitivity = 60;
+        model.Sensitivity = 70;
+        model.Release = 2000;
+
+        Assert.Equal(0, saves);
+        Assert.Equal(70, model.Sensitivity);
+        h.Debouncer.Elapse();
+        Assert.Equal(1, saves);
+        Assert.Equal(0.7, h.Settings.Current.VoiceSensitivity);
+        Assert.Equal(2000, h.Settings.Current.SpeechReleaseMs);
+    }
+
+    [Fact]
+    public void Closing_saves_what_still_waits_and_stops_listening()
+    {
+        using var h = new Harness();
+        var model = h.OpenSettings();
+        Assert.True(h.Controller.KeepListening);
+
+        model.StartMinimized = false;
+        model.Dispose();
+
+        Assert.False(h.Settings.Current.StartMinimized);
+        Assert.False(h.Controller.KeepListening);
+    }
+
+    [Fact]
+    public void A_change_from_outside_shows_and_keeps_waiting_changes()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        model.Fade = 300;
+        h.Settings.Update(s => s with { Enabled = false });
+
+        Assert.False(model.Enabled);
+        Assert.Equal(300, model.Fade);
+        Assert.Contains(string.Empty, changed);
+    }
+
+    [Fact]
+    public void Lowering_the_volume_at_zero_percent_starts_at_twenty()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+
+        model.Mode = MuteMode.AudioDucking;
+
+        Assert.Equal(MuteMode.AudioDucking, h.Settings.Current.MuteMode);
+        Assert.Equal(20, h.Settings.Current.MutedVolumePercent);
+        Assert.True(model.ShowVolume);
+        Assert.False(model.ShowApplications);
+    }
+
+    [Fact]
+    public void Options_follow_the_trigger_and_the_advanced_switch()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+        Assert.True(model.SpeechTrigger);
+        Assert.False(model.ShowTuning);
+        Assert.False(model.ShowFade);
+
+        model.ToggleAdvancedCommand.Execute(null);
+        Assert.True(model.ShowTuning);
+        Assert.True(model.ShowFade);
+
+        model.Trigger = MuteTrigger.HeadsetCallMode;
+        Assert.False(model.ShowTuning);
+        Assert.Equal(Strings.Get("Trigger.HeadsetHelp"), model.TriggerHelp);
+        Assert.Equal(MuteTrigger.HeadsetCallMode, h.Settings.Current.Trigger);
+    }
+
+    [Fact]
+    public void Unchecked_applications_are_excluded()
+    {
+        using var h = new Harness(new AppSettings { ExcludedApplications = ["obs"] });
+        using var model = h.OpenSettings();
+        var names = model.Applications.Select(a => a.Name).ToList();
+        Assert.Contains("game", names); // running
+        Assert.Contains(KnownApplications.SystemSounds, names);
+        Assert.False(model.Applications.Single(a => a.Name == "obs").IsMuted);
+
+        model.Applications.Single(a => a.Name == "game").IsMuted = false;
+        model.Applications.Single(a => a.Name == "obs").IsMuted = true;
+        h.Debouncer.Elapse();
+
+        Assert.Equal(["game"], h.Settings.Current.ExcludedApplications);
+    }
+
+    [Fact]
+    public void Call_programs_keep_the_typed_text()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+
+        model.CallApplications = "Zoom, ";
+        h.Debouncer.Elapse();
+
+        Assert.Equal("Zoom, ", model.CallApplications);
+        Assert.Equal(["Zoom"], h.Settings.Current.CallApplications);
+    }
+
+    [Fact]
+    public void A_missing_device_stays_selectable_and_null_is_no_choice()
+    {
+        using var h = new Harness(new AppSettings { OutputDeviceId = "gone" });
+        using var model = h.OpenSettings();
+        Assert.Contains(model.Outputs, c => c.Value == "gone" && c.Text == Strings.Get("MissingDevice"));
+
+        model.OutputId = null;
+
+        Assert.Equal("gone", model.OutputId);
+        Assert.Null(h.Debouncer.Pending);
+    }
+
+    [Fact]
+    public void Loudspeakers_are_warned_about_only_for_speech_detection()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+        Assert.False(model.ShowLoudspeakerWarning);
+
+        model.OutputId = "tv";
+        h.Debouncer.Elapse();
+        Assert.True(model.ShowLoudspeakerWarning);
+
+        model.Trigger = MuteTrigger.HeadsetCallMode;
+        Assert.False(model.ShowLoudspeakerWarning);
+    }
+
+    [Fact]
+    public void A_new_device_appears_in_the_open_window()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+
+        h.Devices.Microphones.Add(new("usb2", "Second", false, false));
+        h.Devices.Change();
+
+        Assert.Contains(model.Microphones, c => c.Value == "usb2");
+    }
+
+    [Fact]
+    public void Status_problem_activity_and_hotkey_are_shown()
+    {
+        using var h = new Harness();
+        h.Hotkey.Succeeds = false;
+        using var model = h.OpenSettings();
+        Assert.Equal([Strings.Get("Activity.None")], model.Activity);
+        Assert.True(model.HotkeyFailed);
+
+        h.Controller.Report(s => s with
+        {
+            State = EvoMuteState.Muted,
+            Problem = StatusProblem.NoOutput,
+            Level = 1,
+            IsSpeech = true,
+            Microphone = new AudioDeviceInfo("bt", "Headset", IsBluetooth: true, IsDefault: true),
+            RecentMutes = [new MuteEvent(DateTimeOffset.Now, MuteReason.Manual, 0, 0, "mic") { Duration = TimeSpan.FromSeconds(2) }],
+        });
+        model.Refresh();
+
+        Assert.Equal(Strings.Get("State.Muted"), model.StatusText);
+        Assert.Equal(Strings.Get("Problem.NoOutput"), model.ProblemText);
+        Assert.Equal(1, model.Level);
+        Assert.Equal(Strings.Get("SpeechYes"), model.SpeechText);
+        Assert.True(model.ShowBluetoothWarning);
+        Assert.Single(model.Activity);
+        Assert.Contains("2", model.Activity[0]);
+    }
+
+    [Fact]
+    public void Reset_asks_first_and_drops_waiting_changes()
+    {
+        using var h = new Harness(new AppSettings { SpeechReleaseMs = 3000 });
+        using var model = h.OpenSettings();
+        h.Dialogs.Answer = false;
+        model.ResetCommand.Execute(null);
+        Assert.Equal(3000, h.Settings.Current.SpeechReleaseMs);
+
+        model.Fade = 500;
+        h.Dialogs.Answer = true;
+        model.ResetCommand.Execute(null);
+
+        Assert.Equal(new AppSettings().SpeechReleaseMs, h.Settings.Current.SpeechReleaseMs);
+        Assert.Equal(new AppSettings().RestoreFadeMs, model.Fade);
+        Assert.Null(h.Debouncer.Pending);
+    }
+
+    [Fact]
+    public void Test_button_mutes_for_two_seconds()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+
+        model.TestMuteCommand.Execute(null);
+
+        Assert.Equal(["test 2"], h.Controller.Calls);
+    }
+
+    [Fact]
+    public void Shortcut_is_saved_and_registered_again()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+
+        model.SetHotkey("Ctrl+Alt+P");
+        h.Debouncer.Elapse();
+
+        Assert.Equal("Ctrl+Alt+P", h.Hotkey.Registered);
+    }
+}
