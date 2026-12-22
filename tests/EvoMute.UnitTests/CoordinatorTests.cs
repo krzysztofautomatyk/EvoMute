@@ -216,6 +216,23 @@ public sealed class CoordinatorTests : IDisposable
         WaitUntil(() => _coordinator.Status is { State: EvoMuteState.Listening, Paused: false }, "resume");
     }
 
+    [Fact]
+    public void The_status_counts_the_muted_applications_and_tells_about_a_pending_restore()
+    {
+        _headphones.AddSession("game");
+        _headphones.AddSession("Spotify");
+        _settings.Update(s => s with { Rules = [new ApplicationRule { Application = "game", Policy = RulePolicy.Exclude }] });
+        _coordinator.MuteNow();
+        WaitUntil(() => _coordinator.Status is { MutedApplications: 1, RestorePending: false }, "one muted application");
+
+        _headphones.Connected = false;
+        _coordinator.RestoreAudio();
+
+        WaitUntil(() => _coordinator.Status.RestorePending, "pending restore");
+        _headphones.Connected = true;
+        WaitUntil(() => _coordinator.Status is { MutedApplications: 0, RestorePending: false }, "restored");
+    }
+
     private sealed class FakeRunning : IRunningApplications
     {
         private volatile string[] _names = [];

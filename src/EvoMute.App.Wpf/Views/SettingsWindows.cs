@@ -36,6 +36,11 @@ internal sealed class SettingsWindows : IDisposable
             Localizer.Instance.Refresh();
             var dialogs = _services.GetRequiredService<IDialogs>();
             var model = new MainViewModel(
+                new OverviewViewModel(
+                    _services.GetRequiredService<IEvoMuteController>(),
+                    _settings,
+                    _services.GetRequiredService<IAudioDeviceManager>(),
+                    _tray),
                 new SettingsViewModel(
                     _services.GetRequiredService<IEvoMuteController>(),
                     _settings,

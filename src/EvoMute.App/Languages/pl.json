@@ -168,5 +168,16 @@
   "Accent.Orange": "Pomarańczowy",
   "About.Summary": "Wycisza lub ścisza dźwięk, gdy mówisz. Działa bez Internetu i niczego nie nagrywa.",
   "About.More": "Licencje i szczegóły...",
-  "About.Logo": "Ikona stanu EvoMute"
+  "About.Logo": "Ikona stanu EvoMute",
+  "Section.Overview": "Przegląd",
+  "Overview.Actions": "Szybkie akcje",
+  "Overview.Detection": "Wykrywanie mowy",
+  "Overview.Managed": "aplikacje z regułą",
+  "Overview.Protected": "chronione przed wyciszeniem",
+  "Overview.Muted": "wyciszone teraz",
+  "Overview.WholeOutput": "Wszystko",
+  "Overview.Recovery": "Przywracanie",
+  "Recovery.Clean": "Nie ma nic do przywrócenia.",
+  "Recovery.Muting": "Dźwięk jest teraz wyciszony; stan sprzed wyciszenia jest zapisany i zostanie przywrócony.",
+  "Recovery.Pending": "Części dźwięku nie udało się jeszcze przywrócić, np. po odłączeniu urządzenia. EvoMute ponawia próbę."
 }

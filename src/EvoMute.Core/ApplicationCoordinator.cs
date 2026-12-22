@@ -52,7 +52,9 @@ public sealed record CoordinatorStatus(
     IReadOnlyList<MuteEvent> RecentMutes,
     bool InCall = false,
     string? SuspendedBy = null,
-    bool Paused = false);
+    bool Paused = false,
+    int MutedApplications = 0,
+    bool RestorePending = false);
 
 /// <summary>Turns speech probabilities into a voiced/unvoiced decision with hysteresis.</summary>
 public static class SpeechGate
@@ -961,7 +963,9 @@ public sealed class ApplicationCoordinator : IDisposable
         _status = new CoordinatorStatus(
             _machine.State, _machine.Reason, problem, _microphone, _level, _probability, _voiced, _settings.MuteMode, _settings.Trigger, _recentMutes, _inCall,
             _settings.Enabled ? _suspendedBy : null,
-            _settings.Enabled && (_suspendReasons & SuspendReason.User) != 0);
+            _settings.Enabled && (_suspendReasons & SuspendReason.User) != 0,
+            _volume.ChangedApplications,
+            !_volume.IsActive && _machine.State != EvoMuteState.Restoring && _volume.HasPending);
         if (_machine.State == _publishedState && problem == _publishedProblem
             && _machine.Reason == _publishedReason && _inCall == _publishedInCall && _status.SuspendedBy == _publishedSuspendedBy
             && _status.Paused == _publishedPaused)

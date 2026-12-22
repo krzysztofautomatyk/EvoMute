@@ -150,6 +150,25 @@ public sealed class VolumeController
 
     public bool IsActive => _active is not null;
 
+    /// <summary>How many applications are muted or lowered one by one; 0 when the whole output is.</summary>
+    public int ChangedApplications
+    {
+        get
+        {
+            var count = 0;
+            for (var i = 0; i < _entries.Count; i++)
+            {
+                // No LINQ: read for every microphone block.
+                if (_entries[i].SessionPersistentId is { } id && _entries.FindIndex(e => e.SessionPersistentId == id) == i)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
     /// <summary>Undoes what a previous process left behind.</summary>
     /// <param name="ownerProcessId">Only act on a journal written by this process, if given.</param>
     public void Recover(int? ownerProcessId = null)

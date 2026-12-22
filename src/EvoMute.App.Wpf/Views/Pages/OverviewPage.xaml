@@ -1,0 +1,69 @@
+<UserControl x:Class="EvoMute.Desktop.Views.Pages.OverviewPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:EvoMute.Desktop">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Style="{StaticResource PageBody}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text Section.Overview}" />
+
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text Overview.Actions}" />
+            <WrapPanel>
+                <Button Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" Margin="0,0,8,8" IsEnabled="{Binding CanPause}" />
+                <Button Content="{l:Text MuteNow}" Command="{Binding MuteNowCommand}" Margin="0,0,8,8" />
+                <Button Content="{l:Text RestoreAudio}" Command="{Binding RestoreAudioCommand}" Margin="0,0,8,8" />
+                <Button Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" Margin="0,0,8,8" />
+            </WrapPanel>
+
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text Microphone}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Microphone}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Level}" Margin="0,8,0,0">
+                        <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" Height="8"
+                                     AutomationProperties.Name="{l:Text Level}" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Overview.Detection}">
+                        <ProgressBar Maximum="1" Value="{Binding Probability, Mode=OneWay}" Height="8"
+                                     AutomationProperties.Name="{l:Text Overview.Detection}" />
+                    </HeaderedContentControl>
+                    <TextBlock Text="{Binding SpeechText}" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text Output}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Output}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ModeText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text AppRules}" />
+            <UniformGrid Columns="3">
+                <Border Style="{StaticResource Card}" Margin="0,0,8,8">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ManagedCount}" FontSize="{StaticResource FontSizeTitle}" />
+                        <TextBlock Text="{l:Text Overview.Managed}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,0,8,8">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ProtectedCount}" FontSize="{StaticResource FontSizeTitle}" />
+                        <TextBlock Text="{l:Text Overview.Protected}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="{Binding MutedText}" FontSize="{StaticResource FontSizeTitle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{l:Text Overview.Muted}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text Overview.Recovery}" />
+            <Border Style="{StaticResource Card}">
+                <TextBlock Text="{Binding RecoveryText}" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -168,5 +168,16 @@
   "Accent.Orange": "Orange",
   "About.Summary": "Mutes or lowers audio while you speak. Works without the Internet and records nothing.",
   "About.More": "Licenses and details...",
-  "About.Logo": "EvoMute state icon"
+  "About.Logo": "EvoMute state icon",
+  "Section.Overview": "Overview",
+  "Overview.Actions": "Quick actions",
+  "Overview.Detection": "Speech detection",
+  "Overview.Managed": "applications with a rule",
+  "Overview.Protected": "protected from muting",
+  "Overview.Muted": "muted now",
+  "Overview.WholeOutput": "All",
+  "Overview.Recovery": "Recovery",
+  "Recovery.Clean": "Nothing to restore.",
+  "Recovery.Muting": "Audio is muted now; the original state is saved and will be restored.",
+  "Recovery.Pending": "Part of the audio could not be restored yet, for example because a device is unplugged. EvoMute keeps trying."
 }

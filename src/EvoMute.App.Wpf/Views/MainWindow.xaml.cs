@@ -13,16 +13,20 @@ namespace EvoMute.Desktop.Views;
 public partial class MainWindow : FluentWindow
 {
     private readonly SettingsViewModel _settings;
-    private readonly DispatcherTimer _meter = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    private readonly MainViewModel _model;
+
+    // Ten times a second is smooth enough for a level meter.
+    private readonly DispatcherTimer _meter = new() { Interval = TimeSpan.FromMilliseconds(100) };
 
     public MainWindow(MainViewModel model)
     {
+        _model = model;
         _settings = model.Settings;
         InitializeComponent();
         DataContext = model;
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 16);
         _settings.PropertyChanged += OnSettingsChanged;
-        _meter.Tick += (_, _) => _settings.Refresh();
+        _meter.Tick += (_, _) => Poll();
         IsVisibleChanged += (_, _) => RunMeter();
         StateChanged += (_, _) => RunMeter();
         ShowGlyph();
@@ -40,13 +44,19 @@ public partial class MainWindow : FluentWindow
     {
         if (IsVisible && WindowState != WindowState.Minimized)
         {
-            _settings.Refresh();
+            Poll();
             _meter.Start();
         }
         else
         {
             _meter.Stop();
         }
+    }
+
+    private void Poll()
+    {
+        _settings.Refresh();
+        _model.Overview.Refresh();
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
