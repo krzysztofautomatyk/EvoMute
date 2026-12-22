@@ -6,6 +6,8 @@ Added
 - Application rules: mute, lower to a level, lower relative to its volume, exclude, or suspend EvoMute while the program runs.
   Excluded applications of earlier versions become rules and are now honoured in every muting mode.
 - A WPF application (not yet shipped) with an Applications screen for these rules.
+- Profiles with their own settings and rules, activated by hand or by a running program, with export and import; a Profiles
+  screen and tray menu in the WPF application.
 
 Changed
 - VoiceMute is now EvoMute. Settings, translations and the recovery journal of VoiceMute 1.x are taken over at the first start.

@@ -143,5 +143,19 @@ the application is back, and a level you set yourself is never overwritten.
 on "Mute now" or the test button; a manual mute ends when the program starts. Program names are read every 2 s, only when such a rule exists.
 
 Conflicts between rules: higher priority, then a name over a pattern, then the longer pattern, then the policy that does less.
-"Custom" lowers relative to the own level of the application. Delays and fades per rule, foreground-only rules and profiles
-are not built.
+"Custom" lowers relative to the own level of the application. Delays and fades per rule and foreground-only rules are not
+built.
+
+## D17. The settings are always those of the active profile
+
+A profile holds devices, detection, delays, volume, fade, automation and application rules. The top level of `settings.json`
+holds the values of the active profile, the other profiles keep theirs in a list, and switching swaps them. So every screen
+and both applications edit the active profile without knowing about profiles. A profile that was never used starts like
+Default; no values are invented for "Gaming" or "Work".
+
+Priorities: a running program assigned to a profile wins over the chosen profile, the profile listed first over others. A
+choice you make while such a program runs holds until it ends. When it ends, the profile used before returns. Every start
+begins with the default profile.
+
+A switch goes through the normal settings change: audio is restored through the journal and muted again if speech goes on.
+The coordinator only asks for a profile; the user interface thread writes the settings.

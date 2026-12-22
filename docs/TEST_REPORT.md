@@ -1,21 +1,24 @@
 # Test report, version 2.0.0-beta.1
 
-2026-12-22, Windows 11, x64.
+2026-12-23, Windows 11, x64.
 
 | Test | Result |
 |---|---|
 | Release build of the solution | no errors, no warnings |
-| Unit tests | 162 passed |
+| Unit tests | 189 passed |
 | Integration tests without hardware | 6 passed |
-| View model tests of the WPF application | 34 passed |
+| View model tests of the WPF application | 40 passed |
 | WinForms application: start with a test data folder, listen, `--exit` | passed |
 | WPF application: start with a test data folder, settings window in Polish and English, `--exit` | passed |
 | WPF application with muting enabled: reaches listening, no journal or process left after `--exit` | passed |
 | Application rules and suspension with simulated devices and processes | passed (included above) |
 | WPF application: Applications window opened and captured with test rules | passed |
+| Profiles: switching, automatic activation, import and export, a switch during a mute with the device unplugged (simulated) | passed (included above) |
+| WPF application: Profiles window opened from the settings window and captured in Polish, muting disabled | passed |
 | `scripts/publish.ps1` (before the rules): installers and portable zips for x64 and arm64, SBOM, checksums | built |
 
-NOT VERIFIED: application rules on real audio sessions (session volume, the StarCraft and suspend scenarios, a game with voice
+NOT VERIFIED: profiles with real programs and devices, the profile menu and the Profiles buttons by hand, a profile
+switch during real muting, the WinForms window following a profile switch, application rules on real audio sessions (session volume, the StarCraft and suspend scenarios, a game with voice
 chat), the WPF tray menu, notifications and shortcut by hand, dialogs from the tray, muting of real audio by the WPF
 application, light theme, high contrast, scaling above 100 %, keyboard and screen reader use, the built installers, ARM64 at
 run time, migration from a real VoiceMute installation, hardware tests.

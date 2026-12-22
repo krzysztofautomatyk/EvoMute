@@ -93,6 +93,11 @@ Rules that protect the user's own changes:
 With the output set to "default", the multimedia, console and communications defaults are all covered, because headsets often
 expose a separate output for calls.
 
+## Profiles
+
+`Profiles.cs` in Core: the settings at the top level are those of the active profile (D17). `ProfileSelector` decides which
+profile the running programs ask for; the coordinator raises `ProfileRequested` and the user interface applies it.
+
 ## Recovery layers
 
 1. Normal exit, disable, suspend, log-off and handled exceptions restore directly.

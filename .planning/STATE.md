@@ -1,4 +1,4 @@
-# EvoMute 2.0 - project state (2026-12-22)
+# EvoMute 2.0 - project state (2026-12-23)
 
 Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernization/evomute-2`. Baseline tag: `v1.4.0-baseline`.
 
@@ -12,6 +12,8 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 | ADR | `docs/adr/0001-wpf-user-interface.md` | - |
 | Check after the rename | build, 121 unit and 6 integration tests, WinForms start and `--exit`, `scripts/publish.ps1` for x64 and arm64 | 2026-12-22 |
 | 4 Application rules | `ApplicationRules`, per-session muting and lowering, suspend by running program, Applications screen | 162 unit, 34 view model and 6 integration tests; window captured |
+| 4 review | six findings fixed: commands during suspension, inherited session levels, retries, unreadable sessions, the excluded list, late read-back | a test seen failing first for each |
+| 5 Profiles | `Profiles.cs`, automatic activation, import and export, Profiles screen, tray menu | 189 unit, 40 view model and 6 integration tests; window captured |
 | 3 WPF, code | `src/EvoMute.App.Wpf`, `src/EvoMute.Infrastructure`; settings window and tray menu with view models | 21 view model tests, window captured in Polish and English |
 
 ## Not verified
@@ -25,9 +27,17 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 * Hardware tests, the installers and portable zips that `publish.ps1` built, migration from a real VoiceMute installation.
 * Performance of neither application was measured in this modernization.
 
+* Profiles with real programs and devices, the tray profile menu by hand, a switch during real muting, the WinForms window
+  following a switch.
+
 ## Known limits and open points
 
-* Not built from sections 12 and 13: delays and fades per rule, foreground-only rules, profile matching (phase 5), child
+* Keyboard shortcuts of specification section 22 (pause, emergency restore, next and previous profile, open) are not built.
+* Profiles have the restore fade only; there is no fade-in in the application. The WinForms application switches profiles
+  automatically and at start but has no menu or screen for them.
+* A settings change still waiting to be saved (under a second) is dropped if the profile switches at that moment.
+
+* Not built from sections 12 and 13: delays and fades per rule, foreground-only rules, child
   processes, packaged application picker. A full path is reduced to the program name.
 * With a rule that needs sessions there is no fade, and a program started while speaking is heard until it is found.
 * The WinForms window shows only excluded applications; other rules are edited in WPF or `settings.json`.
@@ -49,7 +59,7 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 1. Verify the WPF application by hand (list above); then it can replace WinForms: move the linked files, rename the assembly
    to `EvoMute`, point `publish.ps1`, `compliance.ps1` and the installer at it, delete `src/EvoMute.App`.
 2. Try the rules with real programs.
-3. Phase 5, profiles and automation (specification section 15).
+3. Keyboard shortcuts (section 22), then the next phase of the specification (design system, sections 16 to 21).
 
 ## Resume prompt
 
