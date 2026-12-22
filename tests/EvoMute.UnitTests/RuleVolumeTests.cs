@@ -113,6 +113,33 @@ public sealed class RuleVolumeTests : IDisposable
     }
 
     [Fact]
+    public void A_retry_does_not_overwrite_a_level_the_user_chose_in_the_meantime()
+    {
+        _browser.BeforeVolume = () => throw new COMException();
+        _controller.Mute(DuckBrowser);
+        _browser.BeforeVolume = null;
+        _browser.Volume = 0.5f;
+
+        _controller.Refresh();
+        Assert.Equal(0.5f, _browser.Volume);
+
+        _controller.RestoreNow();
+        Assert.Equal(0.5f, _browser.Volume);
+    }
+
+    [Fact]
+    public void A_refused_lowering_is_tried_again()
+    {
+        _browser.BeforeVolume = () => throw new COMException();
+        _controller.Mute(DuckBrowser);
+        _browser.BeforeVolume = null;
+
+        _controller.Refresh();
+
+        Assert.Equal(0.3f, _browser.Volume, 0.001f);
+    }
+
+    [Fact]
     public void The_global_lowering_applies_per_session_next_to_an_exclusion()
     {
         _controller.Mute(Options(Rule("game", RulePolicy.Exclude)) with { Mode = MuteMode.AudioDucking, DuckPercent = 25 });

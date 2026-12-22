@@ -603,6 +603,14 @@ public sealed class VolumeController
         {
             if (existing.ApplyFailed)
             {
+                if (!existing.AppliedMute && !IsOurVolume(session.Volume, existing)
+                    && Math.Abs(session.Volume - existing.PriorVolume) > Tolerance)
+                {
+                    _entries.Remove(existing); // the user chose another level before we could set ours
+                    _released = true;
+                    return;
+                }
+
                 apply.Add((existing, () => ApplySession(session, existing)));
                 return;
             }
