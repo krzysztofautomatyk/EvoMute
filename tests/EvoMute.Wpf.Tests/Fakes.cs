@@ -234,7 +234,8 @@ internal sealed class Harness : IDisposable
     public SettingsViewModel OpenSettings() =>
         new(Controller, Settings, Devices, Actions, Tray, Dialogs, Debouncer, new ImmediateUi());
 
-    public ApplicationsViewModel OpenApplications() => new(Settings, new FakeOutputs(), Dialogs, Debouncer);
+    public ApplicationsViewModel OpenApplications() =>
+        new(Settings, new FakeOutputs(), Dialogs, Debouncer, new IconStore(Path.Combine(_folder, "icons"), _ => null, bytes => bytes));
 
     public string Folder => _folder;
 

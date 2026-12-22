@@ -14,9 +14,15 @@ public sealed partial class ApplicationRow : ObservableObject
     private readonly Action<ApplicationRow> _removed;
     private ApplicationRule _rule;
 
+    private readonly IconStore _icons;
+    private readonly IDialogs _dialogs;
+
     internal ApplicationRow(
-        ApplicationRule rule, bool hasRule, bool isRunning, Action<ApplicationRow> changed, Action<ApplicationRow> removed)
+        ApplicationRule rule, bool hasRule, bool isRunning, IconStore icons, IDialogs dialogs,
+        Action<ApplicationRow> changed, Action<ApplicationRow> removed)
     {
+        _icons = icons;
+        _dialogs = dialogs;
         _rule = rule;
         HasRule = hasRule;
         IsRunning = isRunning;
@@ -29,6 +35,44 @@ public sealed partial class ApplicationRow : ObservableObject
     public string Name => _rule.Application;
 
     public bool IsRunning { get; }
+
+    /// <summary>A PNG, or null; then <see cref="Letter"/> stands in.</summary>
+    public byte[]? Icon => _icons.Get(Name);
+
+    public string Letter => Name.TrimStart('*', ' ') is { Length: > 0 } text ? text[..1].ToUpperInvariant() : "?";
+
+    public bool HasCustomIcon => _icons.HasCustom(Name);
+
+    [RelayCommand]
+    private void ChooseIcon()
+    {
+        if (_dialogs.ChooseOpenFile("PNG, ICO|*.png;*.ico") is not { } path)
+        {
+            return;
+        }
+
+        if (_icons.SetCustom(Name, path))
+        {
+            IconChanged();
+        }
+        else
+        {
+            _dialogs.Error(Strings.Get("AppRules.IconFailed"));
+        }
+    }
+
+    [RelayCommand]
+    private void DefaultIcon()
+    {
+        _icons.Reset(Name);
+        IconChanged();
+    }
+
+    private void IconChanged()
+    {
+        OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(HasCustomIcon));
+    }
 
     public bool HasRule { get; private set; }
 
@@ -89,8 +133,12 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     private string _profile;
     private bool _disposed;
 
-    public ApplicationsViewModel(SettingsService settings, IAudioOutputs outputs, IDialogs dialogs, IDebouncer debouncer)
+    private readonly IconStore _icons;
+
+    public ApplicationsViewModel(
+        SettingsService settings, IAudioOutputs outputs, IDialogs dialogs, IDebouncer debouncer, IconStore icons)
     {
+        _icons = icons;
         _settings = settings;
         _outputs = outputs;
         _dialogs = dialogs;
@@ -219,6 +267,8 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
                 saved ?? new ApplicationRule { Application = name },
                 saved is not null,
                 _running.Contains(name, StringComparer.OrdinalIgnoreCase),
+                _icons,
+                _dialogs,
                 OnRowChanged,
                 OnRowRemoved));
         }

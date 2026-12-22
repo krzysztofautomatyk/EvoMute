@@ -179,5 +179,8 @@
   "Overview.Recovery": "Przywracanie",
   "Recovery.Clean": "Nie ma nic do przywrócenia.",
   "Recovery.Muting": "Dźwięk jest teraz wyciszony; stan sprzed wyciszenia jest zapisany i zostanie przywrócony.",
-  "Recovery.Pending": "Części dźwięku nie udało się jeszcze przywrócić, np. po odłączeniu urządzenia. EvoMute ponawia próbę."
+  "Recovery.Pending": "Części dźwięku nie udało się jeszcze przywrócić, np. po odłączeniu urządzenia. EvoMute ponawia próbę.",
+  "AppRules.ChooseIcon": "Własna ikona...",
+  "AppRules.DefaultIcon": "Domyślna ikona",
+  "AppRules.IconFailed": "Tego pliku nie można użyć jako ikony. Wybierz PNG lub ICO o rozmiarze do 1 MB."
 }

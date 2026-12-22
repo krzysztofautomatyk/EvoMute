@@ -50,7 +50,12 @@ internal sealed class SettingsWindows : IDisposable
                     dialogs,
                     new TimerDebouncer(),
                     _ui),
-                new ApplicationsViewModel(_settings, _services.GetRequiredService<IAudioOutputs>(), dialogs, new TimerDebouncer()),
+                new ApplicationsViewModel(
+                    _settings,
+                    _services.GetRequiredService<IAudioOutputs>(),
+                    dialogs,
+                    new TimerDebouncer(),
+                    new IconStore(Path.Combine(AppPaths.DataDirectory, "icons"), ProgramIcons.Extract, ProgramIcons.ToPng)),
                 new ProfilesViewModel(_settings, dialogs));
             var window = new MainWindow(model);
             window.Closed += (_, _) =>

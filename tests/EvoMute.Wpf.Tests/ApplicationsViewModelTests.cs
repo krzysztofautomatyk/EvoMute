@@ -146,4 +146,22 @@ public sealed class ApplicationsViewModelTests
 
         Assert.Equal(2, requests);
     }
+
+    [Fact]
+    public void An_own_icon_is_chosen_and_taken_back()
+    {
+        using var h = new Harness(new AppSettings { ExcludedApplications = ["obs"] });
+        var file = Path.Combine(h.Folder, "obs.png");
+        File.WriteAllBytes(file, [7]);
+        h.Dialogs.OpenFile = file;
+        using var model = h.OpenApplications();
+        Assert.Equal((null, "O", false), (Row(model, "obs").Icon, Row(model, "obs").Letter, Row(model, "obs").HasCustomIcon));
+
+        Row(model, "obs").ChooseIconCommand.Execute(null);
+        Assert.Equal([7], Row(model, "obs").Icon);
+        Assert.True(Row(model, "obs").HasCustomIcon);
+
+        Row(model, "obs").DefaultIconCommand.Execute(null);
+        Assert.Null(Row(model, "obs").Icon);
+    }
 }
