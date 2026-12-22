@@ -456,6 +456,7 @@ public sealed class VolumeController
                 match.Muted = entry.PriorMute;
             }
 
+            UndoInherited(entry, match, sessions);
             return true;
         }
         finally
@@ -537,6 +538,33 @@ public sealed class VolumeController
     /// The user unmuted a target we had muted. It is theirs from now on, also if they mute it again.
     /// A device that has not reported our mute yet is left alone.
     /// </summary>
+    /// <summary>
+    /// Windows remembers mute and level per application, so a session opened while we held them starts with ours. One
+    /// that was never looked at has no entry of its own.
+    /// </summary>
+    private void UndoInherited(MuteEntry entry, IAudioSession match, IReadOnlyList<IAudioSession> sessions)
+    {
+        foreach (var session in sessions)
+        {
+            if (session == match || session.PersistentId != entry.SessionPersistentId || _seen.Contains(session.InstanceId))
+            {
+                continue;
+            }
+
+            if (!entry.AppliedMute)
+            {
+                if (IsOurVolume(session.Volume, entry))
+                {
+                    session.Volume = entry.PriorVolume;
+                }
+            }
+            else if (entry.Confirmed && session.Muted)
+            {
+                session.Muted = entry.PriorMute;
+            }
+        }
+    }
+
     private void ReleaseIfUserUnmuted(MuteEntry entry, bool muted)
     {
         if (muted)

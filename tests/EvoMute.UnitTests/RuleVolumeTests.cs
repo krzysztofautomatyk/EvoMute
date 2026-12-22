@@ -73,6 +73,46 @@ public sealed class RuleVolumeTests : IDisposable
     }
 
     [Fact]
+    public void A_new_session_that_inherited_the_lowered_level_is_restored_before_it_was_looked_at()
+    {
+        _controller.Mute(DuckBrowser);
+        var second = _headphones.AddSession("chrome");
+        second.Volume = _browser.Volume;
+
+        _controller.RestoreNow();
+
+        Assert.Equal(0.8f, second.Volume, 0.001f);
+        _controller.Mute(DuckBrowser);
+        _controller.RestoreNow();
+        Assert.Equal(0.8f, second.Volume, 0.001f);
+    }
+
+    [Fact]
+    public void A_new_session_that_inherited_the_mute_is_unmuted_before_it_was_looked_at()
+    {
+        _controller.Mute(Options(Rule("game", RulePolicy.Exclude)));
+        var second = _headphones.AddSession("Spotify");
+        second.Muted = true;
+
+        _controller.RestoreNow();
+
+        Assert.False(second.Muted);
+    }
+
+    [Fact]
+    public void A_sibling_session_the_user_muted_stays_muted()
+    {
+        var second = _headphones.AddSession("Spotify");
+        second.Muted = true;
+        _controller.Mute(Options(Rule("game", RulePolicy.Exclude)));
+
+        _controller.RestoreNow();
+
+        Assert.True(second.Muted);
+        Assert.False(_music.Muted);
+    }
+
+    [Fact]
     public void The_global_lowering_applies_per_session_next_to_an_exclusion()
     {
         _controller.Mute(Options(Rule("game", RulePolicy.Exclude)) with { Mode = MuteMode.AudioDucking, DuckPercent = 25 });
