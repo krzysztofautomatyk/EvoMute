@@ -10,6 +10,25 @@ internal sealed class SettingsWindows(IServiceProvider services, TrayViewModel t
 {
     private SettingsWindow? _window;
     private ApplicationsWindow? _applications;
+    private ProfilesWindow? _profiles;
+
+    public void ShowProfiles()
+    {
+        if (_profiles is null)
+        {
+            Localizer.Instance.Refresh();
+            var model = new ProfilesViewModel(
+                services.GetRequiredService<SettingsService>(), services.GetRequiredService<IDialogs>());
+            _profiles = new ProfilesWindow(model);
+            _profiles.Closed += (_, _) =>
+            {
+                model.Dispose();
+                _profiles = null;
+            };
+        }
+
+        Bring(_profiles);
+    }
 
     public void ShowApplications()
     {
@@ -60,6 +79,7 @@ internal sealed class SettingsWindows(IServiceProvider services, TrayViewModel t
     public void Close()
     {
         _applications?.Close();
+        _profiles?.Close();
         _window?.Close();
     }
 

@@ -54,6 +54,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         LoadChoices();
         Refresh();
+        _profile = settings.Current.ActiveProfile;
         settings.Changed += OnSettingsChanged;
         devices.DevicesChanged += OnDevicesChanged;
         controller.KeepListening = true;
@@ -357,6 +358,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Saves what still waits. Also called when the window closes.</summary>
+    private string _profile;
+
     public void Flush()
     {
         _debouncer.Cancel();
@@ -409,6 +412,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     // The tray menu and the shortcut also change settings while the window is open.
     private void OnSettingsChanged(AppSettings settings)
     {
+        if (settings.ActiveProfile != _profile)
+        {
+            // What still waits belongs to the profile that was just left.
+            _profile = settings.ActiveProfile;
+            _debouncer.Cancel();
+            _pending.Clear();
+        }
+
         LoadChoices();
         OnPropertyChanged(string.Empty);
     }

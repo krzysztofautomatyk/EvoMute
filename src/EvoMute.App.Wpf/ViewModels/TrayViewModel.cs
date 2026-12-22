@@ -55,6 +55,7 @@ public sealed class TrayViewModel : IDisposable
         hotkey.Pressed += ToggleEnabled;
         startup.Apply(settings.Current.StartWithWindows);
         controller.StateChanged += OnStateChanged;
+        controller.ProfileRequested += OnProfileRequested;
         settings.Changed += OnSettingsChanged;
     }
 
@@ -73,6 +74,8 @@ public sealed class TrayViewModel : IDisposable
     public event Action? SettingsRequested;
 
     public event Action? ApplicationsRequested;
+
+    public event Action? ProfilesRequested;
 
     public event Action? ExitRequested;
 
@@ -109,6 +112,7 @@ public sealed class TrayViewModel : IDisposable
             DeviceMenu("SelectMicrophone", _devices.GetMicrophones(), settings.MicrophoneDeviceId, (s, id) => s with { MicrophoneDeviceId = id }),
             DeviceMenu("SelectOutput", _devices.GetOutputs(), settings.OutputDeviceId, (s, id) => s with { OutputDeviceId = id }),
             MenuEntry.Separator,
+            ProfileMenu(settings),
             new(Strings.Get("AppRules"), ShowApplications),
             new(Strings.Get("Settings"), ShowSettings, IsDefault: true),
             new(Strings.Get("StartWithWindows"),
@@ -125,6 +129,7 @@ public sealed class TrayViewModel : IDisposable
     {
         _hotkey.Pressed -= ToggleEnabled;
         _controller.StateChanged -= OnStateChanged;
+        _controller.ProfileRequested -= OnProfileRequested;
         _settings.Changed -= OnSettingsChanged;
     }
 
@@ -139,6 +144,27 @@ public sealed class TrayViewModel : IDisposable
             .. devices.Select(d => Entry(d.Name, d.Id)),
         ]);
     }
+
+    private MenuEntry ProfileMenu(AppSettings settings) => new(
+        Strings.Format("Profiles.Menu", ProfileRow.Label(settings.ActiveProfile)),
+        Children:
+        [
+            .. settings.Profiles.Select(p => new MenuEntry(
+                ProfileRow.Label(p.Name), () => SwitchProfile(p.Name), p.Name == settings.ActiveProfile)),
+            MenuEntry.Separator,
+            new(Strings.Get("Profiles.Manage"), () => ProfilesRequested?.Invoke()),
+        ]);
+
+    private void SwitchProfile(string name) => _settings.Update(s => s.SwitchProfile(name));
+
+    private void OnProfileRequested(string name) => _ui.Post(() =>
+    {
+        // Asked again until the settings say so; only the first request has something to write.
+        if (!_settings.Current.ActiveProfile.Equals(name, StringComparison.OrdinalIgnoreCase))
+        {
+            SwitchProfile(name);
+        }
+    });
 
     private void ToggleEnabled() => _settings.Update(s => s with { Enabled = !s.Enabled });
 

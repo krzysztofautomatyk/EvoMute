@@ -9,6 +9,9 @@ public interface IEvoMuteController
     /// <summary>State or problem changed. Raised on the worker thread.</summary>
     event Action<CoordinatorStatus>? StateChanged;
 
+    /// <summary>Automation wants another profile. Raised on the worker thread.</summary>
+    event Action<string>? ProfileRequested;
+
     CoordinatorStatus Status { get; }
 
     /// <summary>Listen even if no other application does, so that the microphone can be tried out.</summary>
@@ -43,6 +46,12 @@ internal sealed class CoordinatorController(ApplicationCoordinator coordinator) 
     {
         add => coordinator.StateChanged += value;
         remove => coordinator.StateChanged -= value;
+    }
+
+    public event Action<string>? ProfileRequested
+    {
+        add => coordinator.ProfileRequested += value;
+        remove => coordinator.ProfileRequested -= value;
     }
 
     public CoordinatorStatus Status => coordinator.Status;

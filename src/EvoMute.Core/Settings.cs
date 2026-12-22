@@ -258,7 +258,8 @@ public sealed class SettingsService
             if (File.Exists(_path))
             {
                 var loaded = JsonSerializer.Deserialize(File.ReadAllBytes(_path), CoreJsonContext.Default.AppSettings);
-                return (loaded ?? new AppSettings()).Normalize();
+                var settings = (loaded ?? new AppSettings()).Normalize();
+                return settings.SwitchProfile(settings.DefaultProfile);
             }
 
             IsFirstRun = true;

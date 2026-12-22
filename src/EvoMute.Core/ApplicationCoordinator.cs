@@ -181,6 +181,14 @@ public sealed class ApplicationCoordinator : IDisposable
         _worker = new Thread(Run) { IsBackground = true, Name = "EvoMute worker", Priority = ThreadPriority.AboveNormal };
     }
 
+    private readonly ProfileSelector _profiles = new();
+
+    /// <summary>
+    /// Automation wants another profile active. Raised on the worker thread, repeatedly until the settings say so; the
+    /// subscriber applies it on the thread that writes settings.
+    /// </summary>
+    public event Action<string>? ProfileRequested;
+
     /// <summary>State or problem changed. Raised on the worker thread.</summary>
     public event Action<CoordinatorStatus>? StateChanged;
 
@@ -213,7 +221,7 @@ public sealed class ApplicationCoordinator : IDisposable
         {
             _volume.Recover();
             UpdateUsers();
-            UpdateSuspendingApplication();
+            CheckRunningApplications();
             if (_settings.Enabled && !IsSuspended)
             {
                 Execute(_machine.Enable());
@@ -295,11 +303,19 @@ public sealed class ApplicationCoordinator : IDisposable
         }
     }
 
-    /// <summary>Suspends while an application with a suspend rule runs.</summary>
-    private void UpdateSuspendingApplication()
+    /// <summary>Suspends while an application with a suspend rule runs, and asks for the profile of running ones.</summary>
+    private void CheckRunningApplications()
     {
-        var suspending = _settings.Rules.Where(r => r is { Enabled: true, Policy: RulePolicy.Suspend }).ToList();
-        var found = suspending.Count == 0 || _running is null ? null : _running.GetNames()
+        var suspends = _settings.Rules.Any(r => r is { Enabled: true, Policy: RulePolicy.Suspend });
+        var names = _running is not null && (suspends || _settings.Profiles.Any(p => p.Applications.Count > 0))
+            ? _running.GetNames()
+            : [];
+        if (_profiles.Next(_settings, names) is { } profile)
+        {
+            ProfileRequested?.Invoke(profile);
+        }
+
+        var found = !suspends ? null : names
             .Where(n => ApplicationRules.Find(_settings.Rules, n)?.Policy == RulePolicy.Suspend)
             .Order(StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault();
@@ -458,7 +474,7 @@ public sealed class ApplicationCoordinator : IDisposable
 
         if (now >= _nextSuspendCheck)
         {
-            UpdateSuspendingApplication();
+            CheckRunningApplications();
         }
 
         UpdateUsers();
@@ -749,7 +765,7 @@ public sealed class ApplicationCoordinator : IDisposable
         _machine.ReleaseMs = settings.SpeechReleaseMs;
         if (!previous.Rules.SequenceEqual(settings.Rules))
         {
-            UpdateSuspendingApplication();
+            CheckRunningApplications();
         }
 
         if (_volume.IsActive && !Equivalent(MuteOptions.From(previous), MuteOptions.From(settings)))

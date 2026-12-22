@@ -158,6 +158,46 @@ public sealed class CoordinatorTests : IDisposable
         Assert.Equal((EvoMuteState.Disabled, "game"), (_coordinator.Status.State, _coordinator.Status.SuspendedBy));
     }
 
+    [Fact]
+    public void A_running_program_asks_for_its_profile_and_for_the_previous_one_when_it_ends()
+    {
+        var requests = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _coordinator.ProfileRequested += name =>
+        {
+            requests.Enqueue(name);
+            _settings.Update(s => s.SwitchProfile(name));
+        };
+        _settings.Update(s => s.AssignApplications("Gaming", ["game"]));
+
+        _running.Names = ["game"];
+        WaitUntil(() => _settings.Current.ActiveProfile == "Gaming", "the game profile");
+        _running.Names = [];
+
+        WaitUntil(() => _settings.Current.ActiveProfile == "Default", "the previous profile");
+        Assert.Equal(["Gaming", "Default"], requests.Distinct());
+    }
+
+    [Fact]
+    public void A_profile_switch_during_a_mute_keeps_what_is_still_to_be_restored()
+    {
+        var speakers = _outputs.Add("speakers", 0.5f);
+        _settings.Update(s => s with { OutputDeviceId = "headphones" });
+        _settings.Update(s => s.SwitchProfile("Work") with { OutputDeviceId = "speakers" });
+        _settings.Update(s => s.SwitchProfile("Default"));
+        _coordinator.MuteNow();
+        WaitFor(EvoMuteState.Muted);
+        WaitUntil(() => _headphones.Muted, "mute");
+
+        _headphones.Connected = false;
+        _settings.Update(s => s.SwitchProfile("Work"));
+
+        WaitUntil(() => speakers.Muted, "the new output");
+        Assert.Contains("headphones", File.ReadAllText(Path.Combine(_directory, "recovery.json")));
+        _headphones.Connected = true;
+        _coordinator.RestoreAudio();
+        WaitUntil(() => !_headphones.Muted && !speakers.Muted, "restore");
+    }
+
     private sealed class FakeRunning : IRunningApplications
     {
         private volatile string[] _names = [];

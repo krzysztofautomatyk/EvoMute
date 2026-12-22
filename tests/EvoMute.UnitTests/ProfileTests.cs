@@ -109,6 +109,21 @@ public sealed class ProfileTests
         Assert.Null(ProfileFile.Read(System.Text.Encoding.UTF8.GetBytes(content)));
     }
 
+    [Fact]
+    public void Every_start_begins_with_the_default_profile()
+    {
+        var folder = Directory.CreateTempSubdirectory("evomute").FullName;
+        var path = Path.Combine(folder, "settings.json");
+        SettingsService Load() => new(path, Microsoft.Extensions.Logging.Abstractions.NullLogger<SettingsService>.Instance);
+        Load().Update(s => s.SetDefaultProfile("Meetings").SwitchProfile("Work") with { SpeechReleaseMs = 900 });
+
+        var started = Load().Current;
+
+        Assert.Equal(("Meetings", 1200), (started.ActiveProfile, started.SpeechReleaseMs));
+        Assert.Equal(900, started.SwitchProfile("Work").SpeechReleaseMs);
+        Directory.Delete(folder, true);
+    }
+
     private static AppSettings Assigned() =>
         New().AssignApplications("Gaming", ["game"]).AssignApplications("Meetings", ["teams"]);
 

@@ -37,6 +37,7 @@ internal sealed class SettingsForm : Form
     private Control _volumeRow = null!;
     private Control _fadeRow = null!;
     private Control _applications = null!;
+    private string _profile;
     private readonly HashSet<Label> _shownNotes = [];
     private bool _loading;
 
@@ -69,6 +70,7 @@ internal sealed class SettingsForm : Form
 
         _meterTimer.Tick += (_, _) => RefreshStatus();
         _saveTimer.Tick += (_, _) => Flush();
+        _profile = settings.Current.ActiveProfile;
         _settings.Changed += OnSettingsChanged;
         _devices.DevicesChanged += OnDevicesChanged;
     }
@@ -598,8 +600,11 @@ internal sealed class SettingsForm : Form
 
         Flush();
         _settings.Update(change);
+        Rebuild();
+    }
 
-        // Deferred: the control that raised the event is about to be disposed.
+    // Deferred: the control that raised the event is about to be disposed.
+    private void Rebuild() =>
         BeginInvoke(() =>
         {
             SuspendLayout();
@@ -612,10 +617,19 @@ internal sealed class SettingsForm : Form
             ResumeLayout(true);
             FitToScreen();
         });
-    }
 
     private void OnSettingsChanged(AppSettings settings)
     {
+        if (settings.ActiveProfile != _profile)
+        {
+            // Another profile: what still waits belongs to the old one, and every control shows stale values.
+            _profile = settings.ActiveProfile;
+            _saveTimer.Stop();
+            _pending.Clear();
+            Rebuild();
+            return;
+        }
+
         // The tray menu and the shortcut can change these while the window is open.
         _loading = true;
         _enabled.Checked = settings.Enabled;

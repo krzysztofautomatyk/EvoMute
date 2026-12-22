@@ -18,6 +18,10 @@ internal sealed class FakeController : IEvoMuteController
 
     public List<string> Calls { get; } = [];
 
+    public event Action<string>? ProfileRequested;
+
+    public void RequestProfile(string name) => ProfileRequested?.Invoke(name);
+
     public void Report(Func<CoordinatorStatus, CoordinatorStatus> change)
     {
         Status = change(Status);
@@ -122,7 +126,9 @@ internal sealed class FakeDialogs : IDialogs
         return Answer;
     }
 
-    public string? ChooseSaveFile(string fileName) => SaveFile;
+    public string? ChooseSaveFile(string fileName, string filter = "ZIP|*.zip") => SaveFile;
+
+    public string? ChooseOpenFile(string filter) => OpenFile;
 
     public void OpenFolder(string path) => Shown.Add("folder:" + path);
 

@@ -52,6 +52,7 @@ internal static class Program
 
             tray.SettingsRequested += windows.Show;
             tray.ApplicationsRequested += windows.ShowApplications;
+            tray.ProfilesRequested += windows.ShowProfiles;
             tray.ExitRequested += () =>
             {
                 windows.Close();

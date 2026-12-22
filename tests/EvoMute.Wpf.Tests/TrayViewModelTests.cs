@@ -21,7 +21,9 @@ public sealed class TrayViewModelTests
             "State.Listening", "Disable", "MuteNow", "RestoreAudio", "SelectMicrophone", "SelectOutput", "AppRules", "Settings",
             "StartWithWindows", "OpenLogs", "Diagnostics", "About", "Exit",
         ];
-        Assert.Equal(keys.Select(Strings.Get), texts);
+        var expected = keys.Select(Strings.Get).ToList();
+        expected.Insert(6, "Profile: Default");
+        Assert.Equal(expected, texts);
     }
 
     [Fact]

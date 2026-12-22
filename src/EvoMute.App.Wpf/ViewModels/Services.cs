@@ -10,7 +10,10 @@ public interface IDialogs
     bool Confirm(string text);
 
     /// <summary>Returns null when the user cancels.</summary>
-    string? ChooseSaveFile(string fileName);
+    string? ChooseSaveFile(string fileName, string filter = "ZIP|*.zip");
+
+    /// <summary>Returns null when the user cancels.</summary>
+    string? ChooseOpenFile(string filter);
 
     /// <summary>Throws what starting the shell throws.</summary>
     /// <summary>Returns the path of a program file, or null when the user cancels.</summary>

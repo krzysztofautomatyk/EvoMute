@@ -15,12 +15,18 @@ internal sealed class WindowsDialogs : IDialogs
 
     public bool Confirm(string text) => Show(text, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
 
-    public string? ChooseSaveFile(string fileName)
+    public string? ChooseOpenFile(string filter)
+    {
+        var dialog = new OpenFileDialog { Filter = filter };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? ChooseSaveFile(string fileName, string filter = "ZIP|*.zip")
     {
         var dialog = new SaveFileDialog
         {
             FileName = fileName,
-            Filter = "ZIP|*.zip",
+            Filter = filter,
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;

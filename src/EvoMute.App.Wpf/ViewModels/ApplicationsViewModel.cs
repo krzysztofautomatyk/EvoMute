@@ -86,6 +86,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     /// <summary>Changes not saved yet; null removes the rule.</summary>
     private readonly Dictionary<string, ApplicationRule?> _pending = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _running = [];
+    private string _profile;
     private bool _disposed;
 
     public ApplicationsViewModel(SettingsService settings, IAudioOutputs outputs, IDialogs dialogs, IDebouncer debouncer)
@@ -94,6 +95,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
         _outputs = outputs;
         _dialogs = dialogs;
         _debouncer = debouncer;
+        _profile = settings.Current.ActiveProfile;
         settings.Changed += OnSettingsChanged;
         Rescan();
     }
@@ -259,6 +261,16 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     // Saving its own changes needs no reload, which would close an open drop-down.
     private void OnSettingsChanged(AppSettings settings)
     {
+        if (settings.ActiveProfile != _profile)
+        {
+            // What still waits belongs to the profile that was just left.
+            _profile = settings.ActiveProfile;
+            _debouncer.Cancel();
+            _pending.Clear();
+            Load();
+            return;
+        }
+
         var shown = Rows.Where(r => r.HasRule).Select(r => r.Rule).ToList();
         var saved = settings.Rules.Where(r => shown.Exists(s => s.Application.Equals(r.Application, StringComparison.OrdinalIgnoreCase))).ToList();
         if (saved.Count != shown.Count || shown.Exists(s => !saved.Contains(s)) || (Search.Length == 0 && settings.Rules.Count != shown.Count))

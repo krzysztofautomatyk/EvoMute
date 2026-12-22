@@ -78,6 +78,13 @@ internal sealed class TrayIconController : ApplicationContext
         startup.Apply(settings.Current.StartWithWindows);
 
         coordinator.StateChanged += OnStateChanged;
+        coordinator.ProfileRequested += name => _invoker.BeginInvoke(() =>
+        {
+            if (!settings.Current.ActiveProfile.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.Update(s => s.SwitchProfile(name));
+            }
+        });
         settings.Changed += OnSettingsChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionEnding += OnSessionEnding;
