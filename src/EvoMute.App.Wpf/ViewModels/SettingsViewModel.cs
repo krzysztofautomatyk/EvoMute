@@ -340,6 +340,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void OpenApplications() => _tray.ShowApplications();
 
     [RelayCommand]
+    private void OpenProfiles() => _tray.ShowProfiles();
+
+    [RelayCommand]
     private void SaveDiagnostics() => _actions.SaveDiagnostics();
 
     [RelayCommand]

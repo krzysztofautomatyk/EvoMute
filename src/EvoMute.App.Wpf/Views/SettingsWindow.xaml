@@ -178,7 +178,10 @@
                             </DockPanel>
                         </HeaderedContentControl>
                         <HeaderedContentControl Style="{StaticResource Row}">
-                            <Button Content="{l:Text AppRules.Open}" Command="{Binding OpenApplicationsCommand}" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="{l:Text AppRules.Open}" Command="{Binding OpenApplicationsCommand}" />
+                                <Button Content="{l:Text Profiles.Manage}" Command="{Binding OpenProfilesCommand}" Margin="8,0,0,0" />
+                            </StackPanel>
                         </HeaderedContentControl>
                         <HeaderedContentControl Style="{StaticResource Row}">
                             <Button Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" />

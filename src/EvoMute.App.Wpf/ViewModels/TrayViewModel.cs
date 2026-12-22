@@ -86,6 +86,8 @@ public sealed class TrayViewModel : IDisposable
 
     public void ShowApplications() => ApplicationsRequested?.Invoke();
 
+    public void ShowProfiles() => ProfilesRequested?.Invoke();
+
     public void NotificationClicked()
     {
         if (_controller.Status.Problem == StatusProblem.LongMute)
@@ -152,7 +154,7 @@ public sealed class TrayViewModel : IDisposable
             .. settings.Profiles.Select(p => new MenuEntry(
                 ProfileRow.Label(p.Name), () => SwitchProfile(p.Name), p.Name == settings.ActiveProfile)),
             MenuEntry.Separator,
-            new(Strings.Get("Profiles.Manage"), () => ProfilesRequested?.Invoke()),
+            new(Strings.Get("Profiles.Manage"), ShowProfiles),
         ]);
 
     private void SwitchProfile(string name) => _settings.Update(s => s.SwitchProfile(name));
