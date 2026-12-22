@@ -6,6 +6,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Style="{StaticResource PageBody}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text About}" />
+            <Image Source="pack://application:,,,/EvoMute.Wpf;component/Assets/logo.png" Width="96" Height="96"
+                   HorizontalAlignment="Left" Margin="0,8,0,8" AutomationProperties.Name="EvoMute" />
             <TextBlock FontSize="{StaticResource FontSizeTitle}" Text="EvoMute" />
             <TextBlock Style="{StaticResource Note}" Text="{Binding Version}" />
             <TextBlock Style="{StaticResource Note}" Text="{l:Text About.Summary}" />
