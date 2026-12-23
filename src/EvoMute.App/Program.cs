@@ -125,6 +125,7 @@ internal static class Program
         .AddSingleton<IVoiceActivityDetector, SileroVoiceActivityDetector>()
         .AddSingleton<VolumeController>()
         .AddSingleton<IRunningApplications, RunningApplications>()
+        .AddSingleton<IMediaPlayback>(p => new MediaPlayback(AppPaths.MediaJournal, p.GetRequiredService<ILogger<MediaPlayback>>()))
         .AddSingleton<ApplicationCoordinator>()
         .AddSingleton<StartupManager>()
         .AddSingleton<TrayIconController>()
@@ -170,6 +171,11 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
             attempt();
             return true;
         }));
+        if (!SingleInstance.IsRunning())
+        {
+            ResumeMedia();
+        }
+
         return 0;
     }
 
@@ -178,7 +184,10 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
     {
         using var outputs = new AudioSessionManager();
         Controller(outputs).Recover(ownerProcessId);
+        ResumeMedia();
     }
+
+    private static void ResumeMedia() => new MediaPlayback(AppPaths.MediaJournal, NullLogger<MediaPlayback>.Instance).Resume();
 
     private static VolumeController Controller(AudioSessionManager outputs) => new(
         outputs, new RecoveryJournal(AppPaths.Journal, NullLogger<RecoveryJournal>.Instance), NullLogger<VolumeController>.Instance);

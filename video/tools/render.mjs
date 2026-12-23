@@ -18,18 +18,23 @@ let encoder; // the running ffmpeg, stopped if anything below fails
 try {
   for (const lang of languages.length ? languages : ['pl', 'en']) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    page.on('pageerror', error => { throw error; });
+    // Thrown from the loop below: thrown here it would end Node without the cleanup.
+    let pageError;
+    page.on('pageerror', error => { pageError ??= error; });
+    const check = () => { if (pageError) throw pageError; };
     await page.goto(pathToFileURL(path.join(video, 'src', 'index.html')).href);
     await page.addScriptTag({ path: path.join(out, `timeline-${lang}.js`) });
     await page.evaluate(async () => {
       await Promise.all(['400', '700'].map(w => document.fonts.load(`${w} 40px Inter`, 'Zażółć gęślą')));
       render(0);
     });
+    check();
     const { fps, duration } = await page.evaluate(() => TIMELINE);
 
     if (stills) {
       for (const second of stills) {
         await page.evaluate(f => render(f), Math.round(second * fps));
+        check();
         await page.screenshot({ path: path.join(out, `still-${lang}-${second}.jpg`), quality: 80, type: 'jpeg' });
       }
     } else {
@@ -46,8 +51,9 @@ try {
       await once(ffmpeg, 'spawn').catch(error => { throw new Error(`ffmpeg cannot be started: ${error.message}`); });
       for (let frame = 0; frame < Math.floor(duration * fps); frame++) {
         await page.evaluate(f => render(f), frame);
+        check();
         const image = await page.screenshot({ type: 'jpeg', quality: 92 });
-        if (failure || ffmpeg.exitCode !== null) break;
+        if (failure || ffmpeg.exitCode !== null || ffmpeg.signalCode !== null) break;
         if (!ffmpeg.stdin.write(image)) await Promise.race([once(ffmpeg.stdin, 'drain'), closed]);
       }
       ffmpeg.stdin.end();

@@ -44,9 +44,35 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
 
             // Written before the players are touched, so a crash can be undone.
             AtomicFile.Write(journalPath, Encoding.UTF8.GetBytes(string.Join('\n', journal.Union(targets.Select(s => s.SourceAppUserModelId)))));
+            var refused = new List<string>();
             foreach (var session in targets)
             {
-                Run(session.TryPauseAsync());
+                // One player that does not answer must not keep the others playing.
+                try
+                {
+                    if (!Run(session.TryPauseAsync()))
+                    {
+                        refused.Add(session.SourceAppUserModelId);
+                    }
+                }
+                catch (Exception e)
+                {
+                    logger.LogWarning(e, "A player could not be paused"); // it may still pause, so it stays listed
+                }
+            }
+
+            // A player that said no was not paused here; if the user pauses it, it is not ours to start.
+            if (refused.Count > 0)
+            {
+                var kept = journal.Union(targets.Select(s => s.SourceAppUserModelId)).Except(refused.Except(journal)).ToArray();
+                if (kept.Length == 0)
+                {
+                    File.Delete(journalPath);
+                }
+                else
+                {
+                    AtomicFile.Write(journalPath, Encoding.UTF8.GetBytes(string.Join('\n', kept)));
+                }
             }
         }
         catch (Exception e)
@@ -65,16 +91,38 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
                 return;
             }
 
+            var failed = new List<string>();
+
             // Only what is still paused: a player the user stopped or started again is left alone.
             foreach (var session in Sessions().Where(s =>
                 journal.Contains(s.SourceAppUserModelId) && s.GetPlaybackInfo().PlaybackStatus == Status.Paused))
             {
-                Run(session.TryPlayAsync());
+                try
+                {
+                    if (!Run(session.TryPlayAsync()))
+                    {
+                        failed.Add(session.SourceAppUserModelId);
+                    }
+                }
+                catch (Exception e)
+                {
+                    logger.LogWarning(e, "A player could not be resumed");
+                    failed.Add(session.SourceAppUserModelId);
+                }
             }
 
             _resumed = journal;
             _resumedAt = DateTime.UtcNow;
-            File.Delete(journalPath);
+            if (failed.Count == 0)
+            {
+                File.Delete(journalPath);
+                return;
+            }
+
+            // Only these are tried again, and no longer than the first pause allows.
+            var written = File.GetLastWriteTimeUtc(journalPath);
+            AtomicFile.Write(journalPath, Encoding.UTF8.GetBytes(string.Join('\n', failed)));
+            File.SetLastWriteTimeUtc(journalPath, written);
         }
         catch (Exception e)
         {
