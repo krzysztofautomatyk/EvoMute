@@ -152,12 +152,16 @@ public sealed class VelopackBackend : IUpdateBackend
             ? (manager, found)
             : throw new InvalidOperationException("Check for the update first");
 
+    public static bool IsLocalWeb(string feed) =>
+        Uri.TryCreate(feed, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp
+        && uri.Host == "127.0.0.1" && uri.UserInfo.Length == 0;
+
     private UpdateManager Manager(string? channel, UpdateChannel kind)
     {
         // No deltas: the package Velopack rebuilds from them cannot be compared with the hash of the release.
         var options = new UpdateOptions { ExplicitChannel = channel, MaximumDeltasBeforeFallback = -1 };
         IUpdateSource source = _locations.TestFeed is { Length: > 0 } feed
-            ? feed.StartsWith("http://127.0.0.1", StringComparison.Ordinal) ? new SimpleWebSource(feed) : new SimpleFileSource(new DirectoryInfo(feed))
+            ? IsLocalWeb(feed) ? new SimpleWebSource(feed) : new SimpleFileSource(new DirectoryInfo(feed))
             : new GithubSource(_locations.Repository, null, kind == UpdateChannel.Beta);
         return new UpdateManager(source, options, _locator);
     }

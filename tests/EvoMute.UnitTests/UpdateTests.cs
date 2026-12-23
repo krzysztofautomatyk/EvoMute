@@ -80,7 +80,7 @@ public sealed class UpdateCoordinatorTests : IDisposable
         Assert.Equal(UpdatePhase.ReadyToInstall, updates.State.Phase);
         await updates.InstallAsync();
 
-        Assert.Equal(["check", "keep", "download", "verify", "apply"], _backend.Calls);
+        Assert.Equal(["check", "keep", "download", "verify", "verify", "apply"], _backend.Calls);
         Assert.Equal(["prepare", "exit"], _host.Calls);
         Assert.Contains(UpdatePhase.Verifying, phases);
         Assert.Contains(UpdatePhase.WaitingForSafeAudio, phases);
@@ -375,6 +375,29 @@ public sealed class UpdateCoordinatorTests : IDisposable
         await writer;
         Assert.Equal((0, "9.9.9"), (lost, store.Read().Skipped));
     }
+
+    [Fact]
+    public async Task A_package_changed_after_the_download_is_not_installed()
+    {
+        _backend.Latest = "2.0.1";
+        var updates = Create();
+        await updates.CheckAsync(manual: true);
+        await updates.DownloadAsync();
+        _backend.VerifyError = new InvalidDataException("changed on disk");
+
+        await updates.InstallAsync();
+
+        Assert.DoesNotContain("apply", _backend.Calls);
+        Assert.Equal((UpdatePhase.Failed, UpdateError.Corrupt), (updates.State.Phase, updates.State.Error));
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:8080/feed", true)]
+    [InlineData("http://127.0.0.1.example.com/feed", false)]
+    [InlineData("http://127.0.0.1@example.com/feed", false)]
+    [InlineData(@"C:\feed", false)]
+    public void Only_this_computer_may_serve_a_test_feed_over_http(string feed, bool local) =>
+        Assert.Equal(local, VelopackBackend.IsLocalWeb(feed));
 
     [Fact]
     public void A_damaged_state_file_is_started_afresh()

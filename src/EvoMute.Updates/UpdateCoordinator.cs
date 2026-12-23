@@ -164,6 +164,18 @@ public sealed class UpdateCoordinator(
             return;
         }
 
+        try
+        {
+            // Again: the file has been lying on disk since it was downloaded.
+            await backend.VerifyAsync(release, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            _downloaded = false;
+            Fail(e, "verify", State);
+            return;
+        }
+
         await ReplaceAsync(release.Version, () => backend.ApplyAfterExit(release)).ConfigureAwait(false);
     });
 
