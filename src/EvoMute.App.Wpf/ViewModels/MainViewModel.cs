@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace EvoMute.Desktop.ViewModels;
 
@@ -13,11 +14,13 @@ public enum Section
     Shortcuts,
     Diagnostics,
     Settings,
+    Updates,
     About,
 }
 
 public sealed partial class MainViewModel(
-    OverviewViewModel overview, SettingsViewModel settings, ApplicationsViewModel applications, ProfilesViewModel profiles)
+    OverviewViewModel overview, SettingsViewModel settings, ApplicationsViewModel applications, ProfilesViewModel profiles,
+    UpdatesViewModel updates)
     : ObservableObject, IDisposable
 {
     public OverviewViewModel Overview => overview;
@@ -27,6 +30,11 @@ public sealed partial class MainViewModel(
     public ApplicationsViewModel Applications => applications;
 
     public ProfilesViewModel Profiles => profiles;
+
+    public UpdatesViewModel Updates => updates;
+
+    [RelayCommand]
+    private void ShowUpdates() => Show(Section.Updates);
 
     [ObservableProperty]
     public partial int SelectedIndex { get; set; } = (int)Section.Overview;
@@ -39,5 +47,6 @@ public sealed partial class MainViewModel(
         settings.Dispose();
         applications.Dispose();
         profiles.Dispose();
+        updates.Dispose();
     }
 }

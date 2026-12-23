@@ -76,6 +76,20 @@ public sealed class TrayViewModel : IDisposable
     public event Action? ApplicationsRequested;
 
     public event Action? ProfilesRequested;
+    public event Action? UpdatesRequested;
+
+    private string? _update;
+
+    /// <summary>A version worth a reminder, or null; told once when it first appears.</summary>
+    public void ShowUpdate(string? version)
+    {
+        if (version is not null && version != _update && _settings.Current.ShowNotifications)
+        {
+            Notify?.Invoke(Strings.Format("Updates.Phase.Available", version));
+        }
+
+        _update = version;
+    }
 
     public event Action? ExitRequested;
 
@@ -131,6 +145,9 @@ public sealed class TrayViewModel : IDisposable
             ProfileMenu(settings),
             new(Strings.Get("AppRules"), ShowApplications),
             new(Strings.Get("Settings"), ShowSettings, IsDefault: true),
+            .. _update is { } version
+                ? new MenuEntry[] { new(Strings.Format("Updates.Phase.Available", version), () => UpdatesRequested?.Invoke()) }
+                : [],
             new(Strings.Get("StartWithWindows"),
                 () => _settings.Update(s => s with { StartWithWindows = !s.StartWithWindows }), settings.StartWithWindows),
             new(Strings.Get("OpenLogs"), _actions.OpenLogs),

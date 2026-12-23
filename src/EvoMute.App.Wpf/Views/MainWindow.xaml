@@ -39,6 +39,10 @@
                        Visibility="{Binding SaveFailed, Converter={StaticResource Visible}}" />
             <TextBlock Style="{StaticResource Note}" Text="{l:Text FirstRun}"
                        Visibility="{Binding IsFirstRun, Converter={StaticResource Visible}}" />
+            <Button x:Name="UpdateBanner" HorizontalAlignment="Left" Margin="0,8,0,0"
+                    DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                    Content="{Binding Updates.Banner, Mode=OneWay}" Command="{Binding ShowUpdatesCommand}"
+                    Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
         </StackPanel>
 
         <TabControl Style="{StaticResource Sidebar}" SelectedIndex="{Binding SelectedIndex}"
@@ -66,6 +70,9 @@
             </TabItem>
             <TabItem Header="{l:Text Settings}" AutomationProperties.Name="{l:Text Settings}">
                 <pages:SettingsPage DataContext="{Binding Settings}" />
+            </TabItem>
+            <TabItem Header="{l:Text Updates}" AutomationProperties.Name="{l:Text Updates}">
+                <pages:UpdatesPage DataContext="{Binding Updates}" />
             </TabItem>
             <TabItem Header="{l:Text About}" AutomationProperties.Name="{l:Text About}">
                 <pages:AboutPage DataContext="{Binding Settings}" />

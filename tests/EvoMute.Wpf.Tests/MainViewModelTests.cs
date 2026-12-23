@@ -22,9 +22,21 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public void There_is_a_section_only_for_what_exists()
+    public void A_new_version_is_announced_once_and_offered_in_the_tray()
     {
-        Assert.DoesNotContain("Updates", Enum.GetNames<Section>());
+        using var h = new Harness();
+        var told = new List<string>();
+        h.Tray.Notify += told.Add;
+        var opened = false;
+        h.Tray.UpdatesRequested += () => opened = true;
+        Assert.DoesNotContain(h.Tray.BuildMenu(), e => e.Text.Contains("2.1.0"));
+
+        h.Tray.ShowUpdate("2.1.0");
+        h.Tray.ShowUpdate("2.1.0");
+        h.Tray.BuildMenu().Single(e => e.Text == "Version 2.1.0 is available.").Run!();
+
+        Assert.Equal(["Version 2.1.0 is available."], told);
+        Assert.True(opened);
     }
 
     [Fact]

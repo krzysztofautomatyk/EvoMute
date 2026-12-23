@@ -78,6 +78,8 @@ internal static class Program
             tray.SettingsRequested += () => windows.Show();
             tray.ApplicationsRequested += () => windows.Show(Section.Applications);
             tray.ProfilesRequested += () => windows.Show(Section.Profiles);
+            tray.UpdatesRequested += () => windows.Show(Section.Updates);
+            updates.Changed += state => ui.Post(() => tray.ShowUpdate(updates.ShouldNotify ? state.Version?.ToString() : null));
             tray.ExitRequested += () =>
             {
                 windows.Close();

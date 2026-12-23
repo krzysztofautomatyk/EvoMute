@@ -1,3 +1,4 @@
+using EvoMute.Updates;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using EvoMute.Core;
@@ -56,7 +57,8 @@ internal sealed class SettingsWindows : IDisposable
                     dialogs,
                     new TimerDebouncer(),
                     new IconStore(Path.Combine(AppPaths.DataDirectory, "icons"), ProgramIcons.Extract, ProgramIcons.ToPng)),
-                new ProfilesViewModel(_settings, dialogs));
+                new ProfilesViewModel(_settings, dialogs),
+                new UpdatesViewModel(_services.GetRequiredService<UpdateCoordinator>(), _settings, dialogs, _ui));
             var window = new MainWindow(model);
             window.Closed += (_, _) =>
             {
