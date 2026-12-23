@@ -1,3 +1,23 @@
+# Test report, version 2.2.0, final audit
+
+2026-12-23, Windows 11 Pro 10.0.22631, x64, .NET SDK 11.0.100, commit `3b1685a`. Verdicts are in `FINAL_AUDIT.md`.
+
+| Test | Status | Result |
+|---|---|---|
+| `dotnet build EvoMute.slnx -c Release` | PASS | 0 warnings, 0 errors |
+| Unit tests | PASS | 237 of 237 |
+| WPF view model tests | PASS | 84 of 84 |
+| Integration tests without hardware | PASS | 6 of 6 |
+| Release assets on GitHub against local `artifacts/release` | PASS | 16 of 16 same SHA-256; `SHA256SUMS.txt` verifies |
+| Update address built into packages | PASS | present in four `nupkg` and two portable zips |
+| Releases readable without credentials | FAIL | HTTP 404, private repository |
+| Authenticode signature of the installers | FAIL | not signed |
+| Published portable x64: start, idle, `--exit`, muting off | PASS | see `PERFORMANCE_REPORT.md` |
+| `EvoMute.Bench vad` | PASS | no missed utterance; see `PERFORMANCE_REPORT.md` |
+| `Setup.exe`, update and rollback of an installed package | PENDING MANUAL VALIDATION | not repeated |
+| ARM64 at run time | PENDING MANUAL VALIDATION | - |
+| Tests with `Category=Hardware`, latency bench, crash test | PENDING MANUAL VALIDATION | not run: they mute the real output |
+
 # Test report, version 2.0.0-beta.1
 
 2026-12-23, Windows 11, x64.

@@ -96,3 +96,19 @@ Open:
 * WinForms stays: parity is not proven without hardware validation of the WPF application.
 * User decisions before publication: `docs/sales/`, right to publish under MIT, `CLAUDE.md` network rule.
 * `artifacts/release` now holds the WPF build; the earlier WinForms packages there were replaced.
+
+## Phase 12 - independent final audit (2026-12-23, commit 3b1685a)
+
+Done. No code changed, nothing pushed. Documents: `docs/FINAL_AUDIT.md`, `RELEASE_READINESS.md`, `SECURITY_AUDIT.md`,
+`PERFORMANCE_REPORT.md`, `UI_UX_AUDIT.md`, `TEST_REPORT.md`. Own run: build clean, 237 unit, 84 view model, 6 integration tests.
+
+All eight GO decisions are NO (source, repository, package, local update, GitHub update, prerelease, stable, hardware).
+
+Earlier sections of this file are partly out of date: GitHub now has a private repository, a published release 2.2.0 (built
+locally; the Release run was cancelled) and the update address is built into it; `publish.ps1` covers the WPF application.
+
+Open, in order:
+1. Owner decisions: public repository or another feed; 2.2.0 as prerelease; `docs/sales/`; right to publish; `CLAUDE.md` rule.
+2. Code: D2 (stuck mute after crash), D3 (Reset), D6, D7, S4-S8, U2-U6.
+3. Before publication: unregister the self-hosted runner, delete old Actions runs, notices, SBOM version, WAV origin.
+4. Signing, release built by CI, hardware validation.
