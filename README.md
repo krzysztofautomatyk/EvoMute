@@ -8,6 +8,8 @@ Intelligent, privacy-first audio muting and ducking for Windows: your music gets
 finish. It sits near the clock and works with programs that use a Windows microphone. Speech is detected in your computer's
 memory: no recording, no account, no telemetry. The only use of the network is looking for updates, which you can turn off.
 
+▶ **[Watch the 1-minute animation](assets/video/evomute-en.mp4)**: the problem and how EvoMute solves it (an illustration, draft version).
+
 > **Status: 2.2.0, a release without tests on real hardware.** Automated tests pass, but the new application has **not been validated on real
 > hardware** (muting, headsets, games, calls). See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
 
