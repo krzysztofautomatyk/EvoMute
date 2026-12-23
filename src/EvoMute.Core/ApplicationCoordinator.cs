@@ -30,6 +30,9 @@ public enum SuspendReason
 
     /// <summary>The user paused EvoMute; not saved, so it ends with the program.</summary>
     User = 16,
+
+    /// <summary>A new version is about to be installed.</summary>
+    Update = 32,
 }
 
 /// <summary>One mute period, for the settings window and the log.</summary>
@@ -289,6 +292,28 @@ public sealed class ApplicationCoordinator : IDisposable
         _volume.RestoreNow(); // before the microphone, whose driver may hang
         restored?.Invoke();
         StopCapture();
+    }
+
+    /// <summary>
+    /// Stops automatic muting and restores audio before an installation. <see cref="Resume"/> takes it back.
+    /// </summary>
+    /// <returns>True only when nothing is left to restore; false also when the worker does not answer in time.</returns>
+    public async Task<bool> PrepareForUpdateAsync()
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(() =>
+        {
+            SuspendNow(SuspendReason.Update);
+            done.SetResult(!_volume.HasPending);
+        });
+        try
+        {
+            return await done.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Ends one reason; work continues when none is left.</summary>

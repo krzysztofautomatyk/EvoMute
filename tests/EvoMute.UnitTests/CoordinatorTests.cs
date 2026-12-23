@@ -67,6 +67,28 @@ public sealed class CoordinatorTests : IDisposable
         _settings.Update(s => s with { Rules = [new ApplicationRule { Application = application, Policy = RulePolicy.Suspend }] });
 
     [Fact]
+    public async Task An_update_starts_only_with_audio_restored_and_nothing_in_the_journal()
+    {
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+
+        Assert.True(await _coordinator.PrepareForUpdateAsync());
+
+        Assert.False(_headphones.Muted);
+        Speak(5);
+        Thread.Sleep(200);
+        Assert.False(_headphones.Muted);
+
+        _coordinator.Resume(SuspendReason.Update);
+        WaitFor(EvoMuteState.Listening);
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        _headphones.Connected = false;
+
+        Assert.False(await _coordinator.PrepareForUpdateAsync()); // the muted output is gone: nothing may be installed
+    }
+
+    [Fact]
     public void A_suspending_application_restores_audio_and_stops_everything_until_it_ends()
     {
         SuspendFor("game");
