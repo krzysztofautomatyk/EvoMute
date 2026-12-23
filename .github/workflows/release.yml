@@ -16,11 +16,12 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ${{ vars.RUNNER || 'windows-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: runner.environment == 'github-hosted'
         with:
           global-json-file: global.json
 
@@ -54,7 +55,7 @@ jobs:
 
   draft:
     needs: build
-    runs-on: windows-latest
+    runs-on: ${{ vars.RUNNER || 'windows-latest' }}
     permissions:
       contents: write
       id-token: write
@@ -70,7 +71,9 @@ jobs:
         run: scripts/verify-release.ps1 -Directory release
 
       # Records which workflow and commit built each file. It is not an Authenticode signature.
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # GitHub offers attestations to private repositories only on Enterprise plans.
+      - if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: release/*
 

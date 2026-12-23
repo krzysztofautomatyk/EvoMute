@@ -24,5 +24,11 @@ $env:EVOMUTE_DATA_DIR = "$env:TEMP\evomute-dev"; $env:EVOMUTE_INSTANCE = "EvoMut
 | `pwsh scripts/bench-app.ps1 -Exe <exe>` | start time, idle CPU and memory, without touching audio |
 | `pwsh scripts/install-test.ps1` | install test of the classic WinForms application (needs Inno Setup 6) |
 
+## Running the workflows on your own computer
+
+`pwsh scripts/setup-runner.ps1` registers this computer as a runner of the (private) repository and starts it; the Windows jobs of
+CI and Release then run here while that window is open. It needs the GitHub CLI, signed in as an administrator of the repository.
+`-Remove` undoes it; do that before the repository becomes public. The secret scan still runs on GitHub's servers.
+
 `EVOMUTE_DEBUG=1` logs state changes. Tests with `Category=Hardware`, `EvoMute.Bench latency` and `scripts/crash-test.ps1`
 mute the real default output for a moment.

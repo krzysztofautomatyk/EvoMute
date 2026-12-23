@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,11 +16,13 @@ concurrency:
 
 jobs:
   windows:
-    runs-on: windows-latest
+    # The repository variable RUNNER (scripts/setup-runner.ps1) moves this job to your own computer; pull requests never go there.
+    runs-on: ${{ github.event_name == 'pull_request' && 'windows-latest' || vars.RUNNER || 'windows-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: runner.environment == 'github-hosted'
         with:
           global-json-file: global.json
 
