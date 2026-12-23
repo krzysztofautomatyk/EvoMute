@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.1
+
+No changes in the program. This version was published to check that updating from 2.4.0 works.
+
 ## 2.4.0
 
 2.3.0 was built but not published; its changes are included here.

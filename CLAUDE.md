@@ -28,3 +28,15 @@ Interrupting them can leave it muted; `EvoMute.exe --restore` with the same `EVO
 * Names of installers, portable zips, update packages and the SBOM always contain the version
   (`EvoMute-2.1.0-Setup-win-x64.exe`).
 * Warnings are errors. `EVOMUTE_DATA_DIR` redirects settings, journal and logs; `EVOMUTE_DEBUG=1` logs state changes.
+
+## Releases and test copies
+
+* Releases are built on this computer by the local GitHub Actions runner (`scripts/setup-runner.ps1`, repository variable
+  `RUNNER`), never on GitHub's hosted runners. Before pushing a `v*` tag, check that the runner is online and `RUNNER` is set;
+  if not, stop and tell the user. The repository is public, so keep the runner registered only while the release runs.
+* Only a build made with `-UpdateRepository` (the `Release` workflow does this) can find updates on GitHub. Never leave a local
+  build as the user's installed copy.
+* `EvoMuteTest` (`scripts/try-update.ps1`, `scripts/install-test.ps1`) runs beside the real program and mutes a second time.
+  Uninstall it when the test ends: no process, no `EvoMuteTest` entry under `HKCU\...\CurrentVersion\Run`.
+* Before saying that an update will reach the user, check which copies are running and installed on this computer, their
+  versions and their autostart entries.
