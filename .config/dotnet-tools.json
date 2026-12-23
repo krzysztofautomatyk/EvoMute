@@ -2,6 +2,19 @@
   "version": 1,
   "isRoot": true,
   "tools": {
-    "cyclonedx": { "version": "6.3.2", "commands": ["dotnet-CycloneDX"], "rollForward": true }
+    "cyclonedx": {
+      "version": "6.3.2",
+      "commands": [
+        "dotnet-CycloneDX"
+      ],
+      "rollForward": true
+    },
+    "vpk": {
+      "version": "1.2.161",
+      "commands": [
+        "vpk"
+      ],
+      "rollForward": false
+    }
   }
 }

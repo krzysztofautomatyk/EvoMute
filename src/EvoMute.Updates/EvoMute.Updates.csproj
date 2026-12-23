@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Update logic only: no network code and nothing of Velopack, so that it can be tested alone. -->
+  <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EvoMute.Core\EvoMute.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -71,6 +71,9 @@ public sealed partial record AppSettings
     /// <summary>"auto" or the code of a language file, such as "pl".</summary>
     public string Language { get; init; } = "auto";
 
+    public UpdateMode UpdateMode { get; init; } = UpdateMode.NotifyOnly;
+    public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.Stable;
+
     /// <summary>Returns a copy in which every hand-edited value is inside its supported range.</summary>
     public AppSettings Normalize()
     {
@@ -108,6 +111,8 @@ public sealed partial record AppSettings
         GlobalHotkey = GlobalHotkey?.Trim() ?? "",
         Shortcuts = CleanShortcuts(Shortcuts),
         Theme = Enum.IsDefined(Theme) ? Theme : AppTheme.System,
+        UpdateMode = Enum.IsDefined(UpdateMode) ? UpdateMode : UpdateMode.NotifyOnly,
+        UpdateChannel = Enum.IsDefined(UpdateChannel) ? UpdateChannel : UpdateChannel.Stable,
         AccentColor = CleanColor(AccentColor),
         Language = string.IsNullOrWhiteSpace(Language) ? "auto" : Language.Trim(),
     };
