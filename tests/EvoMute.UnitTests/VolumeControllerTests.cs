@@ -643,11 +643,13 @@ public sealed class VolumeControllerTests : IDisposable
     public void Nothing_is_muted_while_an_earlier_journal_cannot_be_read()
     {
         _controller.Mute(Silence); // and the process dies
+        var speakers = _outputs.Add("speakers", 0.8f);
         var next = Create();
         using (File.Open(JournalPath, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             next.Recover();
-            next.Mute(Silence); // writing now could replace what has not been read yet
+            next.Mute(Silence with { OutputDeviceId = "speakers" }); // writing now could replace what was not read
+            Assert.False(speakers.Muted);
             Assert.True(next.HasPending);
         }
 
