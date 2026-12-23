@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
@@ -225,6 +226,9 @@ public sealed class SettingsService
     private readonly string _path;
     private readonly ILogger<SettingsService> _logger;
 
+    /// <summary>The file exists but could not be read; writing over it would lose everything in it.</summary>
+    private bool _unread;
+
     public SettingsService(string path, ILogger<SettingsService> logger)
     {
         _path = path;
@@ -244,9 +248,23 @@ public sealed class SettingsService
 
     public void Update(Func<AppSettings, AppSettings> change)
     {
+        if (_unread)
+        {
+            var loaded = Load();
+            if (!_unread)
+            {
+                Current = loaded;
+            }
+        }
+
         Current = change(Current).Normalize();
         try
         {
+            if (_unread)
+            {
+                throw new IOException("The settings file is still in use");
+            }
+
             AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(Current, CoreJsonContext.Default.AppSettings));
             SaveFailed = false;
         }
@@ -261,12 +279,12 @@ public sealed class SettingsService
 
     private AppSettings Load()
     {
+        _unread = false;
         try
         {
             if (File.Exists(_path))
             {
-                var loaded = JsonSerializer.Deserialize(File.ReadAllBytes(_path), CoreJsonContext.Default.AppSettings);
-                var settings = (loaded ?? new AppSettings()).Normalize();
+                var settings = (Parse(ReadPatiently()) ?? new AppSettings()).Normalize();
                 return settings.SwitchProfile(settings.DefaultProfile);
             }
 
@@ -275,20 +293,90 @@ public sealed class SettingsService
         catch (JsonException e)
         {
             _logger.LogWarning(e, "Settings are damaged; defaults are used and the file is kept as .bad");
-            try
-            {
-                File.Copy(_path, _path + ".bad", overwrite: true);
-            }
-            catch (IOException copyError)
-            {
-                _logger.LogWarning(copyError, "The damaged settings file could not be copied");
-            }
+            KeepCopy();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _logger.LogError(e, "Settings could not be read; defaults are used");
+            _unread = true;
+            _logger.LogError(e, "Settings could not be read; defaults are used and the file is left alone");
         }
 
         return new AppSettings().Normalize();
+    }
+
+    /// <summary>A virus scanner or a backup may hold the file for a moment.</summary>
+    private byte[] ReadPatiently()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllBytes(_path);
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
+
+    /// <summary>A value that cannot be read, such as a choice added by a newer version, falls back to its default alone.</summary>
+    private AppSettings? Parse(byte[] bytes)
+    {
+        JsonNode? root = null;
+        for (var dropped = 0; ; dropped++)
+        {
+            try
+            {
+                return root is null
+                    ? JsonSerializer.Deserialize(bytes, CoreJsonContext.Default.AppSettings)
+                    : root.Deserialize(CoreJsonContext.Default.AppSettings);
+            }
+            catch (JsonException e) when (dropped < 20)
+            {
+                root ??= JsonNode.Parse(bytes); // throws for a file that is not JSON at all
+                if (!Remove(root, e.Path))
+                {
+                    throw;
+                }
+
+                _logger.LogWarning("The setting {Path} cannot be read; its default is used, the file is kept as .bad", e.Path);
+                KeepCopy();
+            }
+        }
+    }
+
+    // Paths look like $.rules[0].policy
+    private static bool Remove(JsonNode? node, string? path)
+    {
+        var steps = path?.Split(['.', '[', ']'], StringSplitOptions.RemoveEmptyEntries);
+        if (steps is not ["$", .. var way, var last])
+        {
+            return false;
+        }
+
+        foreach (var step in way)
+        {
+            node = node switch
+            {
+                JsonObject o => o[step],
+                JsonArray a when int.TryParse(step, out var i) && i < a.Count => a[i],
+                _ => null,
+            };
+        }
+
+        return node is JsonObject target && target.Remove(last);
+    }
+
+    private void KeepCopy()
+    {
+        try
+        {
+            File.Copy(_path, _path + ".bad", overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(e, "The settings file could not be copied");
+        }
     }
 }

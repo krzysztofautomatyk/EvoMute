@@ -808,6 +808,37 @@ public sealed partial class SettingsAndUiTests : IDisposable
     }
 
     [Fact]
+    public void A_file_that_is_locked_for_a_moment_is_not_overwritten_with_defaults()
+    {
+        File.WriteAllText(SettingsPath, """{ "speechReleaseMs": 3000 }""");
+        SettingsService settings;
+        using (File.Open(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            settings = new SettingsService(SettingsPath, NullLogger<SettingsService>.Instance);
+        }
+
+        settings.Update(s => s with { RestoreFadeMs = 500 });
+
+        Assert.Equal((3000, 500), (settings.Current.SpeechReleaseMs, settings.Current.RestoreFadeMs));
+        Assert.Contains("3000", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
+    public void A_value_this_version_does_not_know_costs_only_that_value()
+    {
+        File.WriteAllText(SettingsPath, """
+            { "muteMode": "Telepathy", "speechReleaseMs": 3000,
+              "rules": [ { "application": "vlc", "policy": "Levitate" } ] }
+            """);
+
+        var settings = new SettingsService(SettingsPath, NullLogger<SettingsService>.Instance).Current;
+
+        Assert.Equal((3000, new AppSettings().MuteMode, "vlc"),
+            (settings.SpeechReleaseMs, settings.MuteMode, Assert.Single(settings.Rules).Application));
+        Assert.True(File.Exists(SettingsPath + ".bad"));
+    }
+
+    [Fact]
     public void Damaged_file_is_kept_and_defaults_are_used()
     {
         File.WriteAllText(SettingsPath, "{ broken");
