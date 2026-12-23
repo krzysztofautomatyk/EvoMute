@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.0
+
+- No changes in how the application works; a newer version than 2.1.0 to update to.
+
 ## 2.1.0
 
 Added

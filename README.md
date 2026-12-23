@@ -8,7 +8,7 @@ Intelligent, privacy-first audio muting and ducking for Windows: your music gets
 finish. It sits near the clock and works with programs that use a Windows microphone. Speech is detected in your computer's
 memory: no recording, no account, no telemetry. The only use of the network is looking for updates, which you can turn off.
 
-> **Status: 2.1.0, not released yet.** Automated tests pass, but the new application has **not been validated on real
+> **Status: 2.2.0, a release without tests on real hardware.** Automated tests pass, but the new application has **not been validated on real
 > hardware** (muting, headsets, games, calls). See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
 
 **Made for headphones and dictation.** With loudspeakers, voices in the music can trigger it.
