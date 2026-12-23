@@ -1,0 +1,124 @@
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
+using EvoMute.Core;
+using EvoMute.Updates;
+using EvoMute.Updates.VelopackAdapter;
+using Velopack.Locators;
+
+namespace EvoMute.UnitTests;
+
+/// <summary>The adapter with the real Velopack library and a feed in a folder; nothing is installed.</summary>
+public sealed class VelopackFeedTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("evomute-feed-").FullName;
+    private readonly string _channel = VelopackBackend.ChannelName(RuntimeInformation.ProcessArchitecture, UpdateChannel.Stable);
+
+    public void Dispose() => Directory.Delete(_root, true);
+
+    private string Feed => Path.Combine(_root, "feed");
+
+    private string Packages => Directory.CreateDirectory(Path.Combine(_root, "packages")).FullName;
+
+    private VelopackBackend Create() => new(
+        new UpdateLocations("", Feed),
+        Path.Combine(_root, "rollback"),
+        new TestVelopackLocator("EvoMuteTest", "2.0.0", Packages));
+
+    private string Publish(string version, string id = "EvoMuteTest", string? channel = null)
+    {
+        Directory.CreateDirectory(Feed);
+        var name = $"{id}-{version}-full.nupkg";
+        var path = Path.Combine(Feed, name);
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            using var writer = new StreamWriter(zip.CreateEntry("content.txt").Open());
+            writer.Write("content of " + version);
+        }
+
+        var bytes = File.ReadAllBytes(path);
+        File.WriteAllText(Path.Combine(Feed, $"releases.{channel ?? _channel}.json"), JsonSerializer.Serialize(new
+        {
+            Assets = new[]
+            {
+                new
+                {
+                    PackageId = id, Version = version, Type = "Full", FileName = name,
+                    SHA1 = Convert.ToHexString(SHA1.HashData(bytes)), SHA256 = Convert.ToHexString(SHA256.HashData(bytes)),
+                    Size = bytes.LongLength,
+                },
+            },
+        }));
+        return path;
+    }
+
+    [Fact]
+    public async Task A_release_of_the_feed_is_found_downloaded_and_verified()
+    {
+        Publish("2.0.1");
+        var backend = Create();
+
+        var release = await backend.CheckAsync(UpdateChannel.Stable, TestContext.Current.CancellationToken);
+        Assert.Equal("2.0.1", release!.Version.ToString());
+        await backend.DownloadAsync(release, _ => { }, TestContext.Current.CancellationToken);
+        await backend.VerifyAsync(release, TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(Path.Combine(Packages, "EvoMuteTest-2.0.1-full.nupkg")));
+    }
+
+    [Fact]
+    public async Task A_damaged_package_is_refused()
+    {
+        var path = Publish("2.0.1");
+        var bytes = File.ReadAllBytes(path);
+        bytes[40] ^= 1;
+        File.WriteAllBytes(path, bytes);
+        var backend = Create();
+        var release = await backend.CheckAsync(UpdateChannel.Stable, TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => backend.DownloadAsync(release!, _ => { }, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_file_changed_after_the_download_is_refused_and_fetched_again()
+    {
+        Publish("2.0.1");
+        var backend = Create();
+        var release = await backend.CheckAsync(UpdateChannel.Stable, TestContext.Current.CancellationToken);
+        var local = Path.Combine(Packages, "EvoMuteTest-2.0.1-full.nupkg");
+        File.WriteAllText(local, "left by someone else"); // Velopack takes a file that is already there
+
+        await backend.DownloadAsync(release!, _ => { }, TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<InvalidDataException>(() => backend.VerifyAsync(release!, TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(local));
+
+        await backend.DownloadAsync(release!, _ => { }, TestContext.Current.CancellationToken);
+        await backend.VerifyAsync(release!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_missing_feed_another_processor_and_another_program_give_nothing_to_install()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        Assert.Null(await Create().CheckAsync(UpdateChannel.Stable, cancel));
+
+        var other = VelopackBackend.ChannelName(
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? Architecture.X64 : Architecture.Arm64, UpdateChannel.Stable);
+        Publish("2.0.1", channel: other);
+        Assert.Null(await Create().CheckAsync(UpdateChannel.Stable, cancel));
+
+        Publish("2.0.1", id: "SomethingElse");
+        var error = await Assert.ThrowsAsync<UpdateException>(() => Create().CheckAsync(UpdateChannel.Stable, cancel));
+        Assert.Equal(UpdateError.Corrupt, error.Error);
+    }
+
+    [Fact]
+    public async Task An_older_release_is_not_offered()
+    {
+        Publish("1.9.0");
+
+        Assert.Null(await Create().CheckAsync(UpdateChannel.Stable, TestContext.Current.CancellationToken));
+    }
+}

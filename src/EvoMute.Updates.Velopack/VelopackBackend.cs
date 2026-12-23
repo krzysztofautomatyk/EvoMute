@@ -67,11 +67,7 @@ public sealed class VelopackBackend : IUpdateBackend
             throw new UpdateException(UpdateError.Corrupt); // a feed of another program
         }
 
-        var deltas = _found.DeltasToTarget;
-        return new UpdateRelease(
-            SemVersion.Parse(target.Version.ToNormalizedString()),
-            deltas is { Length: > 0 } ? deltas.Sum(d => d.Size) : target.Size,
-            target.NotesMarkdown);
+        return new UpdateRelease(SemVersion.Parse(target.Version.ToNormalizedString()), target.Size, target.NotesMarkdown);
     }
 
     public async Task DownloadAsync(UpdateRelease release, Action<int> progress, CancellationToken cancel)
@@ -100,6 +96,8 @@ public sealed class VelopackBackend : IUpdateBackend
         var hash = await SHA256.HashDataAsync(file, cancel).ConfigureAwait(false);
         if (file.Length != target.Size || !Convert.ToHexString(hash).Equals(target.SHA256, StringComparison.OrdinalIgnoreCase))
         {
+            await file.DisposeAsync().ConfigureAwait(false);
+            File.Delete(path); // Velopack would take it as it is the next time
             throw new InvalidDataException($"{target.FileName} is not the announced package");
         }
     }
@@ -156,7 +154,8 @@ public sealed class VelopackBackend : IUpdateBackend
 
     private UpdateManager Manager(string? channel, UpdateChannel kind)
     {
-        var options = new UpdateOptions { ExplicitChannel = channel };
+        // No deltas: the package Velopack rebuilds from them cannot be compared with the hash of the release.
+        var options = new UpdateOptions { ExplicitChannel = channel, MaximumDeltasBeforeFallback = -1 };
         IUpdateSource source = _locations.TestFeed is { Length: > 0 } feed
             ? feed.StartsWith("http://127.0.0.1", StringComparison.Ordinal) ? new SimpleWebSource(feed) : new SimpleFileSource(new DirectoryInfo(feed))
             : new GithubSource(_locations.Repository, null, kind == UpdateChannel.Beta);
