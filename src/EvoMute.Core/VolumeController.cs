@@ -260,6 +260,10 @@ public sealed class VolumeController
         if (_recovery.Pending)
         {
             Recover(_recovery.Owner);
+            if (_recovery.Pending)
+            {
+                return; // a new journal would replace the one that has not been read; tried again next time
+            }
         }
 
         _active = options;

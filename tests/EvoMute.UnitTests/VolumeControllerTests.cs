@@ -639,6 +639,22 @@ public sealed class VolumeControllerTests : IDisposable
         return true;
     }
 
+    [Fact]
+    public void Nothing_is_muted_while_an_earlier_journal_cannot_be_read()
+    {
+        _controller.Mute(Silence); // and the process dies
+        var next = Create();
+        using (File.Open(JournalPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            next.Recover();
+            next.Mute(Silence); // writing now could replace what has not been read yet
+            Assert.True(next.HasPending);
+        }
+
+        next.RestoreNow();
+        Assert.False(_headphones.Muted);
+    }
+
     /// <summary>The user unmuted: it has to be seen for a while before it counts.</summary>
     private void NoticeUnmute()
     {
