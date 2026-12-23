@@ -31,7 +31,7 @@ try {
     dotnet vpk pack --packId $PackId --packVersion $Version --packDir $publish --mainExe EvoMute.Wpf.exe `
         --packTitle ($PackId -eq 'EvoMuteApp' ? 'EvoMute' : $PackId) --packAuthors 'EvoMute contributors' `
         --channel "win-$Arch-$Channel" --runtime "win-$Arch" --outputDir $Output `
-        --icon (Join-Path $root 'src/EvoMute.App/EvoMute.ico') --shortcuts StartMenuRoot
+        --icon (Join-Path $root 'src/EvoMute.App/EvoMute.ico') --shortcuts StartMenuRoot --delta None
     if ($LASTEXITCODE) { throw 'vpk failed' }
 }
 finally { Pop-Location }

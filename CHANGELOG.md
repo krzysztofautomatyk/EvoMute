@@ -12,7 +12,11 @@ Added
 - Global shortcuts to pause, to restore audio at once, to switch profiles and to open EvoMute, with conflicts shown.
 - In the WPF application: a side bar with an Overview, light, dark and system themes, an accent color, application icons.
 
+- In the WPF application: installation and updates with Velopack, stable and beta channels, an Updates screen, restoring the
+  previous version and going back by itself when a new version does not start.
+
 Changed
+- The application may use the network, for updates only.
 - A new logo and tray icons, one outline for each state.
 - VoiceMute is now EvoMute. Settings, translations and the recovery journal of VoiceMute 1.x are taken over at the first start.
 

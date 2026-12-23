@@ -15,6 +15,7 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 | 4 review | six findings fixed: commands during suspension, inherited session levels, retries, unreadable sessions, the excluded list, late read-back | a test seen failing first for each |
 | 5 Profiles | `Profiles.cs`, automatic activation, import and export, Profiles screen, tray menu | 189 unit, 40 view model and 6 integration tests; window captured |
 | 6 Design, branding, accessibility, shortcuts | global shortcuts with conflict detection; themes and tokens; side bar; Overview; own logo, state and application icons; accessible names | 202 unit, 69 view model and 6 integration tests; all sections captured in both themes and languages |
+| 7-8 Updates | `EvoMute.Updates`, `EvoMute.Updates.Velopack`, Updates screen, `scripts/pack-velopack.ps1`, health check and rollback | 237 unit, 74 view model and 6 integration tests; `docs/UPDATE_QUALIFICATION_REPORT.md` |
 | 3 WPF, code | `src/EvoMute.App.Wpf`, `src/EvoMute.Infrastructure`; settings window and tray menu with view models | 21 view model tests, window captured in Polish and English |
 
 ## Not verified
@@ -38,6 +39,13 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
   following a switch.
 
 ## Known limits and open points
+
+* **Needs the user:** `CLAUDE.md` still says "No network code". The specification requires updates, so the rule should read:
+  "Network code only in `src/EvoMute.Updates.Velopack` (updates); no audio on disk, no microphone playback." Not edited.
+* No release address is built in (`-p:EvoMuteUpdateRepository=...`); GitHub Releases are untested.
+* `publish.ps1`, `compliance.ps1`, the SBOM and the licence notices do not cover the WPF application or Velopack.
+* Packages are unsigned. No deltas (about 90 MB per update). `EvoMute.Wpf.exe` keeps its name for now.
+* An Inno-installed EvoMute (there is one in `%LOCALAPPDATA%\Programs\EvoMute`) should be removed before the Velopack one.
 
 * Specification sections 16 to 21 are not complete: no sorting, filtering, multiple selection or group operations of
   applications, no detail panel, no snackbar or skeleton, only the sections that have a function (no Updates).

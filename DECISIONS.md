@@ -165,3 +165,11 @@ The coordinator only asks for a profile; the user interface thread writes the se
 Both use the same suspension as a running "suspend" rule, so audio is restored through the journal and nothing listens.
 Pause is not saved: a restart of EvoMute works again. Emergency restore pauses and restores, so that speech does not mute
 again at once. A shortcut Windows refuses, or one given twice, is shown as such; the first action in the list keeps it.
+
+## D19. Updates with Velopack
+
+Package id `EvoMuteApp`, because the installer owns `%LOCALAPPDATA%\<id>` and removes it: the data folder `EvoMute` must not be
+it. One feed per processor and channel (`win-x64-stable` and so on). Nothing is applied by Velopack on its own; an installation
+starts only after automation is stopped, audio is restored and the journal is empty. No delta updates: the rebuilt package cannot
+be verified against the release. The installed and one older package are kept as the way back; a new version that fails to get
+healthy in two starts is replaced at the third. Network code lives only in `EvoMute.Updates.Velopack`; a test enforces it.

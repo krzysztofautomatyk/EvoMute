@@ -5,9 +5,10 @@
 | Test | Result |
 |---|---|
 | Release build of the solution | no errors, no warnings |
-| Unit tests | 202 passed |
+| Unit tests | 237 passed |
 | Integration tests without hardware | 6 passed |
-| View model tests of the WPF application | 69 passed |
+| View model tests of the WPF application | 74 passed |
+| Updates, installed test package | see `UPDATE_QUALIFICATION_REPORT.md` |
 | WPF window: every section in light and dark theme, Polish and English, captured and looked at | passed after two fixes |
 | WPF window: every keyboard focusable element has a name (UI Automation, English) | passed; not a screen reader test |
 | WPF idle CPU, automation disabled, 20 s after 30 s | tray only 141-281 ms, Overview open 484 ms |
