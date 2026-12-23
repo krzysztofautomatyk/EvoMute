@@ -633,6 +633,45 @@ public sealed class VolumeControllerTests : IDisposable
         Assert.True(File.Exists(JournalPath)); // left for the new instance
     }
 
+    [Theory]
+    [InlineData(false)] // restored by another instance or --restore
+    [InlineData(true)] // another process has written its own changes meanwhile
+    public void A_waiting_recovery_gives_up_once_the_journal_is_no_longer_its_own(bool replaced)
+    {
+        _headphones.AddSession("Spotify");
+        _controller.Mute(Apps);
+        _headphones.Sessions.Clear();
+
+        FakeSession? returned = null;
+        var theirs = "";
+        var waits = 0;
+        Create().RecoverUntilDone(Environment.ProcessId, _ =>
+        {
+            if (++waits == 1)
+            {
+                if (replaced)
+                {
+                    theirs = File.ReadAllText(JournalPath).Replace(
+                        $"{Environment.ProcessId}", $"{Environment.ProcessId + 1}", StringComparison.Ordinal);
+                    File.WriteAllText(JournalPath, theirs);
+                }
+                else
+                {
+                    File.Delete(JournalPath);
+                }
+
+                returned = _headphones.AddSession("Spotify");
+                returned.Muted = true; // the user's own mute now
+            }
+
+            return waits > 5;
+        }, Now);
+
+        Assert.True(returned?.Muted);
+        Assert.Equal(1, waits);
+        Assert.Equal(theirs, replaced ? File.ReadAllText(JournalPath) : "");
+    }
+
     private static bool Now(Action change)
     {
         change();

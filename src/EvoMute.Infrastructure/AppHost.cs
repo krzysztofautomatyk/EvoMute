@@ -60,6 +60,7 @@ public static class AppHost
         if (AppPaths.LegacyDataDirectory is not null && SingleInstance.IsLegacyRunning())
         {
             Strings.Use(new AppSettings().Language);
+            Watchdog.RestoreFromJournal(ownerProcessId: null); // a waiting watchdog has just left this to us
             ui.Warn(Strings.Get("LegacyRunning"));
             return 1;
         }

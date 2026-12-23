@@ -249,10 +249,37 @@ public sealed class VolumeController
         }
 
         var delay = TimeSpan.FromSeconds(1);
-        while (HasPending && !wait(delay) && attempt(RestoreNow))
+        while (HasPending && !wait(delay) && attempt(() => RetryRecovery(ownerProcessId)))
         {
             delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 30));
         }
+    }
+
+    // Time has passed: another instance or "--restore" may have dealt with the journal, and what is in memory would then
+    // undo a mute the user has set since. Only while the journal is still the one taken over is it acted on.
+    private void RetryRecovery(int ownerProcessId)
+    {
+        if (!_recovery.Pending)
+        {
+            JournalDocument? document;
+            try
+            {
+                document = _journal.Read();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return; // next time
+            }
+
+            if (document is null || (document.OwnerProcessId != ownerProcessId && document.OwnerProcessId != Environment.ProcessId))
+            {
+                _entries.Clear();
+                _journalDirty = false;
+                return;
+            }
+        }
+
+        RestoreNow();
     }
 
     public void Mute(MuteOptions options)
