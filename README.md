@@ -2,7 +2,7 @@
 
 # EvoMute
 
-*[Po polsku](README.pl.md)*
+*[Po polsku](README.pl.md)* · [User guide](docs/USER_GUIDE.md)
 
 Intelligent, privacy-first audio muting and ducking for Windows: your music gets quiet while you speak and comes back when you
 finish. It sits near the clock and works with programs that use a Windows microphone. Speech is detected in your computer's

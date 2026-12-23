@@ -2,7 +2,7 @@
 
 # EvoMute
 
-*[In English](README.md)*
+*[In English](README.md)* · [Przewodnik użytkownika](docs/USER_GUIDE.pl.md)
 
 Inteligentne wyciszanie i ściszanie dźwięku w Windows z poszanowaniem prywatności: muzyka cichnie, gdy mówisz, i wraca, gdy
 skończysz. Program siedzi przy zegarze i działa z programami korzystającymi z mikrofonu Windows. Mowa jest wykrywana w pamięci
