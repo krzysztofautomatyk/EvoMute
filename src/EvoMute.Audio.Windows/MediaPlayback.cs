@@ -92,16 +92,16 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
             }
 
             var failed = new List<string>();
+            var resumed = new List<string>();
 
-            // Only what is still paused: a player the user stopped or started again is left alone.
-            foreach (var session in Sessions().Where(s =>
-                journal.Contains(s.SourceAppUserModelId) && s.GetPlaybackInfo().PlaybackStatus == Status.Paused))
+            foreach (var session in Sessions().Where(s => journal.Contains(s.SourceAppUserModelId)))
             {
                 try
                 {
-                    if (!Run(session.TryPlayAsync()))
+                    // Only what is still paused: a player the user stopped or started again is left alone.
+                    if (session.GetPlaybackInfo().PlaybackStatus == Status.Paused)
                     {
-                        failed.Add(session.SourceAppUserModelId);
+                        (Run(session.TryPlayAsync()) ? resumed : failed).Add(session.SourceAppUserModelId);
                     }
                 }
                 catch (Exception e)
@@ -111,7 +111,7 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
                 }
             }
 
-            _resumed = journal;
+            _resumed = [.. resumed];
             _resumedAt = DateTime.UtcNow;
             if (failed.Count == 0)
             {
