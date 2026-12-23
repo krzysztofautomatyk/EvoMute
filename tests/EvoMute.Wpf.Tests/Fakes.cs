@@ -77,7 +77,7 @@ internal sealed class FakeOutputs : IAudioOutputs
 
     public IAudioEndpoint? OpenEndpoint(string id) => null;
 
-    public IReadOnlyList<IAudioSession> OpenSessions(string endpointId) => [new Session("game")];
+    public IReadOnlyList<IAudioSession> OpenSessions(string endpointId) => [new Session("game") { Volume = 0.8f }];
 
     private sealed class Endpoint : IAudioEndpoint
     {
@@ -192,6 +192,13 @@ internal sealed class FakeHotkey : IGlobalHotkey
     public void Press(ShortcutAction action = ShortcutAction.Toggle) => Pressed?.Invoke(action);
 }
 
+internal sealed class FakeRunning : IRunningApplications
+{
+    public List<string> Names { get; } = ["game"];
+
+    public IReadOnlyCollection<string> GetNames() => Names;
+}
+
 internal sealed class FakeStartup : IStartupRegistration
 {
     public bool? Enabled { get; private set; }
@@ -225,6 +232,8 @@ internal sealed class Harness : IDisposable
 
     public FakeStartup Startup { get; } = new();
 
+    public FakeRunning Running { get; } = new();
+
     public SettingsService Settings { get; }
 
     public AppActions Actions { get; }
@@ -235,7 +244,7 @@ internal sealed class Harness : IDisposable
         new(Controller, Settings, Devices, Actions, Tray, Dialogs, Debouncer, new ImmediateUi());
 
     public ApplicationsViewModel OpenApplications() =>
-        new(Settings, new FakeOutputs(), Dialogs, Debouncer, new IconStore(Path.Combine(_folder, "icons"), _ => null, bytes => bytes));
+        new(Settings, new FakeOutputs(), Running, Dialogs, Debouncer, new IconStore(Path.Combine(_folder, "icons"), _ => null, bytes => bytes));
 
     public string Folder => _folder;
 

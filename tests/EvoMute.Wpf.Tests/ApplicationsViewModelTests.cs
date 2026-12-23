@@ -164,4 +164,89 @@ public sealed class ApplicationsViewModelTests
         Row(model, "obs").DefaultIconCommand.Execute(null);
         Assert.Null(Row(model, "obs").Icon);
     }
+
+    private static AppSettings WithRules(params (string Name, RulePolicy Policy)[] rules) =>
+        new() { Rules = [.. rules.Select(r => new ApplicationRule { Application = r.Name, Policy = r.Policy })] };
+
+    [Fact]
+    public void Shows_whether_a_program_runs_and_how_loud_it_is()
+    {
+        using var h = new Harness(WithRules(("notepad", RulePolicy.Mute), ("edit*", RulePolicy.Duck), ("gone", RulePolicy.Exclude)));
+        h.Running.Names.AddRange(["notepad", "editor64"]);
+        using var model = h.OpenApplications();
+
+        Assert.Equal("has sound now, volume 80%", Row(model, "game").Status);
+        Assert.Equal("running, no sound", Row(model, "notepad").Status);
+        Assert.Equal("running, no sound", Row(model, "edit*").Status);
+        Assert.Equal("not running", Row(model, "gone").Status);
+        Assert.Contains("Default", model.ProfileText);
+    }
+
+    [Theory]
+    [InlineData(ApplicationFilter.WithSound, "game")]
+    [InlineData(ApplicationFilter.WithRule, "gone,obs")]
+    [InlineData(ApplicationFilter.NotRunning, "gone,obs")]
+    public void Filters_the_list(ApplicationFilter filter, string names)
+    {
+        using var h = new Harness(WithRules(("obs", RulePolicy.Mute), ("gone", RulePolicy.Exclude)));
+        using var model = h.OpenApplications();
+
+        model.Filter = filter;
+
+        Assert.Equal(names.Split(','), model.Rows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void Sorts_by_name_sound_or_policy()
+    {
+        using var h = new Harness(WithRules(("zed", RulePolicy.Mute), ("alpha", RulePolicy.Exclude)));
+        using var model = h.OpenApplications();
+        Assert.Equal(["alpha", "game", KnownApplications.SystemSounds, "zed"], model.Rows.Select(r => r.Name));
+
+        model.Sort = ApplicationSort.Sound;
+        Assert.Equal("game", model.Rows[0].Name);
+
+        model.Sort = ApplicationSort.Policy;
+        Assert.Equal(["game", KnownApplications.SystemSounds, "zed", "alpha"], model.Rows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void A_group_of_applications_gets_a_policy_or_loses_its_rules()
+    {
+        using var h = new Harness(WithRules(("obs", RulePolicy.Mute)));
+        using var model = h.OpenApplications();
+        Assert.False(model.HasSelection);
+
+        Row(model, "obs").IsSelected = true;
+        Row(model, "game").IsSelected = true;
+        Assert.Equal("2 selected", model.SelectionText);
+
+        model.ApplyToSelectedCommand.Execute(RulePolicy.Exclude);
+        h.Debouncer.Elapse();
+        Assert.Equal(
+            [("game", RulePolicy.Exclude), ("obs", RulePolicy.Exclude)],
+            h.Settings.Current.Rules.Select(r => (r.Application, r.Policy)).OrderBy(r => r.Application));
+        Assert.True(Row(model, "game").IsSelected); // the selection stays for the next step
+
+        model.ResetSelectedCommand.Execute(null);
+        model.Flush();
+        Assert.Empty(h.Settings.Current.Rules);
+    }
+
+    [Fact]
+    public void A_hidden_application_is_not_changed_with_the_group()
+    {
+        using var h = new Harness(WithRules(("obs", RulePolicy.Mute)));
+        using var model = h.OpenApplications();
+        model.SelectAllCommand.Execute(null);
+
+        model.Search = "game";
+        model.ResetSelectedCommand.Execute(null);
+        model.ApplyToSelectedCommand.Execute(RulePolicy.Duck);
+        model.Flush();
+
+        Assert.Equal(["game", "obs"], h.Settings.Current.Rules.Select(r => r.Application).Order());
+        model.ClearSelectionCommand.Execute(null);
+        Assert.False(model.HasSelection);
+    }
 }

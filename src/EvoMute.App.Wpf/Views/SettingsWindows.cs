@@ -54,6 +54,7 @@ internal sealed class SettingsWindows : IDisposable
                 new ApplicationsViewModel(
                     _settings,
                     _services.GetRequiredService<IAudioOutputs>(),
+                    _services.GetRequiredService<IRunningApplications>(),
                     dialogs,
                     new TimerDebouncer(),
                     new IconStore(Path.Combine(AppPaths.DataDirectory, "icons"), ProgramIcons.Extract, ProgramIcons.ToPng)),

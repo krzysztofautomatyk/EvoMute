@@ -7,6 +7,21 @@ using EvoMute.Core;
 
 namespace EvoMute.Desktop.ViewModels;
 
+public enum ApplicationSort
+{
+    Name,
+    Sound,
+    Policy,
+}
+
+public enum ApplicationFilter
+{
+    All,
+    WithSound,
+    WithRule,
+    NotRunning,
+}
+
 /// <summary>One application: its rule, or the default it gets without one.</summary>
 public sealed partial class ApplicationRow : ObservableObject
 {
@@ -18,14 +33,15 @@ public sealed partial class ApplicationRow : ObservableObject
     private readonly IDialogs _dialogs;
 
     internal ApplicationRow(
-        ApplicationRule rule, bool hasRule, bool isRunning, IconStore icons, IDialogs dialogs,
+        ApplicationRule rule, bool hasRule, int? soundPercent, bool processRuns, IconStore icons, IDialogs dialogs,
         Action<ApplicationRow> changed, Action<ApplicationRow> removed)
     {
         _icons = icons;
         _dialogs = dialogs;
         _rule = rule;
         HasRule = hasRule;
-        IsRunning = isRunning;
+        _soundPercent = soundPercent;
+        ProcessRuns = processRuns;
         _changed = changed;
         _removed = removed;
     }
@@ -34,7 +50,26 @@ public sealed partial class ApplicationRow : ObservableObject
 
     public string Name => _rule.Application;
 
-    public bool IsRunning { get; }
+    private readonly int? _soundPercent;
+
+    /// <summary>Has a sound session now.</summary>
+    public bool IsRunning => _soundPercent is not null;
+
+    public bool ProcessRuns { get; }
+
+    public string Status => _soundPercent is { } level
+        ? Strings.Format("AppRules.HasSound", level)
+        : Strings.Get(ProcessRuns ? "AppRules.Silent" : "AppRules.NotRunning");
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    public string SelectName => Named("AppRules.Select");
+
+    public string DetailsName => Named("AppRules.Details");
 
     // Every row has the same controls, so a screen reader needs to hear which application they belong to.
     public string PolicyName => Named("AppRules.Policy");
@@ -143,21 +178,25 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     private readonly IAudioOutputs _outputs;
     private readonly IDialogs _dialogs;
     private readonly IDebouncer _debouncer;
+    private readonly IRunningApplications _processes;
 
     /// <summary>Changes not saved yet; null removes the rule.</summary>
     private readonly Dictionary<string, ApplicationRule?> _pending = new(StringComparer.OrdinalIgnoreCase);
-    private List<string> _running = [];
+    private readonly Dictionary<string, int> _sound = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyCollection<string> _running = [];
     private string _profile;
     private bool _disposed;
 
     private readonly IconStore _icons;
 
     public ApplicationsViewModel(
-        SettingsService settings, IAudioOutputs outputs, IDialogs dialogs, IDebouncer debouncer, IconStore icons)
+        SettingsService settings, IAudioOutputs outputs, IRunningApplications processes, IDialogs dialogs,
+        IDebouncer debouncer, IconStore icons)
     {
         _icons = icons;
         _settings = settings;
         _outputs = outputs;
+        _processes = processes;
         _dialogs = dialogs;
         _debouncer = debouncer;
         _profile = settings.Current.ActiveProfile;
@@ -175,20 +214,82 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string NewName { get; set; } = "";
 
+    [ObservableProperty]
+    public partial ApplicationSort Sort { get; set; }
+
+    [ObservableProperty]
+    public partial ApplicationFilter Filter { get; set; }
+
+    public IReadOnlyList<Choice<ApplicationSort>> Sorts { get; private set; } = [];
+
+    public IReadOnlyList<Choice<ApplicationFilter>> Filters { get; private set; } = [];
+
+    /// <summary>Rules belong to the active profile.</summary>
+    public string ProfileText => Strings.Format("AppRules.Profile", .Label(_profile));
+
+    public bool HasSelection => Rows.Any(r => r.IsSelected);
+
+    public string SelectionText => Strings.Format("AppRules.Selected", Rows.Count(r => r.IsSelected));
+
     partial void OnSearchChanged(string value) => Load();
+
+    partial void OnSortChanged(ApplicationSort value) => Load();
+
+    partial void OnFilterChanged(ApplicationFilter value) => Load();
+
+    [RelayCommand]
+    private void SelectAll()
+    {
+        foreach (var row in Rows)
+        {
+            row.IsSelected = true;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearSelection()
+    {
+        foreach (var row in Rows)
+        {
+            row.IsSelected = false;
+        }
+    }
+
+    // Only what is in the list is changed: nothing hidden by the search or the filter.
+    [RelayCommand]
+    private void ApplyToSelected(RulePolicy policy)
+    {
+        foreach (var row in Rows.Where(r => r.IsSelected))
+        {
+            Queue(row.Name, row.Rule with { Policy = policy });
+        }
+
+        Load();
+    }
+
+    [RelayCommand]
+    private void ResetSelected()
+    {
+        foreach (var row in Rows.Where(r => r.IsSelected && r.HasRule))
+        {
+            Queue(row.Name, null);
+        }
+
+        Load();
+    }
 
     /// <summary>Looks again for programs that have a sound session.</summary>
     [RelayCommand]
     private void Rescan()
     {
-        var names = new List<string>();
+        _sound.Clear();
         try
         {
             foreach (var endpoint in _outputs.OpenTargets(_settings.Current.OutputDeviceId))
             {
                 foreach (var session in _outputs.OpenSessions(endpoint.Id))
                 {
-                    names.Add(session.Application);
+                    _sound.TryAdd(session.Application, (int)Math.Round(session.Volume * 100));
                     session.Dispose();
                 }
 
@@ -200,7 +301,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
             // A device that disappears just now; the next rescan sees the rest.
         }
 
-        _running = names;
+        _running = _processes.GetNames();
         Load();
     }
 
@@ -270,27 +371,74 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     {
         Policies = [.. Enum.GetValues<RulePolicy>().Select(p => new Choice<RulePolicy>(p, Strings.Get("Policy." + p)))];
         var rules = Shown().ToDictionary(r => r.Application, StringComparer.OrdinalIgnoreCase);
-        var names = rules.Keys
-            .Concat(_running)
+        Sorts = [.. Enum.GetValues<ApplicationSort>().Select(v => new Choice<ApplicationSort>(v, Strings.Get("AppRules.Sort." + v)))];
+        Filters = [.. Enum.GetValues<ApplicationFilter>().Select(v => new Choice<ApplicationFilter>(v, Strings.Get("AppRules.Filter." + v)))];
+        var rows = rules.Keys
+            .Concat(_sound.Keys)
             .Append(KnownApplications.SystemSounds)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(n => n.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase))
-            .Order(StringComparer.OrdinalIgnoreCase);
+            .Select(name => Row(name, rules.GetValueOrDefault(name)))
+            .Where(row => Filter switch
+            {
+                ApplicationFilter.WithSound => row.IsRunning,
+                ApplicationFilter.WithRule => row.HasRule,
+                ApplicationFilter.NotRunning => row.HasRule && !row.IsRunning && !row.ProcessRuns,
+                _ => true,
+            })
+            .OrderBy(row => Sort switch
+            {
+                ApplicationSort.Sound => row.IsRunning ? 0 : row.ProcessRuns ? 1 : 2,
+                ApplicationSort.Policy => (int)row.Policy,
+                _ => 0,
+            })
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        // A rebuilt row keeps what the user did with it.
+        var before = Rows.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
         Rows.Clear();
-        foreach (var name in names)
+        foreach (var row in rows)
         {
-            var saved = rules.GetValueOrDefault(name);
-            Rows.Add(new ApplicationRow(
-                saved ?? new ApplicationRule { Application = name },
-                saved is not null,
-                _running.Contains(name, StringComparer.OrdinalIgnoreCase),
-                _icons,
-                _dialogs,
-                OnRowChanged,
-                OnRowRemoved));
+            if (before.TryGetValue(row.Name, out var old))
+            {
+                row.IsSelected = old.IsSelected;
+                row.IsExpanded = old.IsExpanded;
+            }
+
+            row.PropertyChanged += OnRowProperty;
+            Rows.Add(row);
         }
 
         OnPropertyChanged(nameof(Policies));
+        OnPropertyChanged(nameof(Sorts));
+        OnPropertyChanged(nameof(Filters));
+        OnPropertyChanged(nameof(ProfileText));
+        OnSelectionChanged();
+    }
+
+    private ApplicationRow Row(string name, ApplicationRule? saved) => new(
+        saved ?? new ApplicationRule { Application = name },
+        saved is not null,
+        _sound.TryGetValue(name, out var level) ? level : null,
+        _running.Any(process => ApplicationRules.Matches(name, process)),
+        _icons,
+        _dialogs,
+        OnRowChanged,
+        OnRowRemoved);
+
+    private void OnRowProperty(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ApplicationRow.IsSelected))
+        {
+            OnSelectionChanged();
+        }
+    }
+
+    private void OnSelectionChanged()
+    {
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(SelectionText));
     }
 
     private void AddApplication(string text)
@@ -308,6 +456,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
 
         NewName = "";
         Search = "";
+        Filter = ApplicationFilter.All;
         Load();
     }
 
