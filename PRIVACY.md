@@ -6,7 +6,7 @@ EvoMute analyses the microphone in this computer's memory to detect whether some
 played back, and what is said is not recognised. EvoMute has no account, advertising or telemetry.
 
 **Updates** are the only thing that uses the network, and only in the installed new application once a release address is built
-into it (no build has one yet). It then asks GitHub for the list of releases at start and every few hours, and downloads a new
+into it, as in the released 2.2.0 packages. It then asks GitHub for the list of releases at start and every few hours, and downloads a new
 version when you choose so. As with any download, GitHub sees your IP address and the program that asks; EvoMute adds no data
 about you, your settings or your audio. You can set updates to "Only when I ask" or turn them off.
 

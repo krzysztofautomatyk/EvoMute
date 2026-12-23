@@ -20,6 +20,17 @@
 Two-factor authentication on the account, protected tags and branch, required review for workflow changes. Decide about code
 signing (`vpk pack --signParams`) before making "install when idle" anything but a choice of the user.
 
+## Publisher verification: what it needs
+
+Not implemented, because it needs things only the owner can provide. Without them a check in the program would only look
+like protection.
+
+1. A code signing certificate issued to the publisher (an OV or EV certificate, or a signing service such as Azure Trusted
+   Signing). The private key stays in the service or on a hardware token, never in the repository.
+2. Signing in the build: `vpk pack --signParams` or `--azureTrustedSignFile` in `scripts/pack-velopack.ps1`, with the access
+   given to the build as a secret.
+3. A check in the program before it installs: the downloaded package's files carry a valid signature of that publisher.
+
 ## Threats considered
 
 | Threat | Today |

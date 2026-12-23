@@ -1,4 +1,4 @@
-# NOT VERIFIED: this workflow has never run on GitHub.
+# Runs on GitHub or on the computer named by the repository variable RUNNER.
 name: CI
 
 on:

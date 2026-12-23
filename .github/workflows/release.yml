@@ -1,4 +1,4 @@
-# NOT VERIFIED: this workflow has never run on GitHub.
+# NOT VERIFIED: this workflow has never completed on GitHub.
 # A tag v<version> builds a DRAFT release with all assets. Programs see nothing until the owner publishes it, and then
 # the feed and every package it names appear at the same moment. See RELEASE.md.
 name: Release

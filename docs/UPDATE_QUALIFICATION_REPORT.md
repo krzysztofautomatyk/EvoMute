@@ -39,7 +39,7 @@ turned off, so no audio was changed. The test installation was removed afterward
 
 ## NOT VERIFIED
 
-* GitHub Releases: no repository exists; the build has none configured, so a released copy would not look for updates.
+* GitHub Releases: the repository is private and the application sends no token, so a released copy finds no release.
 * Disk full, missing permissions, locked files, power loss during installation, a failed settings migration.
 * A real update while audio is muted, or with a call or a game running.
 * `Setup.exe` with its window (not silent), SmartScreen, antivirus, upgrade by running a newer `Setup.exe` over a running copy.

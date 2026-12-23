@@ -1,4 +1,4 @@
-# NOT VERIFIED: this workflow has never run on GitHub.
+# Passed for 2.2.0 with a token; it says nothing about what a user without access to the repository can do.
 # After the owner publishes a release: download it as a user would, check it, and ask the update library to find it.
 name: Verify published release
 
