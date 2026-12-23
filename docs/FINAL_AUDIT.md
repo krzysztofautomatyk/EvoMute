@@ -9,6 +9,13 @@ No code was changed. No output was muted, no installed copy or user data was tou
 Related: `RELEASE_READINESS.md`, `SECURITY_AUDIT.md`, `PERFORMANCE_REPORT.md`, `UI_UX_AUDIT.md`, `TEST_REPORT.md`,
 `UPDATE_QUALIFICATION_REPORT.md`.
 
+## Status after fixes (2026-12-23)
+
+The tables below describe commit `3b1685a`. Fixed afterwards in the source, not in the published 2.2.0 packages:
+D2, D3, D6, D7, D8, D10 (S4-S8), D11 (U2-U6), R1, R2, R6 (except the `CLAUDE.md` rule). Tests: 252 unit, 100 view model, 6
+integration; no hardware tests. Open: D1 (depends on the repository being public; not rechecked here), D4, D5, D9, D12, the low
+audio items, R3, R4, R5. The scores and the definition of done were not reassessed.
+
 ## Answers to the specific questions
 
 | Question | Answer |

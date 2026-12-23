@@ -112,3 +112,17 @@ Open, in order:
 2. Code: D2 (stuck mute after crash), D3 (Reset), D6, D7, S4-S8, U2-U6.
 3. Before publication: unregister the self-hosted runner, delete old Actions runs, notices, SBOM version, WAV origin.
 4. Signing, release built by CI, hardware validation.
+
+## Audit fixes (2026-12-23, after phase 12)
+
+Fixed locally, each in its own commit; not pushed and not in any published package (2.2.0 does not contain them):
+D2, D3, D6, D7, D8, S4-S8, S9 (downloaded package only), S10, S12, U2-U6, R1, R2, R6 (except `CLAUDE.md`), microphone open
+while minimized, a second recovery bug (muting over an unread journal). A review of the recovery changes found that a
+waiting watchdog could act on stale entries; fixed.
+
+Run here: build without warnings, 252 unit, 100 view model, 6 integration tests. NOT VERIFIED: the watchdog retry with real
+processes, the rollback of a crashing version in an installed build, screen reader announcements, anything on real audio.
+
+Open: D4 (signing, see `UPDATE_SECURITY.md`), D5 (old Actions logs), D9 (decision: Discord as a default call program), D12,
+S11, two low audio items, medium and low UI items, R3 (origin of the test WAV), R4, R5, `CLAUDE.md` "No network code".
+`dotnet format` reports line endings in test files (seen earlier in `UpdatesViewModelTests.cs`).

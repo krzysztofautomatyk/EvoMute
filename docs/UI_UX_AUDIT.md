@@ -4,6 +4,11 @@
 `assets/screenshots`. The window was not operated: findings are traced in code, not reproduced. High contrast, screen reader,
 scaling above 100 % and keyboard use by hand: PENDING MANUAL VALIDATION.
 
+## Status after fixes (2026-12-23)
+
+Fixed in the source: U1-U6 (U5 is checked only statically: no screen reader was used), and the microphone staying open while
+minimized. The medium and low findings below are otherwise open. The window was not operated: PENDING MANUAL VALIDATION.
+
 ## Verdict: FAIL
 
 Paths are under `src/EvoMute.App.Wpf`.

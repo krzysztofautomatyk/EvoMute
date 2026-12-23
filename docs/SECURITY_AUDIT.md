@@ -6,6 +6,14 @@ carried out. This file lists unfixed weaknesses: decide whether it belongs in a 
 "Re-checked" means the lead auditor confirmed the point directly; "reviewer" means a read-only reviewer traced it in the code and
 it was not reproduced.
 
+## Status after fixes (2026-12-23)
+
+Fixed in the source, not in the published 2.2.0 packages: S4, S5, S6, S8 (settings saved before the update are restored by an
+automatic rollback), S10, S12. Partly: S7 (closing the program no longer counts; a killed process still does), S9 (the
+downloaded package is verified again before installing; the rollback package is still applied without a checksum). Open: S1
+(needs a certificate, `UPDATE_SECURITY.md`), S3, S11. S2: reported resolved by another session (runner unregistered), not
+checked here. The rollback was not tried in an installed build.
+
 ## Verdict: FAIL (unsigned auto-update, repository not safe to publish as it is)
 
 ## Findings
