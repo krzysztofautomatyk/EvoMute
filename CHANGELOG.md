@@ -1,6 +1,8 @@
 # Changelog
 
-## 2.3.0
+## 2.4.0
+
+2.3.0 was built but not published; its changes are included here.
 
 ### Added
 
@@ -15,6 +17,7 @@
 - A version that fails at start after an update is rolled back.
 - A locked or newer settings file no longer resets all settings.
 - `--restore` and the watchdog no longer change the audio at the same time; `--restore` returns 1 if it could not start.
+- A mute requested while the recovery journal is locked is applied a moment later instead of being lost.
 - A player that does not answer no longer keeps the others from being paused or resumed.
 - One unreadable entry in a list, such as an application rule, no longer resets all settings.
 - The downloaded package is verified again before it is installed.
