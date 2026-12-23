@@ -1,57 +1,96 @@
+<p align="center"><img src="assets/logo/evomute-256.png" width="128" alt="EvoMute logo"></p>
+
 # EvoMute
 
-*[Polska instrukcja](README.pl.md)*
+*[Po polsku](README.pl.md)*
 
-Mutes your music while you dictate and brings it back when you finish. It sits near the clock in Windows and works with programs that
-use a Windows microphone. The microphone is analysed only in your computer's memory: no recording, no account, no internet.
+Intelligent, privacy-first audio muting and ducking for Windows: your music gets quiet while you speak and comes back when you
+finish. It sits near the clock and works with programs that use a Windows microphone. Speech is detected in your computer's
+memory: no recording, no account, no telemetry. The only use of the network is looking for updates, which you can turn off.
+
+> **Status: 2.0.0 beta, not released yet.** Automated tests pass, but the new application has **not been validated on real
+> hardware** (muting, headsets, games, calls). See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
 
 **Made for headphones and dictation.** With loudspeakers, voices in the music can trigger it.
 
-## Install
-
-1. Run `EvoMute-1.4.0-x64-setup.exe`. No administrator rights and no .NET are needed. Tested on Windows 11. Windows 10 22H2 and the
-   `arm64` installer are untested.
-2. Windows may show a blue warning, because the file is not signed yet. Continue only if you got it from the official page:
-   **More info > Run anyway**. To check the file, compare `Get-FileHash <file>` with `SHA256SUMS.txt`.
-3. The settings open. Play music and say something: it should go quiet.
-
-Update: run the newer installer. Uninstall: Windows Settings > Apps > EvoMute; you are asked whether to delete settings and logs.
-
-## Two ways to mute
-
-| Mute when | Good for |
+| | |
 |---|---|
-| **I speak** (default) | A USB, laptop or camera microphone. EvoMute listens only while another program uses a microphone. |
-| **the headset microphone is in use** | Bluetooth headsets. Silence from the moment a program opens the headset microphone until the headset sounds good again. |
+| ![Profiles](assets/screenshots/profiles.png) | ![Automation](assets/screenshots/automation.png) |
+| ![Keyboard shortcuts](assets/screenshots/shortcuts.png) | |
 
-Bluetooth headsets switch to a poor-sounding call mode while their microphone is in use. Windows often needs about 5 seconds to switch
-back. EvoMute cannot shorten that, but it keeps the music silent until then. A separate microphone avoids the switch altogether.
+## Features
 
-## Calls
+* Mute everything, lower the volume, or act only on chosen programs.
+* A rule per application: mute, lower, lower relative to its own volume, exclude, or suspend EvoMute while it runs.
+* Profiles (Default, Gaming, Work, Meetings, Streaming and your own), switched by hand or by a running program.
+* Global shortcuts, including one that restores audio at once.
+* Your own volume and mute changes always win; a journal and a watchdog undo muting after a crash.
+* Updates with a choice of channel, and a way back to the previous version.
+* English and Polish; [more languages](docs/LANGUAGES.md) can be added.
 
-During calls in Teams, Zoom, Discord and similar programs EvoMute does nothing, so that you hear the other person. The list is under
-**Advanced**. It cannot recognise a call in a browser: turn it off with `Ctrl+Alt+M` first.
+## Requirements and installation
 
-## Icons
+Windows 11 x64. Windows 10 22H2 and ARM64 are built but **not tested**. No .NET and no administrator rights are needed.
 
-| Icon | Meaning |
+1. Download `EvoMute-Setup-win-x64.exe` from [Releases](../../releases). `EvoMute-Portable-win-x64.zip` runs without installing
+   but does not update itself.
+2. The files are **not signed**, so Windows may warn. Continue only if you got them from this repository; compare
+   `Get-FileHash <file>` with `SHA256SUMS.txt`, then **More info > Run anyway**.
+3. If you have an earlier EvoMute installed from a `-setup.exe` file, uninstall it first.
+
+**First run:** choose your microphone under *Audio and devices*, turn on *Mute audio automatically*, play music and say something.
+
+## Applications
+
+Open *Applications*. Programs with sound are listed; you can also add a name, a file or a pattern such as `game*`. Search, filter,
+sort, select several and give them one policy, or reset them. Rules belong to the active profile.
+
+A program with a single sound stream cannot keep its music and its voice chat apart.
+
+## Profiles, games and music
+
+* **Gaming:** give the Gaming profile the programs that should activate it.
+* **StarCraft** and other games with voice chat: a rule `StarCraft*` with *Suspend EvoMute while it runs* leaves everything alone
+  during the game. Not yet verified with the real game.
+* **Teams, Zoom, Discord:** *Do nothing during calls* is on by default. A call in a browser cannot be recognised; turn EvoMute off
+  with `Ctrl+Alt+M`.
+* **Spotify:** *Lower to a level* quiets only Spotify while you speak.
+
+## Shortcuts and tray
+
+| Shortcut | Does |
 |---|---|
-| green ring with a dot | ready, microphone closed |
-| green disc with bars | listening |
-| orange square with X | audio muted |
-| grey ring with a bar | turned off |
-| red triangle | microphone missing or another problem |
+| `Ctrl+Alt+M` | enable or disable |
+| `Ctrl+Alt+Shift+R` | restore audio and pause |
 
-Double-click for settings, right-click for the menu. Windows may hide the icon behind the arrow next to the clock.
+Pause, profiles and opening the program can have shortcuts of your own. The tray icon shows the state; its menu switches profiles,
+pauses and opens the window.
 
-## If something is wrong
+## Bluetooth headsets
 
-* **Sound is still muted** after a power cut or crash: start EvoMute again, or unmute in Windows.
-* **It does not react:** it waits until another program uses a microphone. To react always, clear "Listen only while another
-  application uses a microphone". Also check Windows Settings > Privacy & security > Microphone.
-* **Sound stops and you do not know why:** "Recent mutes" in the settings shows every mute. No entry means another cause.
-* **It reacts too often or too late:** change the sensitivity. It reacts to anyone speaking nearby, not only to you.
-* **Report a problem:** "Save diagnostic report..." writes a zip file without sound and without your Windows user name.
+While a headset microphone is in use, Windows switches the headset to a poor-sounding call mode and often needs some seconds to
+return. EvoMute cannot shorten that; with the trigger *the headset microphone is in use* it keeps the music silent until then. A
+separate microphone avoids the switch.
 
-More: [privacy](PRIVACY.md), [adding a language](docs/LANGUAGES.md), [test results](docs/TEST_REPORT.md),
-[development](CLAUDE.md), [architecture](ARCHITECTURE.md).
+## Updates and going back
+
+Installed copies can check [GitHub Releases](../../releases) (*Updates*): notify (default), download, install when idle, only on
+request, or off; stable or beta channel. Audio is restored before anything is installed. *Restore previous version* goes back, and a
+version that does not start is undone by itself. See [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md). Updating from GitHub has
+not been tried yet.
+
+## Privacy and limits
+
+[PRIVACY.md](PRIVACY.md) lists what is stored. EvoMute reacts to anyone speaking near the microphone, not only to you.
+Sound stays muted? [RECOVERY_GUIDE.md](RECOVERY_GUIDE.md).
+
+## Help and development
+
+Problems and ideas: [GitHub Issues](../../issues), see [SUPPORT.md](SUPPORT.md). Security: [SECURITY.md](SECURITY.md).
+
+Build from source: [BUILD.md](BUILD.md). Also [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md),
+[test results](docs/TEST_REPORT.md), [ROADMAP.md](ROADMAP.md), [RELEASE.md](RELEASE.md) for maintainers.
+
+## Licence
+
+[MIT](LICENSE). Third-party components keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

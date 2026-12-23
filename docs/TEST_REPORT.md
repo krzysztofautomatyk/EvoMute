@@ -118,6 +118,31 @@ upgrade of a real 1.0.0 installation (only 1.1.0 over 1.1.0), and everything mar
 Outputs: Soundcore Life Q30 (Bluetooth) in the first part of the session, LG TV (HDMI) after the headset disconnected.
 The only microphone was that of the headset.
 
+## Performance of the 2.0 builds (2026-12-23)
+
+Windows 11, x64, one computer. Automatic muting off unless noted; no audio output was changed. `scripts/bench-app.ps1`,
+ReadyToRun self-contained builds; five starts each.
+
+| Measure | WinForms | WPF |
+|---|---|---|
+| Start to visible window, median (range) | 1.9 s (1.0-2.5) | 2.5 s (1.7-3.1) |
+| Idle in the tray, CPU in 60 s of one core (measured before the start-time fix of the script) | 0.72 s | 0.59-0.69 s |
+| Private memory, program + watchdog | 30.1 + 6.8 MB | 41.6 + 7.7 MB |
+| Working set, program + watchdog | 81 + 23 MB | 110 + 28 MB |
+
+The WPF working set is above the 100 MB target and idle CPU is at about 1 % of one core, the target. The packed WPF build is not
+ReadyToRun (start median 3.1 s in the same kind of run). WPF release: installer 95 MB x64 and 87 MB ARM64, portable zip 87 and
+81 MB, update package 87 and 81 MB (no deltas).
+
+`EvoMute.Bench vad`, generated speech and noise, Silero with sensitivity 0.65 and activation 60 ms: speech onset to decision in
+audio time p50 62-84 ms, p95 106-202 ms, none of 40 utterances missed in any condition, 0.5 false mutes per minute of
+instrumental music and none for the noises, 0.81 % of one core. (The default sensitivity is 0.5.) `EvoMute.Bench load`, 10.2 minutes of real-time audio through
+detector and coordinator with simulated outputs: 1.54 % of one core including the replay timer, private memory 61.8 MB at the
+start, end and maximum.
+
+NOT VERIFIED: CPU while listening to a real microphone, mute and restore times of the 2.0 build on a real output, profile
+switch time, many sessions, animation and update overhead, growth over 24 hours.
+
 ## Automated tests
 
 | Suite | Result |

@@ -1,72 +1,76 @@
+<p align="center"><img src="assets/logo/evomute-256.png" width="128" alt="Logo EvoMute"></p>
+
 # EvoMute
 
-*[English](README.md)*
+*[In English](README.md)*
 
-Wycisza muzykę, gdy mówisz do mikrofonu, i przywraca ją, gdy skończysz. Działa w zasobniku systemowym Windows, niezależnie od
-tego, w jakiej aplikacji dyktujesz. Mikrofon jest analizowany tylko w pamięci komputera: bez internetu, nagrań i kont.
+Inteligentne wyciszanie i ściszanie dźwięku w Windows z poszanowaniem prywatności: muzyka cichnie, gdy mówisz, i wraca, gdy
+skończysz. Program siedzi przy zegarze i działa z programami korzystającymi z mikrofonu Windows. Mowa jest wykrywana w pamięci
+komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzania aktualizacji, które można wyłączyć.
 
-## Instalacja
+> **Stan: 2.0.0 beta, jeszcze niewydana.** Testy automatyczne przechodzą, ale nowa aplikacja **nie została sprawdzona na
+> prawdziwym sprzęcie** (wyciszanie, słuchawki, gry, rozmowy). Zobacz [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
 
-1. Uruchom `EvoMute-1.4.0-x64-setup.exe` (sprawdzony na Windows 11; Windows 10 22H2 i instalator `arm64` nie były testowane). Uprawnienia administratora i .NET nie są potrzebne.
-2. Pliki nie mają podpisu cyfrowego, więc SmartScreen może wyświetlić ostrzeżenie. Sumę kontrolną sprawdzisz poleceniem
-   `Get-FileHash <plik>` i porównasz z `SHA256SUMS.txt`.
-3. Po instalacji otworzy się okno ustawień. Wybierz mikrofon i powiedz coś: wskaźnik powinien pokazać "Wykryto mowę".
+**Z myślą o słuchawkach i dyktowaniu.** Przy głośnikach głosy w muzyce mogą uruchamiać wyciszanie.
 
-Aktualizacja: uruchom nowszy instalator. Sam zamknie działający program.
-Deinstalacja: Ustawienia Windows > Aplikacje > EvoMute. Program zapyta, czy usunąć też ustawienia i logi.
-Wersja portable: rozpakuj zip i uruchom `EvoMute.exe`. Przed usunięciem folderu wyłącz "Uruchamiaj z Windows".
-
-## Mikrofon słuchawek Bluetooth
-
-Gdy jakikolwiek program używa mikrofonu słuchawek Bluetooth, słuchawki przechodzą w tryb rozmowy i **muzyka brzmi wyraźnie
-gorzej**. Dlatego EvoMute domyślnie otwiera mikrofon tylko wtedy, gdy robi to inny program, na przykład podczas dyktowania. W tym
-czasie jakość i tak spada; to ograniczenie Bluetooth (A2DP/HFP), którego program nie obejdzie. Najlepszy zestaw: słuchawki Bluetooth do słuchania i mikrofon USB, laptopa lub kamery.
-
-## Używanie
-
-| Ikona | Znaczenie |
+| | |
 |---|---|
-| zielone koło z paskami | nasłuchuje |
-| pomarańczowy kwadrat z X | wykryto mowę, dźwięk wyciszony |
-| zielony pierścień z kropką | gotowy, mikrofon zamknięty |
-| szary pierścień z kreską | wyłączone |
-| czerwony trójkąt z wykrzyknikiem | brak mikrofonu lub błąd |
+| ![Profile](assets/screenshots/profiles.png) | ![Automatyka](assets/screenshots/automation.png) |
+| ![Skróty klawiszowe](assets/screenshots/shortcuts.png) | |
 
-Dwuklik otwiera ustawienia, prawy przycisk menu, a `Ctrl+Alt+M` włącza i wyłącza program. Windows może schować nową ikonę pod
-strzałką obok zegara; przeciągnij ją na pasek, aby była zawsze widoczna.
+## Funkcje
 
-**Wyciszaj, gdy:** *mówię* reaguje na wykrytą mowę. *Mikrofon słuchawek jest używany* wycisza na cały czas, gdy jakiś program używa
-mikrofonu słuchawek Bluetooth, a potem aż słuchawki odzyskają dobrą jakość, zwykle po ok. 5 s; tego czasu program nie może skrócić.
+* Wyciszanie wszystkiego, ściszanie albo działanie tylko na wybrane programy.
+* Reguła dla każdej aplikacji: wycisz, ścisz, ścisz względem jej głośności, pomiń albo wstrzymaj EvoMute, dopóki działa.
+* Profile (Domyślny, Gry, Praca, Spotkania, Transmisja i własne), przełączane ręcznie albo przez uruchomiony program.
+* Skróty globalne, w tym natychmiastowe przywrócenie dźwięku.
+* Twoje własne zmiany głośności zawsze wygrywają; dziennik i proces nadzorujący cofają wyciszenie po awarii.
+* Aktualizacje z wyborem kanału i powrotem do poprzedniej wersji.
+* Polski i angielski; można [dodać język](docs/LANGUAGES.md).
 
-**Rozmowy:** podczas rozmów w Teams, Zoom, Discord i podobnych programach EvoMute nic nie robi, więc słyszysz rozmówcę. Listę
-znajdziesz w "Zaawansowane". Rozmowy w przeglądarce nie rozpozna: najpierw wyłącz go skrótem `Ctrl+Alt+M`.
+## Wymagania i instalacja
 
-**Głośniki:** program jest do słuchawek. Głosy z muzyki granej przez głośniki mogą go uruchamiać.
+Windows 11 x64. Wersje dla Windows 10 22H2 i ARM64 są budowane, ale **nieprzetestowane**. Nie trzeba .NET ani administratora.
 
-**Tryby:** *Całkowita cisza* wycisza całe wyjście, *Wybrane aplikacje* tylko zaznaczone programy, *Ściszenie* obniża głośność do
-ustawionego poziomu.
+1. Pobierz `EvoMute-Setup-win-x64.exe` z [Releases](../../releases). `EvoMute-Portable-win-x64.zip` działa bez instalacji, ale
+   sam się nie aktualizuje.
+2. Pliki **nie są podpisane**, więc Windows może ostrzec. Kontynuuj tylko, gdy pochodzą z tego repozytorium; porównaj
+   `Get-FileHash <plik>` z `SHA256SUMS.txt`, potem **Więcej informacji > Uruchom mimo to**.
+3. Jeśli masz wcześniejszy EvoMute z pliku `-setup.exe`, najpierw go odinstaluj.
 
-## Rozwiązywanie problemów
+**Pierwsze uruchomienie:** w *Dźwięk i urządzenia* wybierz mikrofon, włącz *Wyciszaj dźwięk automatycznie*, puść muzykę i coś powiedz.
 
-* **Dźwięk pozostał wyciszony** (np. po zaniku zasilania): uruchom EvoMute ponownie albo wyłącz wyciszenie w Windows.
-* **Program nie słyszy:** Ustawienia Windows > Prywatność > Mikrofon > zezwól aplikacjom klasycznym.
-* **Nie wycisza, gdy mówię:** domyślnie działa tylko, gdy inny program używa mikrofonu. Aby reagował zawsze, odznacz "Nasłuchuj
-  tylko, gdy inny program używa mikrofonu".
-* **Dźwięk zanika, a nie wiesz dlaczego:** "Ostatnie wyciszenia" w ustawieniach pokazują każde wyciszenie. Brak wpisu oznacza inną
-  przyczynę.
-* **Zgłoszenie problemu:** "Zapisz raport diagnostyczny..." tworzy plik zip z pełnymi logami, bez dźwięku i nazwy użytkownika.
-* **Wycisza bez powodu:** zmniejsz czułość lub zwiększ "Wycisz po". Reaguje też na inne osoby i śpiew z głośników, bo wykrywa
-  mowę, a nie konkretnego mówcę.
-* **Wycisza za późno:** zwiększ czułość lub zmniejsz "Wycisz po".
-* **Początek słowa słychać z muzyką:** to normalne, wykrycie mowy trwa ułamek sekundy.
+## Aplikacje, profile i gry
 
-Ustawienia i logi: `%LOCALAPPDATA%\EvoMute`.
+W *Aplikacje* widać programy z dźwiękiem; możesz dodać nazwę, plik lub wzorzec, np. `gra*`. Jest wyszukiwanie, filtr,
+sortowanie, zaznaczanie wielu i przywracanie domyślnych. Reguły należą do aktywnego profilu. Program z jednym strumieniem
+dźwięku nie rozdzieli muzyki i czatu głosowego.
 
-## Języki
+* **Gry:** przypisz do profilu Gry programy, które mają go włączać.
+* **StarCraft** i inne gry z czatem: reguła `StarCraft*` z działaniem *Wstrzymaj EvoMute, dopóki działa*. Niesprawdzone z grą.
+* **Teams, Zoom, Discord:** *Nie wyciszaj podczas rozmów* jest domyślnie włączone. Rozmowy w przeglądarce program nie rozpozna;
+  wyłącz go skrótem `Ctrl+Alt+M`.
+* **Spotify:** *Ścisz do poziomu* ścisza tylko Spotify.
 
-Polski i angielski są wbudowane. Kolejne dodasz przyciskiem "Dodaj język..."; opis: [docs/LANGUAGES.md](docs/LANGUAGES.md).
+## Skróty i zasobnik
 
-## Dla programistów
+`Ctrl+Alt+M` włącza i wyłącza, `Ctrl+Alt+Shift+R` przywraca dźwięk i wstrzymuje. Pozostałe skróty możesz ustawić sam. Ikona
+przy zegarze pokazuje stan, a jej menu przełącza profile, wstrzymuje i otwiera okno.
 
-Wymagany .NET SDK 11. Polecenia są w [CLAUDE.md](CLAUDE.md), projekt w [ARCHITECTURE.md](ARCHITECTURE.md), wyniki pomiarów w
-[docs/TEST_REPORT.md](docs/TEST_REPORT.md), a stan wymagań w [REQUIREMENTS.md](REQUIREMENTS.md).
+## Słuchawki Bluetooth
+
+Gdy używany jest mikrofon słuchawek, Windows przełącza je w tryb rozmowy o słabej jakości i często potrzebuje kilku sekund na
+powrót. EvoMute tego nie skróci; z wyzwalaczem *mikrofon słuchawek jest używany* utrzymuje ciszę do powrotu. Osobny mikrofon
+omija problem.
+
+## Aktualizacje i powrót
+
+Zainstalowana kopia może sprawdzać [GitHub Releases](../../releases): powiadamiaj (domyślnie), pobieraj, instaluj w bezczynności,
+tylko na żądanie albo wyłączone; kanał stabilny lub beta. Przed instalacją dźwięk jest przywracany. *Przywróć poprzednią wersję*
+cofa aktualizację, a wersja, która się nie uruchamia, jest cofana sama. Aktualizacji z GitHuba jeszcze nie próbowano.
+
+## Prywatność, pomoc, licencja
+
+Co jest zapisywane: [PRIVACY.md](PRIVACY.md). Dźwięk został wyciszony na stałe: [RECOVERY_GUIDE.md](RECOVERY_GUIDE.md).
+Zgłoszenia: [GitHub Issues](../../issues), [SUPPORT.md](SUPPORT.md). Budowanie: [BUILD.md](BUILD.md).
+Licencja [MIT](LICENSE); składniki innych autorów: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

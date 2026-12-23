@@ -15,6 +15,9 @@ Added
 - In the WPF application: installation and updates with Velopack, stable and beta channels, an Updates screen, restoring the
   previous version and going back by itself when a new version does not start.
 
+- Sorting, filters, group actions, program status and details on the Applications screen.
+- A release pipeline for x64 and ARM64 with GitHub Actions (not yet run), SBOM and checksums; MIT licence.
+
 Changed
 - The application may use the network, for updates only.
 - A new logo and tray icons, one outline for each state.
