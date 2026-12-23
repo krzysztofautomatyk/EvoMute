@@ -86,13 +86,32 @@ public sealed class UpdatesViewModelTests : IDisposable
     }
 
     [Fact]
-    public void A_copy_that_was_not_installed_says_so()
+    public async Task A_copy_that_cannot_update_says_why_when_asked()
     {
         _backend.IsSupported = false;
         using var model = Open(Coordinator());
+        Assert.Equal("This copy cannot update itself.", model.StatusText);
 
-        Assert.False(model.CanCheck);
-        Assert.Equal("This copy cannot update itself. Install EvoMute to receive updates.", model.StatusText);
+        Assert.True(model.CanCheck);
+        await model.CheckCommand.ExecuteAsync(null);
+
+        var shown = Assert.Single(_h.Dialogs.Shown);
+        Assert.StartsWith("info:This copy cannot update itself.", shown);
+        Assert.Contains("2.0.0", shown);
+    }
+
+    [Theory]
+    [InlineData("2.1.0", "info:Version 2.1.0 is available. You have 2.0.0. Press \"Download\".")]
+    [InlineData("2.0.0", "info:You have the newest version, 2.0.0.")]
+    [InlineData(null, "error:No connection to the update server.")]
+    public async Task Every_check_by_hand_ends_with_a_message(string? offered, string message)
+    {
+        _backend.Offered = offered;
+        using var model = Open(Coordinator());
+
+        await model.CheckCommand.ExecuteAsync(null);
+
+        Assert.Equal(message, Assert.Single(_h.Dialogs.Shown));
     }
 
     private sealed class Backend : IUpdateBackend
@@ -102,11 +121,14 @@ public sealed class UpdatesViewModelTests : IDisposable
         public SemVersion? Previous { get; set; }
         public SemVersion? PreviousVersion => Previous;
         public UpdateChannel Asked { get; private set; }
+        public string? Offered { get; set; } = "2.1.0";
 
         public Task<UpdateRelease?> CheckAsync(UpdateChannel channel, CancellationToken cancel)
         {
             Asked = channel;
-            return Task.FromResult<UpdateRelease?>(new(SemVersion.Parse("2.1.0"), 2 * 1024 * 1024, "what is new"));
+            return Offered is { } version
+                ? Task.FromResult<UpdateRelease?>(new(SemVersion.Parse(version), 2 * 1024 * 1024, "what is new"))
+                : throw new UpdateException(UpdateError.Offline);
         }
 
         public Task DownloadAsync(UpdateRelease release, Action<int> progress, CancellationToken cancel) => Task.CompletedTask;

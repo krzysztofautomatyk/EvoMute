@@ -17,6 +17,7 @@ Added
 
 - Sorting, filters, group actions, program status and details on the Applications screen.
 - Names of installers, portable zips and packages contain the version.
+- "Check for updates" always ends with a message, also when this copy cannot update itself.
 - A release pipeline for x64 and ARM64 with GitHub Actions (not yet run), SBOM and checksums; MIT licence.
 
 Changed

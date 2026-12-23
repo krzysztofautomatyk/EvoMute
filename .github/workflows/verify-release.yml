@@ -27,13 +27,15 @@ jobs:
           scripts/verify-release.ps1 -Directory release
       - name: Update discovery
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           dotnet tool restore
           $pre = if ($env:GITHUB_REF_NAME.Contains('-')) { '--pre' }
           $version = $env:GITHUB_REF_NAME.TrimStart('v')
           foreach ($feed in Get-ChildItem release -Filter 'releases.*.json') {
               $channel = $feed.BaseName -replace '^releases\.', ''
-              dotnet vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --channel $channel -o "found/$channel" $pre
+              dotnet vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --channel $channel -o "found/$channel" --token $env:GH_TOKEN $pre
               if ($LASTEXITCODE) { throw "nothing found on $channel" }
               if (-not (Get-ChildItem "found/$channel" -Filter "*-$version-*full.nupkg")) { throw "$channel does not offer $version" }
           }

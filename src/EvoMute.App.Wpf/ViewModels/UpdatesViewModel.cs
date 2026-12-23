@@ -61,7 +61,8 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public string? Previous => _updates.PreviousVersion?.ToString();
 
-    public bool CanCheck => State.Phase != UpdatePhase.Unsupported && _settings.Current.UpdateMode != UpdateMode.Disabled;
+    // Also for a copy that cannot update: pressing the button then says why, a greyed one says nothing.
+    public bool CanCheck => _settings.Current.UpdateMode != UpdateMode.Disabled;
 
     public bool CanDownload => CanCheck && State.Phase == UpdatePhase.Available;
 
@@ -108,7 +109,25 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private Task Check() => _updates.CheckAsync(manual: true);
+    private async Task Check()
+    {
+        await _updates.CheckAsync(manual: true);
+        switch (State.Phase)
+        {
+            case UpdatePhase.Unsupported:
+                _dialogs.Info(Strings.Format("Updates.CannotCheck", Installed));
+                break;
+            case UpdatePhase.UpToDate:
+                _dialogs.Info(Strings.Format("Updates.Newest", Installed));
+                break;
+            case UpdatePhase.Available:
+                _dialogs.Info(Strings.Format("Updates.Found", Available, Installed));
+                break;
+            case UpdatePhase.Failed:
+                _dialogs.Error(StatusText);
+                break;
+        }
+    }
 
     [RelayCommand]
     private Task Download() => _updates.DownloadAsync();
