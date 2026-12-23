@@ -49,7 +49,9 @@ public partial class MainWindow : FluentWindow
     // Nothing to draw while minimized, so nothing is polled either.
     private void RunMeter()
     {
-        if (IsVisible && WindowState != WindowState.Minimized)
+        var seen = IsVisible && WindowState != WindowState.Minimized;
+        _settings.ShowsLevels(seen);
+        if (seen)
         {
             Poll();
             _meter.Start();

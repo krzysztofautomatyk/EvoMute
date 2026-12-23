@@ -462,6 +462,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Saves what still waits. Also called when the window closes.</summary>
     private string _profile;
 
+    /// <summary>The microphone stays open for the level meter only while the window can be seen.</summary>
+    public void ShowsLevels(bool visible) => _controller.KeepListening = visible && !_disposed;
+
     public void Flush()
     {
         _debouncer.Cancel();

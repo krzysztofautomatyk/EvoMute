@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Audio is restored after a crash also when the muted application or device comes back only later.
+- A closed application no longer blocks installing an update.
+- "Restore defaults" says that it deletes your profiles and application rules.
+- A version that fails at start after an update is rolled back.
+- A locked or newer settings file no longer resets all settings.
+- The downloaded package is verified again before it is installed.
+- Shortcut boxes keep the focus; keys such as Alt+F4 or Ctrl+C are refused.
+- Typed text is saved when the window closes; screen readers hear status changes.
+- The microphone is released while the window is minimized.
+
 ## 2.2.0
 
 - No changes in how the application works; a newer version than 2.1.0 to update to.

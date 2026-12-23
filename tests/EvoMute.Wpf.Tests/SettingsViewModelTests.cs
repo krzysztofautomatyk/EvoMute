@@ -254,6 +254,19 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void The_microphone_is_not_held_for_a_window_nobody_sees()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+
+        model.ShowsLevels(false); // minimized
+        Assert.False(h.Controller.KeepListening);
+
+        model.ShowsLevels(true);
+        Assert.True(h.Controller.KeepListening);
+    }
+
+    [Fact]
     public void Test_button_mutes_for_two_seconds()
     {
         using var h = new Harness();
