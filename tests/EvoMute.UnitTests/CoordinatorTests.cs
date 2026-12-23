@@ -839,6 +839,16 @@ public sealed partial class SettingsAndUiTests : IDisposable
     }
 
     [Fact]
+    public void An_unreadable_list_entry_costs_only_that_entry()
+    {
+        File.WriteAllText(SettingsPath, """{ "speechReleaseMs": 3000, "rules": [ "vlc", { "application": "obs64" } ] }""");
+
+        var settings = new SettingsService(SettingsPath, NullLogger<SettingsService>.Instance).Current;
+
+        Assert.Equal((3000, "obs64"), (settings.SpeechReleaseMs, Assert.Single(settings.Rules).Application));
+    }
+
+    [Fact]
     public void Damaged_file_is_kept_and_defaults_are_used()
     {
         File.WriteAllText(SettingsPath, "{ broken");

@@ -7,8 +7,10 @@ using EvoMute.Infrastructure;
 
 namespace EvoMute.Desktop.ViewModels;
 
-/// <summary>One shortcut with why it does not work, or an empty text.</summary>
-/// <summary>Changed in place: a new row would be a new text box, and the keyboard focus would be lost.</summary>
+/// <summary>
+/// One shortcut with why it does not work, or an empty text. Changed in place: a new row would be a new text box, and the
+/// keyboard focus would be lost.
+/// </summary>
 public sealed partial class ShortcutRow(ShortcutAction action) : ObservableObject
 {
     public ShortcutAction Action => action;

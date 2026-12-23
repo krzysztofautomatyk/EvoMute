@@ -174,10 +174,16 @@ def build(lang, text):
     cues += [(0.0, 1.1, sounds["music"]), (events["mute"][0], events["mute"][0] + 1.2, sounds["off"]),
              (events["mute"][1], events["mute"][1] + 1.5, sounds["on"])]
     cues.sort()
+    merged = []
+    for a, b, words in cues:
+        if merged and a - merged[-1][0] < 0.5:  # too close to read one after the other: one cue, two lines
+            start, end, first = merged.pop()
+            a, b, words = start, max(end, b), f"{first}\n{words}"
+        merged.append((a, b, words))
     srt = []
-    for i, (a, b, words) in enumerate(cues, 1):
-        if i < len(cues):
-            b = min(b, cues[i][0]) if cues[i][0] > a + 0.5 else b
+    for i, (a, b, words) in enumerate(merged, 1):
+        if i < len(merged):
+            b = min(b, merged[i][0])
         srt.append(f"{i}\n{stamp(a)} --> {stamp(b)}\n{words}\n")
     (OUT / f"{lang}.srt").write_text("\n".join(srt), encoding="utf-8")
     print(lang, f"{total:.1f} s", {k: [round(v[0], 1), round(v[1], 1)] for k, v in scenes.items()})

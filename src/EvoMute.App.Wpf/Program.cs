@@ -115,7 +115,7 @@ internal static class Program
             timer.Tick += async (_, _) =>
             {
                 seconds += 15;
-                if (_start != StartAction.Normal && seconds >= 15 && coordinator.Status.State != EvoMuteState.Error)
+                if (_start == StartAction.Verify && seconds >= 15 && coordinator.Status.State != EvoMuteState.Error)
                 {
                     _start = StartAction.Normal;
                     UpdateStartup.ConfirmHealthy(updateStore, DateTimeOffset.UtcNow);

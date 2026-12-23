@@ -9,6 +9,7 @@
 - "Restore defaults" says that it deletes your profiles and application rules.
 - A version that fails at start after an update is rolled back.
 - A locked or newer settings file no longer resets all settings.
+- One unreadable entry in a list, such as an application rule, no longer resets all settings.
 - The downloaded package is verified again before it is installed.
 - Shortcut boxes keep the focus; keys such as Alt+F4 or Ctrl+C are refused.
 - Typed text is saved when the window closes; screen readers hear status changes.

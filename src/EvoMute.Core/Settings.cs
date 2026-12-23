@@ -365,6 +365,12 @@ public sealed class SettingsService
             };
         }
 
+        if (node is JsonArray list && int.TryParse(last, out var index) && index >= 0 && index < list.Count)
+        {
+            list.RemoveAt(index);
+            return true;
+        }
+
         return node is JsonObject target && target.Remove(last);
     }
 
