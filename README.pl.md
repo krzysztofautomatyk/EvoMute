@@ -8,6 +8,8 @@ Inteligentne wyciszanie i ściszanie dźwięku w Windows z poszanowaniem prywatn
 skończysz. Program siedzi przy zegarze i działa z programami korzystającymi z mikrofonu Windows. Mowa jest wykrywana w pamięci
 komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzania aktualizacji, które można wyłączyć.
 
+▶ **[Zobacz minutową animację](assets/video/evomute-pl.mp4)**: jaki problem rozwiązuje EvoMute (animacja poglądowa, wersja robocza).
+
 > **Stan: 2.2.0, wydanie bez testów na prawdziwym sprzęcie.** Testy automatyczne przechodzą, ale nowa aplikacja **nie została sprawdzona na
 > prawdziwym sprzęcie** (wyciszanie, słuchawki, gry, rozmowy). Zobacz [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
 
