@@ -5,6 +5,8 @@ using EvoMute.Core;
 
 namespace EvoMute.Bench;
 
+using Com = EvoMute.Audio.Windows.Com; // the Windows SDK has a namespace of the same name
+
 /// <summary>Opens the headset microphone for a while and prints every observable change around it, to find a sign of A2DP and HFP.</summary>
 internal static class ProfileProbe
 {

@@ -30,6 +30,10 @@ memory: no recording, no account, no telemetry. The only use of the network is l
 * Updates with a choice of channel, and a way back to the previous version.
 * English and Polish; [more languages](docs/LANGUAGES.md) can be added.
 
+* **Pause instead of only muting.** Turn on "Pause players while muted" and music or video that Windows shows in its
+  media controls pauses while you speak, then resumes. It is off by default. Application rules that leave a program
+  alone also keep it playing (not possible for Firefox, which reports no name).
+
 ## Requirements and installation
 
 Windows 11 x64. Windows 10 22H2 and ARM64 are built but **not tested**. No .NET and no administrator rights are needed.

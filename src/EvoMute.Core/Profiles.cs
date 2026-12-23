@@ -10,6 +10,7 @@ public sealed record ProfileSettings
     public string OutputDeviceId { get; init; } = AppSettings.DefaultDevice;
     public MuteTrigger Trigger { get; init; } = MuteTrigger.Speech;
     public MuteMode MuteMode { get; init; } = MuteMode.CompleteSilence;
+    public bool PauseMedia { get; init; }
     public double VoiceSensitivity { get; init; } = 0.5;
     public int MinimumLevelDb { get; init; } = -60;
     public bool OnlyWhenMicrophoneInUse { get; init; } = true;
@@ -27,6 +28,7 @@ public sealed record ProfileSettings
         OutputDeviceId = s.OutputDeviceId,
         Trigger = s.Trigger,
         MuteMode = s.MuteMode,
+        PauseMedia = s.PauseMedia,
         VoiceSensitivity = s.VoiceSensitivity,
         MinimumLevelDb = s.MinimumLevelDb,
         OnlyWhenMicrophoneInUse = s.OnlyWhenMicrophoneInUse,
@@ -45,6 +47,7 @@ public sealed record ProfileSettings
         OutputDeviceId = OutputDeviceId,
         Trigger = Trigger,
         MuteMode = MuteMode,
+        PauseMedia = PauseMedia,
         VoiceSensitivity = VoiceSensitivity,
         MinimumLevelDb = MinimumLevelDb,
         OnlyWhenMicrophoneInUse = OnlyWhenMicrophoneInUse,

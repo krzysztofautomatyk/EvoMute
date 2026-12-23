@@ -1,7 +1,7 @@
 {
   "version": 2,
   "dependencies": {
-    "net11.0-windows7.0": {
+    "net11.0-windows10.0.17763": {
       "CommunityToolkit.Mvvm": {
         "type": "Direct",
         "requested": "[8.4.2, )",
@@ -38,7 +38,7 @@
       "evomute.audio.windows": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.0.0-beta.1, )"
+          "EvoMute.Core": "[2.2.0, )"
         }
       },
       "evomute.core": {
@@ -47,9 +47,9 @@
       "evomute.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Audio.Windows": "[2.0.0-beta.1, )",
-          "EvoMute.Core": "[2.0.0-beta.1, )",
-          "EvoMute.Vad": "[2.0.0-beta.1, )",
+          "EvoMute.Audio.Windows": "[2.2.0, )",
+          "EvoMute.Core": "[2.2.0, )",
+          "EvoMute.Vad": "[2.2.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Microsoft.Extensions.Logging": "[11.0.1, )"
         }
@@ -57,20 +57,20 @@
       "evomute.updates": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.0.0-beta.1, )"
+          "EvoMute.Core": "[2.2.0, )"
         }
       },
       "evomute.updates.velopack": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Updates": "[2.0.0-beta.1, )",
+          "EvoMute.Updates": "[2.2.0, )",
           "Velopack": "[1.2.161, )"
         }
       },
       "evomute.vad": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.0.0-beta.1, )",
+          "EvoMute.Core": "[2.2.0, )",
           "Microsoft.ML.OnnxRuntime": "[1.32.0, )"
         }
       },
@@ -105,7 +105,7 @@
         "contentHash": "OpHNacIumnkhaaX3ZlQ/TCR4YPOJvud2/PAOoWb6o+mIrLwIVA275I5wAgt4q/1O2VrJeDwR1qFQyqzG4lUArg=="
       }
     },
-    "net11.0-windows7.0/win-arm64": {
+    "net11.0-windows10.0.17763/win-arm64": {
       "Microsoft.ML.OnnxRuntime": {
         "type": "CentralTransitive",
         "requested": "[1.32.0, )",
@@ -116,7 +116,7 @@
         }
       }
     },
-    "net11.0-windows7.0/win-x64": {
+    "net11.0-windows10.0.17763/win-x64": {
       "Microsoft.ML.OnnxRuntime": {
         "type": "CentralTransitive",
         "requested": "[1.32.0, )",

@@ -120,6 +120,24 @@ public interface IRunningApplications
     IReadOnlyCollection<string> GetNames();
 }
 
+/// <summary>Players that report what they play to Windows. Neither method throws.</summary>
+public interface IMediaPlayback
+{
+    /// <summary>Pauses what plays now, for the applications <paramref name="include"/> accepts.</summary>
+    void Pause(Func<string, bool> include);
+
+    /// <summary>Starts again what <see cref="Pause"/> paused, also in an earlier run of this program.</summary>
+    void Resume();
+}
+
+public static class MediaApplications
+{
+    /// <summary>The name application rules use, from the id Windows gives a player.</summary>
+    /// <remarks>Firefox reports a hash instead of a name, so rules cannot select it.</remarks>
+    public static string Name(string appUserModelId) =>
+        ApplicationRules.CleanName(appUserModelId[(appUserModelId.LastIndexOf('!') + 1)..]);
+}
+
 public static class KnownApplications
 {
     public const string SystemSounds = "System Sounds";

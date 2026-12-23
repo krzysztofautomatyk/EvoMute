@@ -44,6 +44,10 @@
                             Value="{Binding MutedVolume}" AutomationProperties.Name="{l:Text MutedVolume}" />
                 </DockPanel>
             </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Row}">
+                <CheckBox Content="{l:Text PauseMedia}" IsChecked="{Binding PauseMedia}" />
+            </HeaderedContentControl>
+            <TextBlock Style="{StaticResource Note}" Text="{l:Text PauseMediaHelp}" />
             <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Fade}"
                                     Visibility="{Binding ShowFade, Converter={StaticResource Visible}}">
                 <DockPanel>

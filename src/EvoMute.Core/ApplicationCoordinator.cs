@@ -113,6 +113,7 @@ public sealed class ApplicationCoordinator : IDisposable
     private readonly IAudioOutputs _outputs;
     private readonly IVoiceActivityDetector _detector;
     private readonly VolumeController _volume;
+    private readonly IMediaPlayback? _media;
     private readonly SettingsService _settingsService;
     private readonly ILogger<ApplicationCoordinator> _logger;
     private readonly BlockingCollection<Action> _queue = [];
@@ -178,8 +179,10 @@ public sealed class ApplicationCoordinator : IDisposable
         VolumeController volume,
         SettingsService settings,
         ILogger<ApplicationCoordinator> logger,
-        IRunningApplications? running = null)
+        IRunningApplications? running = null,
+        IMediaPlayback? media = null)
     {
+        _media = media;
         _running = running;
         _capture = capture;
         _devices = devices;
@@ -231,6 +234,7 @@ public sealed class ApplicationCoordinator : IDisposable
         Post(() =>
         {
             _volume.Recover();
+            _media?.Resume();
             UpdateUsers();
             CheckRunningApplications();
             if (_settings.Enabled && !IsSuspended)
@@ -261,6 +265,7 @@ public sealed class ApplicationCoordinator : IDisposable
         if (!_volume.IsActive && _machine.State != EvoMuteState.Restoring)
         {
             _volume.RestoreNow(); // retries anything still pending
+            _media?.Resume();
         }
     });
 
@@ -599,16 +604,28 @@ public sealed class ApplicationCoordinator : IDisposable
         {
             case MuteCommand.Mute:
                 _volume.Mute(MuteOptions.From(_settings));
+                PauseMedia(); // after the mute, which must not wait for a player
                 BeginEvent();
                 break;
             case MuteCommand.BeginRestore:
                 EndEvent(_inCall ? "a call started" : _callMode ? "restore command" : _settings.Trigger == MuteTrigger.HeadsetCallMode ? "headset back in music mode" : "silence or restore command");
                 _volume.BeginRestore(_settings.RestoreFadeMs);
+                _media?.Resume();
                 break;
             case MuteCommand.RestoreNow:
                 EndEvent("interrupted");
                 _volume.RestoreNow();
+                _media?.Resume();
                 break;
+        }
+    }
+
+    private void PauseMedia()
+    {
+        if (_settings.PauseMedia)
+        {
+            // The same applications the mute applies to.
+            _media?.Pause(name => ApplicationRules.Change(_settings.Rules, name, _settings.MuteMode, _settings.MutedVolumePercent) is not null);
         }
     }
 
@@ -802,6 +819,11 @@ public sealed class ApplicationCoordinator : IDisposable
         if (!previous.Rules.SequenceEqual(settings.Rules))
         {
             CheckRunningApplications();
+        }
+
+        if (previous.PauseMedia && !settings.PauseMedia)
+        {
+            _media?.Resume();
         }
 
         if (_volume.IsActive && !Equivalent(MuteOptions.From(previous), MuteOptions.From(settings)))

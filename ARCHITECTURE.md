@@ -75,6 +75,10 @@ before speech can mute again.
 3. Change the system.
 4. On restore, undo and remove the entry. The file is deleted when no entry is left.
 
+With "Pause players while muted", `MediaPlayback` then pauses the playing sessions of the Windows media controls
+(SMTC). Their ids are written to `paused.txt` first. Restore, start-up, `--restore` and the watchdog resume the ones
+that are still paused; a list older than 10 minutes is dropped.
+
 Rules that protect the user's own changes:
 
 * An output or session that is already muted is not touched and not unmuted later.

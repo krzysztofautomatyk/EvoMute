@@ -171,6 +171,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
                 Strings.Format("Behaviour.Speech.End", s.SpeechReleaseMs),
             }
             : [Strings.Get("Behaviour.Headset.Listen"), Strings.Format("Behaviour.Headset.Start", action), Strings.Get("Behaviour.Headset.End")];
+        if (s.PauseMedia)
+        {
+            lines.Add(Strings.Get("Behaviour.PauseMedia"));
+        }
+
         if (s.PauseDuringCalls)
         {
             lines.Add(Strings.Get("Behaviour.Calls"));
@@ -273,6 +278,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         get => Shown.SpeechReleaseMs;
         set => Change(value, Release, s => s with { SpeechReleaseMs = value });
+    }
+
+    public bool PauseMedia
+    {
+        get => Shown.PauseMedia;
+        set => Change(value, PauseMedia, s => s with { PauseMedia = value });
     }
 
     public bool PauseDuringCalls

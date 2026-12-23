@@ -1,12 +1,12 @@
 {
   "version": 2,
   "dependencies": {
-    "net11.0-windows7.0": {
+    "net11.0-windows10.0.17763": {
       "evomute.core": {
         "type": "Project"
       }
     },
-    "net11.0-windows7.0/win-arm64": {},
-    "net11.0-windows7.0/win-x64": {}
+    "net11.0-windows10.0.17763/win-arm64": {},
+    "net11.0-windows10.0.17763/win-x64": {}
   }
 }

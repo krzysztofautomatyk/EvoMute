@@ -173,3 +173,10 @@ it. One feed per processor and channel (`win-x64-stable` and so on). Nothing is 
 starts only after automation is stopped, audio is restored and the journal is empty. No delta updates: the rebuilt package cannot
 be verified against the release. The installed and one older package are kept as the way back; a new version that fails to get
 healthy in two starts is replaced at the third. Network code lives only in `EvoMute.Updates.Velopack`; a test enforces it.
+
+## D20. Pausing through the Windows media controls
+
+The Play/Pause media key is a toggle: it starts music that was not playing. The media controls API reports what each
+player does, so only a playing one is paused and only a paused one resumed. Price: the Windows SDK target framework
+(10.0.17763) and its projection assemblies in the package. A player the user pauses again during the same mute cannot
+be told apart and is resumed.

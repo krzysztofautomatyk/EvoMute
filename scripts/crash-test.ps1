@@ -7,7 +7,7 @@
 param([Parameter(Mandatory)][string]$App)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$bench = Join-Path $root 'tools/EvoMute.Bench/bin/Release/net11.0-windows/EvoMute.Bench.exe'
+$bench = Join-Path $root 'tools/EvoMute.Bench/bin/Release/net11.0-windows10.0.17763.0/EvoMute.Bench.exe'
 $env:EVOMUTE_DATA_DIR = Join-Path ([IO.Path]::GetTempPath()) "evomute-crash-$PID"
 $failed = 0
 

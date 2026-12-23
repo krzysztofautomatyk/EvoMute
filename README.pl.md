@@ -30,6 +30,10 @@ komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzani
 * Aktualizacje z wyborem kanału i powrotem do poprzedniej wersji.
 * Polski i angielski; można [dodać język](docs/LANGUAGES.md).
 
+* **Pauza, nie tylko wyciszenie.** Po włączeniu „Pauzuj odtwarzacze podczas wyciszenia” muzyka i filmy widoczne
+  w multimedialnych kontrolkach Windows zatrzymują się, gdy mówisz, i potem grają dalej. Domyślnie wyłączone.
+  Programy wyłączone regułą grają dalej (nie dotyczy Firefoxa, który nie podaje swojej nazwy).
+
 ## Wymagania i instalacja
 
 Windows 11 x64. Wersje dla Windows 10 22H2 i ARM64 są budowane, ale **nieprzetestowane**. Nie trzeba .NET ani administratora.

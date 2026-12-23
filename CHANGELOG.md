@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- "Pause players while muted" (off by default): music and video shown in the Windows media controls pause while you
+  speak and resume afterwards.
+
 ### Fixed
 
 - Audio is restored after a crash also when the muted application or device comes back only later.

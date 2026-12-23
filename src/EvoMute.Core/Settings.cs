@@ -33,6 +33,9 @@ public sealed partial record AppSettings
     public string OutputDeviceId { get; init; } = DefaultDevice;
     public MuteTrigger Trigger { get; init; } = MuteTrigger.Speech;
     public MuteMode MuteMode { get; init; } = MuteMode.CompleteSilence;
+    /// <summary>Pause the players as well, and start them again when the audio is restored.</summary>
+    public bool PauseMedia { get; init; }
+
     public double VoiceSensitivity { get; init; } = 0.5;
 
     /// <summary>Anything quieter never counts as speech, whatever the detector says.</summary>
@@ -207,6 +210,9 @@ public static class AppPaths
         Environment.GetEnvironmentVariable("EVOMUTE_DATA_DIR") is { Length: > 0 } custom
             ? custom
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EvoMute");
+
+    /// <summary>The players that were paused and not yet started again.</summary>
+    public static string MediaJournal => Path.Combine(DataDirectory, "paused.txt");
 
     /// <summary>Data of VoiceMute 1.x; null for test copies, which must not touch a real installation.</summary>
     public static string? LegacyDataDirectory { get; } =

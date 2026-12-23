@@ -15,6 +15,7 @@ public sealed class CoordinatorTests : IDisposable
     private readonly SettingsService _settings;
     private readonly ApplicationCoordinator _coordinator;
     private readonly FakeRunning _running = new();
+    private readonly FakeMedia _media = new();
 
     public CoordinatorTests()
     {
@@ -25,7 +26,7 @@ public sealed class CoordinatorTests : IDisposable
         _coordinator = new ApplicationCoordinator(
             _capture, _devices, _outputs, new FakeDetector(),
             new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance),
-            _settings, NullLogger<ApplicationCoordinator>.Instance, _running)
+            _settings, NullLogger<ApplicationCoordinator>.Instance, _running, _media)
         {
             SuspendCheckInterval = TimeSpan.FromMilliseconds(50),
             CallModeTimeout = TimeSpan.FromSeconds(2.5),
@@ -62,6 +63,38 @@ public sealed class CoordinatorTests : IDisposable
         Assert.False(_headphones.Muted);
         Assert.Equal(0.5f, _headphones.Volume);
     }
+
+    [Fact]
+    public void Players_are_paused_and_resumed_only_when_asked_for()
+    {
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        Pause(12);
+        WaitFor(EvoMuteState.Listening);
+        Assert.Equal(0, _media.Pauses);
+
+        _settings.Update(s => s with
+        {
+            PauseMedia = true,
+            Rules = [new ApplicationRule { Application = "game", Policy = RulePolicy.Exclude }],
+        });
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        WaitUntil(() => _media.Pauses == 1, "the pause");
+        Assert.True(_media.Include!("Spotify"));
+        Assert.False(_media.Include!("game"));
+        var resumes = _media.Resumes;
+        Pause(12);
+        WaitFor(EvoMuteState.Listening);
+        Assert.True(_media.Resumes > resumes);
+    }
+
+    [Theory]
+    [InlineData("Spotify.exe", "Spotify")]
+    [InlineData("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify")]
+    [InlineData("MSEdge", "MSEdge")]
+    public void A_player_is_named_the_way_rules_name_it(string id, string name) =>
+        Assert.Equal(name, MediaApplications.Name(id));
 
     private void SuspendFor(string application) =>
         _settings.Update(s => s with { Rules = [new ApplicationRule { Application = application, Policy = RulePolicy.Suspend }] });
@@ -273,6 +306,26 @@ public sealed class CoordinatorTests : IDisposable
         WaitUntil(() => Volatile.Read(ref published), "the tray being told");
         _headphones.Connected = true;
         WaitUntil(() => _coordinator.Status is { MutedApplications: 0, RestorePending: false }, "restored");
+    }
+
+    private sealed class FakeMedia : IMediaPlayback
+    {
+        private int _pauses;
+        private int _resumes;
+
+        public Func<string, bool>? Include { get; private set; }
+
+        public int Pauses => Volatile.Read(ref _pauses);
+
+        public int Resumes => Volatile.Read(ref _resumes);
+
+        public void Pause(Func<string, bool> include)
+        {
+            Include = include;
+            Interlocked.Increment(ref _pauses);
+        }
+
+        public void Resume() => Interlocked.Increment(ref _resumes);
     }
 
     private sealed class FakeRunning : IRunningApplications

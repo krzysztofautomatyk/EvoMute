@@ -223,6 +223,7 @@ internal sealed class SettingsForm : Form
             ShowModeOptions(selected);
         };
         Row("Mode", mode);
+        Check("PauseMedia", s.PauseMedia, (x, v) => x with { PauseMedia = v });
         _volumeRow = Slider("MutedVolume", 0, 100, s.MutedVolumePercent, 5, "{0}%", (x, v) => x with { MutedVolumePercent = v });
         _fadeRow = Slider("Fade", 0, 1000, s.RestoreFadeMs, 50, "{0} ms", (x, v) => x with { RestoreFadeMs = v });
         _applications = ApplicationList(s);
