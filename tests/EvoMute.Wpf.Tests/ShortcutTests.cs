@@ -11,6 +11,19 @@ public sealed class ShortcutTests
         return shortcuts.Aggregate(settings, (s, c) => s.WithShortcut(c.Action, c.Keys));
     }
 
+    // A global shortcut takes the keys away from every other program.
+    [Theory]
+    [InlineData("Alt+F4", false)]
+    [InlineData("Alt+Tab", false)]
+    [InlineData("Ctrl+C", false)]
+    [InlineData("Ctrl+V", false)]
+    [InlineData("Ctrl+S", false)]
+    [InlineData("Ctrl+Alt+C", true)]
+    [InlineData("Ctrl+Shift+C", true)]
+    [InlineData("Ctrl+Alt+M", true)]
+    public void Keys_that_windows_or_every_program_need_are_refused(string text, bool accepted) =>
+        Assert.Equal(accepted, Hotkey.TryParse(text, out _));
+
     [Fact]
     public void Conflicts_between_own_shortcuts_and_with_other_programs_are_found()
     {

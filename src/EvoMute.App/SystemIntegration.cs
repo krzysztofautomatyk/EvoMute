@@ -88,7 +88,8 @@ internal readonly record struct Hotkey(uint Modifiers, Keys Key)
             || !char.IsAsciiLetter(name[0])
             || !Enum.TryParse<Keys>(name, true, out var key)
             || key is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.None
-            || (key & Keys.Modifiers) != 0)
+            || (key & Keys.Modifiers) != 0
+            || IsNeededElsewhere(modifiers, key))
         {
             return false;
         }
@@ -96,6 +97,15 @@ internal readonly record struct Hotkey(uint Modifiers, Keys Key)
         hotkey = new Hotkey(modifiers, key);
         return true;
     }
+
+    // Registered as a global shortcut, these would be taken away from every other program.
+    private static bool IsNeededElsewhere(uint modifiers, Keys key) => modifiers switch
+    {
+        Alt => key is Keys.F4 or Keys.Tab or Keys.Escape or Keys.Space,
+        Control => key is Keys.A or Keys.C or Keys.F or Keys.N or Keys.O or Keys.P or Keys.S or Keys.T or Keys.V
+            or Keys.W or Keys.X or Keys.Y or Keys.Z or Keys.Escape or Keys.Tab or Keys.F4,
+        _ => false,
+    };
 
     public static string Format(KeyEventArgs e)
     {
