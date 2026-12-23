@@ -176,7 +176,7 @@ def build(lang, text):
     cues.sort()
     merged = []
     for a, b, words in cues:
-        if merged and a - merged[-1][0] < 0.5:  # too close to read one after the other: one cue, two lines
+        if merged and "\n" not in merged[-1][2] and a - merged[-1][0] < 0.5:  # too close to read one after the other: one cue, two lines
             start, end, first = merged.pop()
             a, b, words = start, max(end, b), f"{first}\n{words}"
         merged.append((a, b, words))
