@@ -132,6 +132,7 @@ public sealed class VolumeController
     /// <summary>False only for the first look at the sessions of a mute period.</summary>
     private bool _extending;
     private (bool Pending, int? Owner) _recovery;
+    private MuteOptions? _deferred; // asked for while the journal of an earlier process could not be read
     private long _fadeStart;
     private int _fadeMs;
 
@@ -185,7 +186,7 @@ public sealed class VolumeController
     /// <summary>False when the configured output is not connected, so that nothing can be muted.</summary>
     public bool HasTarget { get; private set; } = true;
 
-    public bool IsActive => _active is not null;
+    public bool IsActive => _active is not null || _deferred is not null;
 
     /// <summary>How many applications are muted or lowered one by one; 0 when the whole output is.</summary>
     public int ChangedApplications
@@ -240,16 +241,28 @@ public sealed class VolumeController
     /// </summary>
     /// <param name="ownerProcessId">The process whose journal may be taken over.</param>
     /// <param name="wait">Waits for the given time; true ends the attempts.</param>
-    /// <param name="attempt">Runs one attempt, or returns false because somebody else looks after the audio now.</param>
+    /// <param name="attempt">
+    /// Runs one attempt, or returns false because somebody else looks after the audio now. True without running it
+    /// means "not now, ask again".
+    /// </param>
     public void RecoverUntilDone(int ownerProcessId, Func<TimeSpan, bool> wait, Func<Action, bool> attempt)
     {
-        if (!attempt(() => Recover(ownerProcessId)))
+        var taken = false;
+        void Step()
         {
-            return;
+            if (taken)
+            {
+                RetryRecovery(ownerProcessId);
+            }
+            else
+            {
+                taken = true;
+                Recover(ownerProcessId);
+            }
         }
 
         var delay = TimeSpan.FromSeconds(1);
-        while (HasPending && !wait(delay) && attempt(() => RetryRecovery(ownerProcessId)))
+        while (attempt(Step) && (!taken || HasPending) && !wait(delay))
         {
             delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 30));
         }
@@ -289,9 +302,12 @@ public sealed class VolumeController
             Recover(_recovery.Owner);
             if (_recovery.Pending)
             {
-                return; // a new journal would replace the one that has not been read; tried again next time
+                _deferred = options; // a new journal would replace the one that has not been read; Refresh tries again
+                return;
             }
         }
+
+        _deferred = null;
 
         _active = options;
         _seen.Clear();
@@ -304,6 +320,12 @@ public sealed class VolumeController
     /// <summary>Extends an active mute to outputs and sessions that appeared since.</summary>
     public void Refresh()
     {
+        if (_deferred is { } asked)
+        {
+            Mute(asked);
+            return;
+        }
+
         if (_active is not { } options)
         {
             return;
@@ -397,6 +419,7 @@ public sealed class VolumeController
     public void BeginRestore(int fadeMs)
     {
         _active = null;
+        _deferred = null;
         _fadeMs = fadeMs;
         if (fadeMs > 0)
         {
@@ -457,6 +480,7 @@ public sealed class VolumeController
     public void RestoreNow()
     {
         _active = null;
+        _deferred = null;
         if (_recovery.Pending)
         {
             Recover(_recovery.Owner);

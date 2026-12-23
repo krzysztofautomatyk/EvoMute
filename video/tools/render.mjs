@@ -14,37 +14,50 @@ const stills = at < 0 ? null : args[at + 1].split(',').map(Number);
 const languages = at < 0 ? args : args.slice(0, at);
 
 const browser = await chromium.launch({ channel: 'chrome' });
-for (const lang of languages.length ? languages : ['pl', 'en']) {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  page.on('pageerror', error => { throw error; });
-  await page.goto(pathToFileURL(path.join(video, 'src', 'index.html')).href);
-  await page.addScriptTag({ path: path.join(out, `timeline-${lang}.js`) });
-  await page.evaluate(async () => {
-    await Promise.all(['400', '700'].map(w => document.fonts.load(`${w} 40px Inter`, 'Zażółć gęślą')));
-    render(0);
-  });
-  const { fps, duration } = await page.evaluate(() => TIMELINE);
+let encoder; // the running ffmpeg, stopped if anything below fails
+try {
+  for (const lang of languages.length ? languages : ['pl', 'en']) {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    page.on('pageerror', error => { throw error; });
+    await page.goto(pathToFileURL(path.join(video, 'src', 'index.html')).href);
+    await page.addScriptTag({ path: path.join(out, `timeline-${lang}.js`) });
+    await page.evaluate(async () => {
+      await Promise.all(['400', '700'].map(w => document.fonts.load(`${w} 40px Inter`, 'Zażółć gęślą')));
+      render(0);
+    });
+    const { fps, duration } = await page.evaluate(() => TIMELINE);
 
-  if (stills) {
-    for (const second of stills) {
-      await page.evaluate(f => render(f), Math.round(second * fps));
-      await page.screenshot({ path: path.join(out, `still-${lang}-${second}.jpg`), quality: 80, type: 'jpeg' });
+    if (stills) {
+      for (const second of stills) {
+        await page.evaluate(f => render(f), Math.round(second * fps));
+        await page.screenshot({ path: path.join(out, `still-${lang}-${second}.jpg`), quality: 80, type: 'jpeg' });
+      }
+    } else {
+      const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
+        '-i', path.join(out, `mix-${lang}.wav`), '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p',
+        '-af', 'loudnorm=I=-16:TP=-1.5', '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-shortest',
+        '-movflags', '+faststart', path.join(out, `evomute-${lang}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
+      encoder = ffmpeg;
+      // Rejects if ffmpeg cannot be started or ends on its own; the frame loop would otherwise wait for ever.
+      let failure;
+      const closed = once(ffmpeg, 'close').then(([code]) => code);
+      closed.catch(error => { failure = error; });
+      ffmpeg.stdin.on('error', () => {}); // the exit code tells why
+      await once(ffmpeg, 'spawn').catch(error => { throw new Error(`ffmpeg cannot be started: ${error.message}`); });
+      for (let frame = 0; frame < Math.floor(duration * fps); frame++) {
+        await page.evaluate(f => render(f), frame);
+        const image = await page.screenshot({ type: 'jpeg', quality: 92 });
+        if (failure || ffmpeg.exitCode !== null) break;
+        if (!ffmpeg.stdin.write(image)) await Promise.race([once(ffmpeg.stdin, 'drain'), closed]);
+      }
+      ffmpeg.stdin.end();
+      const code = await closed;
+      if (code !== 0) throw new Error(`ffmpeg ended with ${code}`);
+      console.log(`out/evomute-${lang}.mp4`);
     }
-  } else {
-    const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
-      '-i', path.join(out, `mix-${lang}.wav`), '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p',
-      '-af', 'loudnorm=I=-16:TP=-1.5', '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-shortest',
-      '-movflags', '+faststart', path.join(out, `evomute-${lang}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
-    for (let frame = 0; frame < Math.floor(duration * fps); frame++) {
-      await page.evaluate(f => render(f), frame);
-      const image = await page.screenshot({ type: 'jpeg', quality: 92 });
-      if (!ffmpeg.stdin.write(image)) await once(ffmpeg.stdin, 'drain');
-    }
-    ffmpeg.stdin.end();
-    const [code] = await once(ffmpeg, 'close');
-    if (code !== 0) throw new Error(`ffmpeg ended with ${code}`);
-    console.log(`out/evomute-${lang}.mp4`);
+    await page.close();
   }
-  await page.close();
+} finally {
+  encoder?.kill(); // no effect once it has ended
+  await browser.close(); // closes the pages too
 }
-await browser.close();

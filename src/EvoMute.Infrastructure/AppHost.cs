@@ -267,17 +267,25 @@ public sealed class SingleInstance : IDisposable
     public static EventWaitHandle ExitRequests() => new(false, EventResetMode.AutoReset, Prefix + "Exit");
 
     /// <summary>Only one process at a time takes over or changes what another one left behind.</summary>
-    public static bool HoldRecovery(Func<bool> work)
+    /// <returns>
+    /// What the work returned. True also when another process kept the lock for too long: nothing was run, ask again.
+    /// </returns>
+    public static bool HoldRecovery(Func<bool> work, TimeSpan? patience = null)
     {
         using var mutex = new Mutex(false, Prefix + "Recovery");
         bool owned;
         try
         {
-            owned = mutex.WaitOne(TimeSpan.FromSeconds(10));
+            owned = mutex.WaitOne(patience ?? TimeSpan.FromSeconds(10));
         }
         catch (AbandonedMutexException)
         {
             owned = true;
+        }
+
+        if (!owned)
+        {
+            return true;
         }
 
         try
@@ -286,10 +294,7 @@ public sealed class SingleInstance : IDisposable
         }
         finally
         {
-            if (owned)
-            {
-                mutex.ReleaseMutex();
-            }
+            mutex.ReleaseMutex();
         }
     }
 

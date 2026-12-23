@@ -696,6 +696,66 @@ public sealed class VolumeControllerTests : IDisposable
         Assert.False(_headphones.Muted);
     }
 
+    [Fact]
+    public void A_mute_asked_for_while_the_journal_is_locked_is_applied_once_it_can_be_read()
+    {
+        _controller.Mute(Silence); // and the process dies
+        var speakers = _outputs.Add("speakers", 0.8f);
+        var next = Create();
+        using (File.Open(JournalPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            next.Recover();
+            next.Mute(Silence with { OutputDeviceId = "speakers" });
+            next.Refresh();
+            Assert.False(speakers.Muted);
+            Assert.True(next.IsActive);
+        }
+
+        next.Refresh();
+        Assert.True(speakers.Muted);
+        Assert.False(_headphones.Muted); // what the dead process left is undone first
+
+        next.RestoreNow();
+        Assert.False(speakers.Muted);
+    }
+
+    [Fact]
+    public void A_restore_cancels_a_mute_that_is_still_waiting_for_the_journal()
+    {
+        _controller.Mute(Silence);
+        var speakers = _outputs.Add("speakers", 0.8f);
+        var next = Create();
+        using (File.Open(JournalPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            next.Recover();
+            next.Mute(Silence with { OutputDeviceId = "speakers" });
+            next.BeginRestore(0);
+        }
+
+        next.Refresh();
+        Assert.False(speakers.Muted);
+        Assert.False(next.IsActive);
+    }
+
+    [Fact]
+    public void Recovery_waits_while_the_lock_is_busy_instead_of_giving_up()
+    {
+        _controller.Mute(Silence); // and the process dies
+        var attempts = 0;
+        Create().RecoverUntilDone(Environment.ProcessId, _ => false, change =>
+        {
+            if (++attempts > 2)
+            {
+                change();
+            }
+
+            return true;
+        });
+
+        Assert.Equal(3, attempts);
+        Assert.False(_headphones.Muted);
+    }
+
     /// <summary>The user unmuted: it has to be seen for a while before it counts.</summary>
     private void NoticeUnmute()
     {
