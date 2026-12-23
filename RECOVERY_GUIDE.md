@@ -9,6 +9,8 @@
    & "$env:LOCALAPPDATA\EvoMuteApp\current\EvoMute.Wpf.exe" --restore
    ```
 
+   Exit code 1 means that another EvoMute process was still restoring and nothing was done; run it again.
+
 3. Or unmute in Windows: **Settings > System > Sound > Volume mixer**. Windows remembers a mute per program.
 
 The emergency shortcut `Ctrl+Alt+Shift+R` restores while the program runs.

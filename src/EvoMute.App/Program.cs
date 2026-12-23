@@ -20,8 +20,7 @@ internal static class Program
             case Watchdog.Argument when args.Length == 2 && int.TryParse(args[1], out var pid):
                 return Watchdog.Run(pid);
             case "--restore":
-                Watchdog.RestoreFromJournal(ownerProcessId: null);
-                return 0;
+                return Watchdog.RestoreFromJournal(ownerProcessId: null) ? 0 : 1;
             case "--exit":
                 return SingleInstance.RequestExit(TimeSpan.FromSeconds(10)) ? 0 : 1;
         }
@@ -171,20 +170,32 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
             attempt();
             return true;
         }));
-        if (!SingleInstance.IsRunning())
+        SingleInstance.HoldRecovery(() =>
         {
-            ResumeMedia();
-        }
+            if (!SingleInstance.IsRunning())
+            {
+                ResumeMedia();
+            }
 
+            return true;
+        });
         return 0;
     }
 
     /// <summary>Works without any state of the main process, so it is also safe while that process is failing.</summary>
-    public static void RestoreFromJournal(int? ownerProcessId)
+    /// <returns>False when another process kept the recovery lock for too long; nothing was changed then.</returns>
+    public static bool RestoreFromJournal(int? ownerProcessId, TimeSpan? patience = null)
     {
-        using var outputs = new AudioSessionManager();
-        Controller(outputs).Recover(ownerProcessId);
-        ResumeMedia();
+        var ran = false;
+        SingleInstance.HoldRecovery(() =>
+        {
+            ran = true;
+            using var outputs = new AudioSessionManager();
+            Controller(outputs).Recover(ownerProcessId);
+            ResumeMedia();
+            return true;
+        }, patience);
+        return ran;
     }
 
     private static void ResumeMedia() => new MediaPlayback(AppPaths.MediaJournal, NullLogger<MediaPlayback>.Instance).Resume();

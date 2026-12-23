@@ -179,4 +179,6 @@ healthy in two starts is replaced at the third. Network code lives only in `EvoM
 The Play/Pause media key is a toggle: it starts music that was not playing. The media controls API reports what each
 player does, so only a playing one is paused and only a paused one resumed. Price: the Windows SDK target framework
 (10.0.17763) and its projection assemblies in the package. A player the user pauses again during the same mute cannot
-be told apart and is resumed.
+be told apart and is resumed. The same holds for one paused by the user within two seconds after a restore: a player told to
+play still reports "paused" for that long. A paused player that Windows no longer lists is dropped from `paused.txt`: it was
+most likely closed, and an id kept for later would start music the user paused after opening it again.

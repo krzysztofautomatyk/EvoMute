@@ -14,6 +14,7 @@
 - "Restore defaults" says that it deletes your profiles and application rules.
 - A version that fails at start after an update is rolled back.
 - A locked or newer settings file no longer resets all settings.
+- `--restore` and the watchdog no longer change the audio at the same time; `--restore` returns 1 if it could not start.
 - A player that does not answer no longer keeps the others from being paused or resumed.
 - One unreadable entry in a list, such as an application rule, no longer resets all settings.
 - The downloaded package is verified again before it is installed.
