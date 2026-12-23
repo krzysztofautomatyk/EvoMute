@@ -21,13 +21,23 @@ internal static class Updating
     /// <summary>Must be the first thing the program does: the installer runs it for its hooks.</summary>
     public static void RunInstallerHooks()
     {
-        IsolateTestInstallation();
         VelopackApp.Build()
             // Never on its own: an installation may only start after audio is restored.
             .SetAutoApplyOnStartup(false)
-            .OnBeforeUpdateFastCallback(_ => Installation.StopRunningCopy())
-            .OnBeforeUninstallFastCallback(_ => Installation.Remove())
+            .OnBeforeUpdateFastCallback(_ =>
+            {
+                IsolateTestInstallation();
+                Installation.StopRunningCopy();
+            })
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                IsolateTestInstallation();
+                Installation.Remove();
+            })
             .Run();
+
+        // Only Run knows where the program is installed.
+        IsolateTestInstallation();
     }
 
     // A package built under another name must never touch the settings, the journal or the autostart of the real one.
