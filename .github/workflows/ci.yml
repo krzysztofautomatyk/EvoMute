@@ -1,0 +1,87 @@
+# NOT VERIFIED: this workflow has never run on GitHub.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Locked mode: the dependencies are exactly the committed ones. The NuGet audit fails on a known vulnerability.
+      - name: Restore
+        run: dotnet restore EvoMute.slnx --locked-mode
+
+      - name: Format
+        run: dotnet format whitespace EvoMute.slnx --verify-no-changes --no-restore
+
+      # .NET analyzers run as part of the build; warnings are errors.
+      - name: Build and static analysis
+        run: dotnet build EvoMute.slnx -c Release --no-restore
+
+      # Regression tests are part of these projects.
+      - name: Unit tests
+        run: dotnet test --project tests/EvoMute.UnitTests -c Release --no-build --coverlet --coverlet-output-format cobertura --results-directory coverage
+
+      - name: View model tests
+        run: dotnet test --project tests/EvoMute.Wpf.Tests -c Release --no-build --coverlet --coverlet-output-format cobertura --results-directory coverage
+
+      # Hosted runners have no microphone or headphones. Hardware tests are run by hand, see MANUAL_TEST_PLAN.md.
+      - name: Integration tests (without audio hardware)
+        run: dotnet test --project tests/EvoMute.IntegrationTests -c Release --no-build --filter-not-trait "Category=Hardware"
+
+      - name: Dependency vulnerability audit
+        shell: pwsh
+        run: |
+          $report = dotnet list EvoMute.slnx package --vulnerable --include-transitive --format json | Out-String
+          $report
+          if ($report -match '"severity"') { throw 'Vulnerable packages found' }
+
+      # Includes the licence audit, the SBOM, the checksums and the validation of the artifacts.
+      - name: Build release artifacts
+        shell: pwsh
+        run: scripts/publish.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: EvoMute
+          path: artifacts/release/*
+          if-no-files-found: error
+
+  dependency-review:
+    # Needs the dependency graph of the repository (on by default for public repositories).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+
+  secrets:
+    # A repository that belongs to an organisation needs a GITLEAKS_LICENSE secret for this action.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

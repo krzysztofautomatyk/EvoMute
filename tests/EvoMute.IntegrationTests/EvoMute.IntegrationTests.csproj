@@ -8,6 +8,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" />
     <ProjectReference Include="..\..\src\EvoMute.Audio.Windows\EvoMute.Audio.Windows.csproj" />
     <ProjectReference Include="..\..\src\EvoMute.Vad\EvoMute.Vad.csproj" />
     <Content Include="Data\**" CopyToOutputDirectory="PreserveNewest" />

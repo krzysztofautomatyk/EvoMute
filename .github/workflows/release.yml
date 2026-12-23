@@ -1,0 +1,91 @@
+# NOT VERIFIED: this workflow has never run on GitHub.
+# A tag v<version> builds a DRAFT release with all assets. Programs see nothing until the owner publishes it, and then
+# the feed and every package it names appear at the same moment. See RELEASE.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # The tag, the version and the channel (prerelease or stable) must agree before anything is built.
+      - name: Validate the tag
+        shell: pwsh
+        run: |
+          $version = (dotnet msbuild src/EvoMute.App.Wpf -getProperty:Version).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$') { throw "Not a release version: $version" }
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+
+      - name: Restore
+        run: dotnet restore EvoMute.slnx --locked-mode
+      - name: Build
+        run: dotnet build EvoMute.slnx -c Release --no-restore
+      - name: Tests
+        run: |
+          dotnet test --project tests/EvoMute.UnitTests -c Release --no-build
+          dotnet test --project tests/EvoMute.Wpf.Tests -c Release --no-build
+          dotnet test --project tests/EvoMute.IntegrationTests -c Release --no-build --filter-not-trait "Category=Hardware"
+
+      - name: Publish, pack, SBOM, notes and checksums
+        shell: pwsh
+        run: scripts/publish.ps1 -UpdateRepository "https://github.com/$env:GITHUB_REPOSITORY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: artifacts/release/*
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Verify the assets
+        shell: pwsh
+        run: scripts/verify-release.ps1 -Directory release
+
+      # Records which workflow and commit built each file. It is not an Authenticode signature.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*
+
+      - name: Create the draft release and check what arrived
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $flags = @('--draft', '--verify-tag', '--title', $tag, '--notes-file', 'release/RELEASE_NOTES.md')
+          if ($tag.Contains('-')) { $flags += '--prerelease' }
+          gh release create $tag (Get-ChildItem release).FullName @flags
+          if ($LASTEXITCODE) { throw 'the release was not created' }
+          $uploaded = (gh release view $tag --json assets | ConvertFrom-Json).assets
+          foreach ($file in Get-ChildItem release) {
+              $asset = $uploaded | Where-Object name -eq $file.Name
+              if (-not $asset -or $asset.size -ne $file.Length) { throw "$($file.Name) is missing or incomplete" }
+          }

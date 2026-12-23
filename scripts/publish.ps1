@@ -1,34 +1,54 @@
 <#
 .SYNOPSIS
-  Builds release artifacts: self-contained x64 and arm64 builds, installers, portable zips,
-  SBOM, third-party notices and SHA256SUMS.txt. Output: artifacts/release.
+  Builds the release of EvoMute into artifacts/release: for each processor the installer, the portable zip, the update
+  package and feed, then the licence notices, SBOM, release notes and SHA256SUMS.txt. Publishes nothing.
+.DESCRIPTION
+  The version comes from Directory.Build.props. A prerelease goes to the beta channel; a stable version goes to the
+  stable and the beta channel, so that beta users get it too.
 #>
-param([string[]]$Architectures = @('x64', 'arm64'))
+param(
+    [ValidateSet('x64', 'arm64')][string[]]$Architectures = @('x64', 'arm64'),
+    # The GitHub repository that publishes releases. Empty keeps the value of Directory.Build.props.
+    [string]$UpdateRepository = ''
+)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot
 Set-Location $root
 
-$version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+$version = (dotnet msbuild src/EvoMute.App.Wpf -getProperty:Version).Trim()
+$channels = @(if ($version.Contains('-')) { 'beta' } else { 'stable', 'beta' })
 $release = Join-Path $root 'artifacts/release'
-if (Test-Path artifacts) { Remove-Item artifacts -Recurse -Force }
+$packed = Join-Path $root 'artifacts/packed'
+foreach ($folder in $release, $packed) { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } }
 New-Item -ItemType Directory -Force $release | Out-Null
 
-$app = 'src/EvoMute.App/EvoMute.App.csproj'
 & "$PSScriptRoot/compliance.ps1" -OutputDirectory $release
 
-$iscc = & "$PSScriptRoot/find-iscc.ps1"
+# The section of this version in the changelog, or the one for unreleased changes.
+$changelog = Get-Content CHANGELOG.md -Raw
+$section = [regex]::Match($changelog, "(?ms)^## [^\r\n]*$([regex]::Escape($version))(?![\w.-]).*?(?=^## |\z)")
+if (-not $section.Success) { $section = [regex]::Match($changelog, '(?ms)^## .*?(?=^## |\z)') }
+$notes = "$release/RELEASE_NOTES.md"
+Set-Content $notes $section.Value.TrimEnd()
 
 foreach ($arch in $Architectures) {
-    $out = Join-Path $root "artifacts/publish/$arch"
-    dotnet publish $app -c Release -r "win-$arch" --self-contained -p:PublishReadyToRun=true -o $out -v q --nologo -nr:false
-    Get-ChildItem $out -Recurse -Include *.pdb, *.lib | Remove-Item # not needed at run time
-    Copy-Item LICENSE.txt, PRIVACY.md, "$release/THIRD-PARTY-NOTICES.txt" $out
-    & $iscc /Q "/DAppVersion=$version" "/DArch=$arch" "/DSourceDir=$out" "/DOutputDir=$release" installer/EvoMute.iss
-    Compress-Archive "$out/*" "$release/EvoMute-$version-$arch-portable.zip"
+    foreach ($channel in $channels) {
+        $out = Join-Path $packed "$arch-$channel"
+        & "$PSScriptRoot/pack-velopack.ps1" -Version $version -Channel $channel -Arch $arch -Output $out `
+            -UpdateRepository $UpdateRepository -ReleaseNotes $notes `
+            -Include LICENSE.txt, PRIVACY.md, "$release/THIRD-PARTY-NOTICES.txt"
+        Copy-Item "$out/*-full.nupkg", "$out/releases.win-$arch-$channel.json" $release
+    }
+
+    # One installer and one zip for each processor; neither is part of the update feed, so they can have plain names.
+    $first = Join-Path $packed "$arch-$($channels[0])"
+    Copy-Item (Get-Item "$first/*-Setup.exe").FullName "$release/EvoMute-Setup-win-$arch.exe"
+    Copy-Item (Get-Item "$first/*-Portable.zip").FullName "$release/EvoMute-Portable-win-$arch.zip"
 }
 
 Get-ChildItem $release -File | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 } | Set-Content "$release/SHA256SUMS.txt"
+& "$PSScriptRoot/verify-release.ps1" -Directory $release
 Get-ChildItem $release | Format-Table Name, Length

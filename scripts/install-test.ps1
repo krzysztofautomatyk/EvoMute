@@ -1,12 +1,15 @@
 <#
 .SYNOPSIS
   Installs, starts, updates while running, and uninstalls the published x64 build under the name EvoMuteTest.
-  An existing EvoMute installation is not touched. Run scripts/publish.ps1 first.
+  An existing EvoMute installation is not touched. This is the classic WinForms application with its Inno installer;
+  the release itself is the WPF application, see scripts/publish.ps1.
 #>
 $ErrorActionPreference = 'Stop'
 $name = 'EvoMuteTest'
 $root = Split-Path $PSScriptRoot
 $work = Join-Path ([IO.Path]::GetTempPath()) "evomute-install-$PID"
+dotnet publish "$root/src/EvoMute.App" -c Release -r win-x64 --self-contained -o "$root/artifacts/publish/x64" -v q --nologo
+if ($LASTEXITCODE) { throw 'publish failed' }
 & (& "$PSScriptRoot/find-iscc.ps1") /Q "/DName=$name" /DAppVersion=0.0.1 /DArch=x64 "/DSourceDir=$root/artifacts/publish/x64" "/DOutputDir=$work" "$root/installer/EvoMute.iss"
 $Setup = "$work/$name-0.0.1-x64-setup.exe"
 $target = Join-Path $env:LOCALAPPDATA "Programs\$name"

@@ -7,7 +7,11 @@ param(
     # Another id gives a test installation with its own data, independent of a real one.
     [string]$PackId = 'EvoMuteApp',
     [string]$Output = (Join-Path (Split-Path $PSScriptRoot) 'artifacts/velopack'),
+    # Empty keeps the value of Directory.Build.props.
     [string]$UpdateRepository = '',
+    # Files copied next to the program (licence, notices).
+    [string[]]$Include = @(),
+    [string]$ReleaseNotes = '',
     [string[]]$Define = @()
 )
 Set-StrictMode -Version Latest
@@ -20,10 +24,14 @@ $root = Split-Path $PSScriptRoot
 $publish = Join-Path $root "artifacts/velopack-publish/$PackId-$Arch"
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 
-$properties = @("-p:Version=$Version", "-p:EvoMuteUpdateRepository=$UpdateRepository")
+$properties = @("-p:Version=$Version")
+if ($UpdateRepository) { $properties += "-p:EvoMuteUpdateRepository=$UpdateRepository" }
 if ($Define) { $properties += "-p:ExtraDefine=$($Define -join '%3B')" }
 dotnet publish (Join-Path $root 'src/EvoMute.App.Wpf') -c Release -r "win-$Arch" --self-contained -o $publish @properties
 if ($LASTEXITCODE) { throw 'publish failed' }
+Get-ChildItem $publish -Recurse -Include *.pdb, *.lib | Remove-Item # not needed at run time
+foreach ($file in $Include) { Copy-Item $file $publish }
+$notes = if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
 
 Push-Location $root
 try {
@@ -31,7 +39,7 @@ try {
     dotnet vpk pack --packId $PackId --packVersion $Version --packDir $publish --mainExe EvoMute.Wpf.exe `
         --packTitle ($PackId -eq 'EvoMuteApp' ? 'EvoMute' : $PackId) --packAuthors 'EvoMute contributors' `
         --channel "win-$Arch-$Channel" --runtime "win-$Arch" --outputDir $Output `
-        --icon (Join-Path $root 'src/EvoMute.App/EvoMute.ico') --shortcuts StartMenuRoot --delta None
+        --icon (Join-Path $root 'src/EvoMute.App/EvoMute.ico') --shortcuts StartMenuRoot --delta None @notes
     if ($LASTEXITCODE) { throw 'vpk failed' }
 }
 finally { Pop-Location }

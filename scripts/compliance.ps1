@@ -3,7 +3,11 @@
   Audits licences of every shipped NuGet package, then writes the SBOM (CycloneDX) and THIRD-PARTY-NOTICES.txt.
   Fails on a licence that is not explicitly allowed.
 #>
-param([Parameter(Mandatory)][string]$OutputDirectory)
+param(
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    # The shipped application.
+    [string]$App = 'src/EvoMute.App.Wpf/EvoMute.App.Wpf.csproj'
+)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot
@@ -14,9 +18,8 @@ $allowed = 'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause'
 # Packages that ship a licence file instead of an SPDX id; the text was reviewed and is checked here.
 $reviewed = @{ 'Microsoft.ML.OnnxRuntime' = 'MIT License'; 'Microsoft.ML.OnnxRuntime.Managed' = 'MIT License' }
 
-$app = 'src/EvoMute.App/EvoMute.App.csproj'
 dotnet restore $app -v q -nr:false
-$assets = Get-Content src/EvoMute.App/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable
+$assets = Get-Content (Join-Path (Split-Path $App) 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
 $cache = @($assets.packageFolders.Keys)[0]
 $notices = [Text.StringBuilder]::new()
 [void]$notices.AppendLine('EvoMute includes the following third-party components.')
@@ -49,6 +52,7 @@ foreach ($key in $assets.libraries.Keys | Sort-Object) {
     }
 }
 
+# Update.exe and Setup.exe come from Velopack; the Rust libraries inside them are listed by that project, not here.
 Add-Notice 'Silero VAD v6.3 (speech detection model) - MIT' (Get-Content licenses/silero-vad.LICENSE.txt -Raw)
 $dotnet = Split-Path (Get-Command dotnet).Source
 Add-Notice '.NET runtime and Windows Desktop runtime - Microsoft .NET Library License (binaries for Windows)' (Get-Content "$dotnet/LICENSE.txt" -Raw)

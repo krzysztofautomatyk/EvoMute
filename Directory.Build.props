@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
+    <!-- The one version: assemblies, installer, update feed and the git tag v<Version>. -->
     <Version>2.0.0-beta.1</Version>
+    <!-- The GitHub repository that publishes releases; empty while there is none, so the program never looks for updates. -->
+    <EvoMuteUpdateRepository Condition="'$(EvoMuteUpdateRepository)' == ''"></EvoMuteUpdateRepository>
     <PathMap>$(MSBuildThisFileDirectory)=/evomute/</PathMap>
     <Product>EvoMute</Product>
     <Company>EvoMute contributors</Company>
@@ -14,6 +17,10 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <NuGetAudit>true</NuGetAudit>
+    <!-- CI restores in locked mode, so a changed dependency has to be committed. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Declared everywhere, or publishing for one processor would rewrite the lock files of the libraries. -->
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>low</NuGetAuditLevel>
   </PropertyGroup>

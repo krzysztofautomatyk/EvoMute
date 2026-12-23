@@ -12,6 +12,7 @@
     <Using Include="System.IO" />
     <Using Include="Xunit" />
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" />
     <ProjectReference Include="..\..\src\EvoMute.App.Wpf\EvoMute.App.Wpf.csproj" />
   </ItemGroup>
 </Project>

@@ -5,7 +5,6 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>EvoMute</AssemblyName>
     <RootNamespace>EvoMute.App</RootNamespace>
-    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>EvoMute.ico</ApplicationIcon>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>

@@ -508,7 +508,8 @@ public sealed class VolumeController
                     {
                         ApplyEndpoint(endpoint, existing);
                     }
-                }));
+                }
+                ));
             }
             else if (existing.AppliedMute && !existing.Fading)
             {
