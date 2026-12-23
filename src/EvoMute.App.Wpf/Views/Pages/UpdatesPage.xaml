@@ -6,7 +6,7 @@
         <StackPanel Style="{StaticResource PageBody}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text Updates}" />
             <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StatusText, Mode=OneWay}"
-                       AutomationProperties.LiveSetting="Polite" />
+                       AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
             <ProgressBar Height="6" Margin="0,8,0,0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
                          AutomationProperties.Name="{l:Text Updates.Progress}"
                          Visibility="{Binding IsDownloading, Converter={StaticResource Visible}}" />

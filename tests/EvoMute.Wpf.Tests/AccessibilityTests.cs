@@ -41,6 +41,18 @@ public sealed partial class AccessibilityTests
     }
 
     [Fact]
+    public void Every_live_region_is_announced_when_its_text_changes()
+    {
+        // WPF does not raise the event by itself; LiveSetting alone says nothing.
+        var silent = Files("*.xaml").SelectMany(file => XDocument.Load(file).Descendants()
+            .Where(e => e.Attribute("AutomationProperties.LiveSetting") is not null
+                && !e.Attributes().Any(a => a.Name.LocalName == "Announce.Changes" && a.Value == "True"))
+            .Select(e => $"{Path.GetFileName(file)}: {e.Name.LocalName}"));
+
+        Assert.Empty(silent);
+    }
+
+    [Fact]
     public void The_side_bar_shows_its_page_to_screen_readers()
     {
         // WPF finds the content of the selected tab for automation by this name only.

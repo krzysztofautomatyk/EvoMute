@@ -33,6 +33,12 @@ public partial class MainWindow : FluentWindow
         ShowGlyph();
     }
 
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        TypedText.Commit(Keyboard.FocusedElement);
+        base.OnClosing(e);
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         _meter.Stop();

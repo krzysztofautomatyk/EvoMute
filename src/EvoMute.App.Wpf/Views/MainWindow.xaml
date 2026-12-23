@@ -27,14 +27,14 @@
                 <Image x:Name="StateIcon" Width="34" Height="34" AutomationProperties.Name="{l:Text About.Logo}" />
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding StatusText}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                               AutomationProperties.LiveSetting="Polite" />
+                               AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
                     <TextBlock Text="{Binding ProfileText}" FontSize="{StaticResource FontSizeCaption}"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </DockPanel>
             <TextBlock Style="{StaticResource Problem}" Text="{Binding ProblemText}"
                        Visibility="{Binding HasProblem, Converter={StaticResource Visible}}"
-                       AutomationProperties.LiveSetting="Assertive" />
+                       AutomationProperties.LiveSetting="Assertive" l:Announce.Changes="True" />
             <TextBlock Style="{StaticResource Problem}" Text="{l:Text SaveFailed}"
                        Visibility="{Binding SaveFailed, Converter={StaticResource Visible}}" />
             <TextBlock Style="{StaticResource Note}" Text="{l:Text FirstRun}"
