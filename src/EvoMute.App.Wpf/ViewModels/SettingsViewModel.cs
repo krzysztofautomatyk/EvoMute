@@ -8,8 +8,21 @@ using EvoMute.Infrastructure;
 namespace EvoMute.Desktop.ViewModels;
 
 /// <summary>One shortcut with why it does not work, or an empty text.</summary>
-public sealed record ShortcutRow(ShortcutAction Action, string Label, string Keys, string Problem)
+/// <summary>Changed in place: a new row would be a new text box, and the keyboard focus would be lost.</summary>
+public sealed partial class ShortcutRow(ShortcutAction action) : ObservableObject
 {
+    public ShortcutAction Action => action;
+
+    [ObservableProperty]
+    public partial string Label { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Keys { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProblem))]
+    public partial string Problem { get; set; } = "";
+
     public bool HasProblem => Problem.Length > 0;
 }
 
@@ -91,7 +104,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool SaveFailed { get; private set; }
 
-    public IReadOnlyList<ShortcutRow> Shortcuts { get; private set; } = [];
+    public IReadOnlyList<ShortcutRow> Shortcuts { get; } = [.. Enum.GetValues<ShortcutAction>().Select(a => new ShortcutRow(a))];
 
     public bool ShowBluetoothWarning { get; private set; }
 
@@ -131,11 +144,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Set(PauseText, Strings.Get(status.Paused ? "Resume" : "Pause"), v => PauseText = v, nameof(PauseText));
         var profile = Strings.Format("Profiles.Menu", ProfileRow.Label(_settings.Current.ActiveProfile));
         Set(ProfileText, profile, v => ProfileText = v, nameof(ProfileText));
-        var shortcuts = Enum.GetValues<ShortcutAction>().Select(Row).ToList();
-        if (!shortcuts.SequenceEqual(Shortcuts))
+        foreach (var row in Shortcuts)
         {
-            Shortcuts = shortcuts;
-            OnPropertyChanged(nameof(Shortcuts));
+            Fill(row);
         }
         ShowActivity(status.RecentMutes);
         ShowBehaviour();
@@ -370,21 +381,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         set => Change(value, ShowNotifications, s => s with { ShowNotifications = value });
     }
 
-    private ShortcutRow Row(ShortcutAction action)
+    private void Fill(ShortcutRow row)
     {
-        var state = _tray.ShortcutStates.GetValueOrDefault(action, ShortcutState.Off);
-        return new(
-            action,
-            Strings.Get("Shortcut." + action),
-            Shown.ShortcutOf(action),
-            state is ShortcutState.Active or ShortcutState.Off ? "" : Strings.Get("Shortcut." + state));
+        var state = _tray.ShortcutStates.GetValueOrDefault(row.Action, ShortcutState.Off);
+        row.Label = Strings.Get("Shortcut." + row.Action);
+        row.Keys = Shown.ShortcutOf(row.Action);
+        row.Problem = state is ShortcutState.Active or ShortcutState.Off ? "" : Strings.Get("Shortcut." + state);
     }
 
     /// <summary>Takes a shortcut the user pressed; "" removes it.</summary>
     public void SetShortcut(ShortcutAction action, string keys)
     {
         Queue("Shortcut." + action, s => s.WithShortcut(action, keys));
-        OnPropertyChanged(nameof(Shortcuts));
+        Fill(Shortcuts.First(r => r.Action == action));
     }
 
     public string? Language
@@ -511,6 +520,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             _profile = settings.ActiveProfile;
             _debouncer.Cancel();
             _pending.Clear();
+            _callText = null;
         }
 
         LoadChoices();

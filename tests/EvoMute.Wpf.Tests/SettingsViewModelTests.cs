@@ -224,6 +224,36 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void The_call_programs_of_the_profile_left_are_not_shown_in_the_next_one()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+        model.CallApplications = "zoom, ";
+
+        h.Settings.Update(s => s.SwitchProfile("Work"));
+
+        Assert.Equal(string.Join(", ", h.Settings.Current.CallApplications), model.CallApplications);
+    }
+
+    [Fact]
+    public void Changing_a_shortcut_keeps_the_rows_so_that_the_focus_stays()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+        model.Refresh();
+        var rows = model.Shortcuts;
+        var first = rows[0];
+
+        model.SetShortcut(first.Action, "Ctrl+Alt+K");
+        model.Flush();
+        model.Refresh();
+
+        Assert.Same(rows, model.Shortcuts);
+        Assert.Same(first, model.Shortcuts[0]);
+        Assert.Equal("Ctrl+Alt+K", first.Keys);
+    }
+
+    [Fact]
     public void Test_button_mutes_for_two_seconds()
     {
         using var h = new Harness();
