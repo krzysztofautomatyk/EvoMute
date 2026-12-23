@@ -9,6 +9,18 @@ public sealed class OverviewViewModelTests
     private static OverviewViewModel Open(Harness h) => new(h.Controller, h.Settings, h.Devices, h.Tray);
 
     [Fact]
+    public void Still_meters_are_explained()
+    {
+        using var h = new Harness(new AppSettings { Trigger = MuteTrigger.HeadsetCallMode });
+        using var model = Open(h);
+
+        model.Refresh();
+
+        Assert.False(model.Listening);
+        Assert.Equal(Strings.Get("NotListening.Headset"), model.MicrophoneNote);
+    }
+
+    [Fact]
     public void Devices_profile_and_rules_are_summed_up()
     {
         using var h = new Harness(new AppSettings

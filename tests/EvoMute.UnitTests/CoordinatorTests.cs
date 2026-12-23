@@ -89,6 +89,23 @@ public sealed class CoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_closed_application_does_not_block_an_update_and_stays_in_the_journal()
+    {
+        _settings.Update(s => s with { MuteMode = MuteMode.ApplicationMuting });
+        var player = _headphones.AddSession("player");
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        Assert.True(player.Muted);
+        _headphones.Sessions.Clear(); // closed while muted: only its next start can undo that
+
+        Assert.True(await _coordinator.PrepareForUpdateAsync());
+
+        _headphones.Sessions.Add(player);
+        _coordinator.RestoreAudio();
+        WaitUntil(() => !player.Muted, "the returned application to be unmuted");
+    }
+
+    [Fact]
     public void A_suspending_application_restores_audio_and_stops_everything_until_it_ends()
     {
         SuspendFor("game");

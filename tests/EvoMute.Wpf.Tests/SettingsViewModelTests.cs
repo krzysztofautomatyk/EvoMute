@@ -132,20 +132,17 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
-    public void Still_meters_are_explained_and_the_behaviour_follows_the_trigger()
+    public void The_described_behaviour_follows_the_trigger()
     {
         using var h = new Harness();
         using var model = h.OpenSettings();
         model.Trigger = MuteTrigger.Speech;
         model.Refresh();
-        Assert.True(model.Listening);
         var speech = model.BehaviourText;
 
         model.Trigger = MuteTrigger.HeadsetCallMode;
         model.Refresh();
 
-        Assert.False(model.Listening);
-        Assert.Equal(Strings.Get("NotListening.Headset"), model.MicrophoneNote);
         Assert.NotEqual(speech, model.BehaviourText);
     }
 

@@ -84,13 +84,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public string ProblemText { get; private set; } = "";
 
-    /// <summary>Why the microphone meters stand still; empty while EvoMute listens.</summary>
-    public string MicrophoneNote { get; private set; } = "";
-
-    public bool Listening => MicrophoneNote.Length == 0;
-
-    public bool NotListening => !Listening;
-
     /// <summary>What happens and when with the current settings, one step a line.</summary>
     public string BehaviourText { get; private set; } = "";
 
@@ -145,26 +138,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Shortcuts));
         }
         ShowActivity(status.RecentMutes);
-        ShowBehaviour(status);
+        ShowBehaviour();
     }
 
-    private void ShowBehaviour(CoordinatorStatus status)
+    private void ShowBehaviour()
     {
         var s = Shown;
-        var note = !s.Enabled ? "Off"
-            : status.Paused || status.SuspendedBy is not null ? "Paused"
-            : s.Trigger == MuteTrigger.HeadsetCallMode ? "Headset"
-            : status.InCall ? "Call"
-            : "";
-        var noteText = note.Length == 0 ? "" : Strings.Get("NotListening." + note);
-        if (noteText != MicrophoneNote)
-        {
-            MicrophoneNote = noteText;
-            OnPropertyChanged(nameof(MicrophoneNote));
-            OnPropertyChanged(nameof(Listening));
-            OnPropertyChanged(nameof(NotListening));
-        }
-
         var action = s.MuteMode switch
         {
             MuteMode.ApplicationMuting => Strings.Get("Behaviour.Applications"),

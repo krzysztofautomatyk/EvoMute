@@ -69,6 +69,15 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool CanPause { get; private set; }
 
+    /// <summary>Why the microphone meters stand still; empty while EvoMute listens.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Listening), nameof(NotListening))]
+    public partial string MicrophoneNote { get; private set; } = "";
+
+    public bool Listening => MicrophoneNote.Length == 0;
+
+    public bool NotListening => !Listening;
+
     /// <summary>Called by the window while it is visible.</summary>
     public void Refresh()
     {
@@ -84,6 +93,14 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         Probability = Math.Round(status.SpeechProbability, 2);
         IsSpeech = status.IsSpeech;
         SpeechText = Strings.Get(status.IsSpeech ? "SpeechYes" : "SpeechNo");
+
+        var current = _settings.Current;
+        var note = !current.Enabled ? "Off"
+            : status.Paused || status.SuspendedBy is not null ? "Paused"
+            : current.Trigger == MuteTrigger.HeadsetCallMode ? "Headset"
+            : status.InCall ? "Call"
+            : "";
+        MicrophoneNote = note.Length == 0 ? "" : Strings.Get("NotListening." + note);
 
         var muting = status.State is EvoMuteState.Muted or EvoMuteState.ReleasePending or EvoMuteState.Restoring;
         MutedText = muting && status.MutedApplications == 0

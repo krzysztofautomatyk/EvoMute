@@ -145,6 +145,43 @@ public sealed class VolumeController
     /// <summary>Changes that could not be undone yet, e.g. because the device is unplugged.</summary>
     public bool HasPending => _entries.Count > 0 || _journalDirty || _recovery.Pending;
 
+    /// <summary>
+    /// Like <see cref="HasPending"/>, but without applications that are closed: only their next start can undo
+    /// those changes, and the journal keeps them for whichever version runs then.
+    /// </summary>
+    public bool BlocksInstallation => _journalDirty || _recovery.Pending || _entries.Exists(e => !WaitsForApplication(e));
+
+    private bool WaitsForApplication(MuteEntry entry)
+    {
+        if (entry.SessionInstanceId is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var endpoint = _outputs.OpenEndpoint(entry.DeviceId);
+            if (endpoint is null)
+            {
+                return false; // unplugged: it may well be playing there again in a moment
+            }
+
+            var sessions = _outputs.OpenSessions(entry.DeviceId);
+            try
+            {
+                return !sessions.Any(s => s.InstanceId == entry.SessionInstanceId || s.PersistentId == entry.SessionPersistentId);
+            }
+            finally
+            {
+                DisposeAll(sessions);
+            }
+        }
+        catch (COMException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>False when the configured output is not connected, so that nothing can be muted.</summary>
     public bool HasTarget { get; private set; } = true;
 

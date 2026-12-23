@@ -297,14 +297,17 @@ public sealed class ApplicationCoordinator : IDisposable
     /// <summary>
     /// Stops automatic muting and restores audio before an installation. <see cref="Resume"/> takes it back.
     /// </summary>
-    /// <returns>True only when nothing is left to restore; false also when the worker does not answer in time.</returns>
+    /// <returns>
+    /// True only when nothing is left that could be restored now (closed applications stay in the journal);
+    /// false also when the worker does not answer in time.
+    /// </returns>
     public async Task<bool> PrepareForUpdateAsync()
     {
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Post(() =>
         {
             SuspendNow(SuspendReason.Update);
-            done.SetResult(!_volume.HasPending);
+            done.SetResult(!_volume.BlocksInstallation);
         });
         try
         {
