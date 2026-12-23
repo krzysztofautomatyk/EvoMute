@@ -10,6 +10,7 @@
             <CheckBox Content="{l:Text StartWithWindows}" IsChecked="{Binding StartWithWindows}" />
             <CheckBox Content="{l:Text StartMinimized}" IsChecked="{Binding StartMinimized}" />
             <CheckBox Content="{l:Text Notifications}" IsChecked="{Binding ShowNotifications}" />
+            <TextBlock Style="{StaticResource Note}" Text="{l:Text Notifications.Help}" />
             <TextBlock Style="{StaticResource Section}" Text="{l:Text Appearance}" />
             <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Theme}">
                 <ComboBox ItemsSource="{Binding Themes}" SelectedValuePath="Value" SelectedValue="{Binding Theme}"

@@ -16,6 +16,7 @@
             <TextBlock Text="{l:Text Profiles.Programs}" Margin="0,0,0,4" />
             <ui:TextBox Text="{Binding Applications, UpdateSourceTrigger=LostFocus}"
                         AutomationProperties.Name="{l:Text Profiles.Programs}" />
+            <TextBlock Style="{StaticResource Note}" Text="{l:Text Profiles.ProgramsHelp}" />
             <WrapPanel Margin="0,10,0,0">
                 <Button Content="{l:Text Profiles.Activate}" Command="{Binding ActivateCommand}" Margin="0,0,8,8" />
                 <Button Content="{l:Text Profiles.SetDefault}" Command="{Binding SetDefaultCommand}" Margin="0,0,8,8" />

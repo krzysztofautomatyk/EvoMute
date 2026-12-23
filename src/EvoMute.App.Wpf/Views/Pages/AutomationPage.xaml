@@ -11,6 +11,11 @@
                 <ComboBox ItemsSource="{Binding Triggers}" SelectedValuePath="Value"
                           SelectedValue="{Binding Trigger}" AutomationProperties.Name="{l:Text Trigger}" />
             </HeaderedContentControl>
+            <TextBlock Style="{StaticResource Section}" Text="{l:Text Behaviour}" />
+            <Border Style="{StaticResource Card}">
+                <TextBlock Text="{Binding BehaviourText}" TextWrapping="Wrap" LineHeight="22"
+                           AutomationProperties.Name="{Binding BehaviourText}" />
+            </Border>
             <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Sensitivity}"
                                     Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
                 <DockPanel>

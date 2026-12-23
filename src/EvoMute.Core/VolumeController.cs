@@ -197,6 +197,27 @@ public sealed class VolumeController
         RestoreNow();
     }
 
+    /// <summary>
+    /// For a process that outlives the one that muted: undoes what that one left, and tries again until nothing is
+    /// left, for example until a closed application is started again.
+    /// </summary>
+    /// <param name="ownerProcessId">The process whose journal may be taken over.</param>
+    /// <param name="wait">Waits for the given time; true ends the attempts.</param>
+    /// <param name="attempt">Runs one attempt, or returns false because somebody else looks after the audio now.</param>
+    public void RecoverUntilDone(int ownerProcessId, Func<TimeSpan, bool> wait, Func<Action, bool> attempt)
+    {
+        if (!attempt(() => Recover(ownerProcessId)))
+        {
+            return;
+        }
+
+        var delay = TimeSpan.FromSeconds(1);
+        while (HasPending && !wait(delay) && attempt(RestoreNow))
+        {
+            delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 30));
+        }
+    }
+
     public void Mute(MuteOptions options)
     {
         if (_recovery.Pending)

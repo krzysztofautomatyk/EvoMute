@@ -84,6 +84,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public string ProblemText { get; private set; } = "";
 
+    /// <summary>Why the microphone meters stand still; empty while EvoMute listens.</summary>
+    public string MicrophoneNote { get; private set; } = "";
+
+    public bool Listening => MicrophoneNote.Length == 0;
+
+    public bool NotListening => !Listening;
+
+    /// <summary>What happens and when with the current settings, one step a line.</summary>
+    public string BehaviourText { get; private set; } = "";
+
     public bool HasProblem { get; private set; }
 
     public bool SaveFailed { get; private set; }
@@ -135,6 +145,47 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Shortcuts));
         }
         ShowActivity(status.RecentMutes);
+        ShowBehaviour(status);
+    }
+
+    private void ShowBehaviour(CoordinatorStatus status)
+    {
+        var s = Shown;
+        var note = !s.Enabled ? "Off"
+            : status.Paused || status.SuspendedBy is not null ? "Paused"
+            : s.Trigger == MuteTrigger.HeadsetCallMode ? "Headset"
+            : status.InCall ? "Call"
+            : "";
+        var noteText = note.Length == 0 ? "" : Strings.Get("NotListening." + note);
+        if (noteText != MicrophoneNote)
+        {
+            MicrophoneNote = noteText;
+            OnPropertyChanged(nameof(MicrophoneNote));
+            OnPropertyChanged(nameof(Listening));
+            OnPropertyChanged(nameof(NotListening));
+        }
+
+        var action = s.MuteMode switch
+        {
+            MuteMode.ApplicationMuting => Strings.Get("Behaviour.Applications"),
+            MuteMode.AudioDucking => Strings.Format("Behaviour.Ducking", s.MutedVolumePercent),
+            _ => Strings.Get("Behaviour.Silence"),
+        };
+        var lines = s.Trigger == MuteTrigger.Speech
+            ? new List<string>
+            {
+                Strings.Get(s.OnlyWhenMicrophoneInUse ? "Behaviour.Speech.ListenInUse" : "Behaviour.Speech.ListenAlways"),
+                Strings.Format("Behaviour.Speech.Start", s.SpeechActivationMs, action),
+                Strings.Format("Behaviour.Speech.End", s.SpeechReleaseMs),
+            }
+            : [Strings.Get("Behaviour.Headset.Listen"), Strings.Format("Behaviour.Headset.Start", action), Strings.Get("Behaviour.Headset.End")];
+        if (s.PauseDuringCalls)
+        {
+            lines.Add(Strings.Get("Behaviour.Calls"));
+        }
+
+        Set(BehaviourText, string.Join(Environment.NewLine, lines.Select((line, i) => $"{i + 1}. {line}")),
+            v => BehaviourText = v, nameof(BehaviourText));
     }
 
     // --- choices --------------------------------------------------------------

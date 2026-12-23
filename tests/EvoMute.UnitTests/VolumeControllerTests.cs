@@ -582,6 +582,63 @@ public sealed class VolumeControllerTests : IDisposable
         Assert.Equal(0.56f, _headphones.Volume);
     }
 
+    [Fact]
+    public void Recovery_is_tried_again_until_a_closed_application_returns()
+    {
+        _headphones.AddSession("Spotify");
+        _controller.Mute(Apps);
+        _headphones.Sessions.Clear(); // closed, and then the process dies
+
+        FakeSession? returned = null;
+        List<TimeSpan> waits = [];
+        Create().RecoverUntilDone(Environment.ProcessId, delay =>
+        {
+            waits.Add(delay);
+            if (waits.Count == 8)
+            {
+                returned = _headphones.AddSession("Spotify");
+                returned.Muted = true; // Windows applies the remembered state
+            }
+
+            return waits.Count > 20;
+        }, Now);
+
+        Assert.False(returned?.Muted);
+        Assert.False(File.Exists(JournalPath));
+        Assert.Equal(8, waits.Count);
+        Assert.True(waits.Min() >= TimeSpan.FromSeconds(1)); // no busy loop
+        Assert.Equal(TimeSpan.FromSeconds(30), waits.Max());
+    }
+
+    [Fact]
+    public void Recovery_ends_when_somebody_else_looks_after_the_audio()
+    {
+        _headphones.AddSession("Spotify");
+        _controller.Mute(Apps);
+        _headphones.Sessions.Clear();
+
+        var attempts = 0;
+        Create().RecoverUntilDone(Environment.ProcessId, _ => false, change =>
+        {
+            if (++attempts > 2)
+            {
+                return false;
+            }
+
+            change();
+            return true;
+        });
+
+        Assert.Equal(3, attempts);
+        Assert.True(File.Exists(JournalPath)); // left for the new instance
+    }
+
+    private static bool Now(Action change)
+    {
+        change();
+        return true;
+    }
+
     /// <summary>The user unmuted: it has to be seen for a while before it counts.</summary>
     private void NoticeUnmute()
     {

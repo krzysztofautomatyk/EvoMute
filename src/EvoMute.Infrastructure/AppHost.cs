@@ -147,6 +147,7 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
     public static int Run(int processId)
     {
         using var running = SingleInstance.MarkWatchdogRunning();
+        using var exit = SingleInstance.ExitRequests();
         try
         {
             using var main = Process.GetProcessById(processId);
@@ -157,7 +158,18 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
             // Already gone.
         }
 
-        RestoreFromJournal(processId);
+        using var outputs = new AudioSessionManager();
+        Controller(outputs).RecoverUntilDone(processId, exit.WaitOne, attempt => SingleInstance.HoldRecovery(() =>
+        {
+            // A new instance takes the journal over, and has a watchdog of its own.
+            if (SingleInstance.IsRunning())
+            {
+                return false;
+            }
+
+            attempt();
+            return true;
+        }));
         return 0;
     }
 
@@ -165,9 +177,11 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
     public static void RestoreFromJournal(int? ownerProcessId)
     {
         using var outputs = new AudioSessionManager();
-        var journal = new RecoveryJournal(AppPaths.Journal, NullLogger<RecoveryJournal>.Instance);
-        new VolumeController(outputs, journal, NullLogger<VolumeController>.Instance).Recover(ownerProcessId);
+        Controller(outputs).Recover(ownerProcessId);
     }
+
+    private static VolumeController Controller(AudioSessionManager outputs) => new(
+        outputs, new RecoveryJournal(AppPaths.Journal, NullLogger<RecoveryJournal>.Instance), NullLogger<VolumeController>.Instance);
 
     public void Start()
     {
@@ -219,7 +233,47 @@ public sealed class SingleInstance : IDisposable
     private readonly EventWaitHandle _show = new(false, EventResetMode.AutoReset, Prefix + "ShowSettings");
     private readonly EventWaitHandle _exit = new(false, EventResetMode.AutoReset, Prefix + "Exit");
 
-    public SingleInstance() => _mutex = new Mutex(true, Prefix + "Instance", out IsFirst);
+    public SingleInstance()
+    {
+        _mutex = new Mutex(true, Prefix + "Instance", out IsFirst);
+        if (IsFirst)
+        {
+            // Lets a watchdog that is just changing the audio finish; it starts nothing after this.
+            HoldRecovery(static () => true);
+        }
+    }
+
+    public static bool IsRunning() => Exists("Instance");
+
+    /// <summary>Signalled when an installer or "--exit" asks every process of this application to end.</summary>
+    public static EventWaitHandle ExitRequests() => new(false, EventResetMode.AutoReset, Prefix + "Exit");
+
+    /// <summary>Only one process at a time takes over or changes what another one left behind.</summary>
+    public static bool HoldRecovery(Func<bool> work)
+    {
+        using var mutex = new Mutex(false, Prefix + "Recovery");
+        bool owned;
+        try
+        {
+            owned = mutex.WaitOne(TimeSpan.FromSeconds(10));
+        }
+        catch (AbandonedMutexException)
+        {
+            owned = true;
+        }
+
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            if (owned)
+            {
+                mutex.ReleaseMutex();
+            }
+        }
+    }
 
     public readonly bool IsFirst;
 
@@ -237,10 +291,11 @@ public sealed class SingleInstance : IDisposable
     /// <summary>Returns true once neither the application nor its watchdog is running, so files can be replaced.</summary>
     public static bool RequestExit(TimeSpan timeout)
     {
-        Signal("Exit");
         var watch = Stopwatch.StartNew();
         while (Exists("Instance") || Exists("Watchdog"))
         {
+            Signal("Exit"); // repeated: a watchdog starts to listen only after the application has gone
+
             if (watch.Elapsed > timeout)
             {
                 return false;
