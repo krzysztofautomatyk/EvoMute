@@ -22,3 +22,15 @@ if (Test-Path $sums) {
     }
     'ok: SHA256SUMS.txt'
 }
+
+$notices = Join-Path $Directory 'THIRD-PARTY-NOTICES.txt'
+if (Test-Path $notices) {
+    # MIT and the like require the text itself, not only the name of the licence.
+    if (Select-String $notices -Pattern '^Licensed under ' -Quiet) { throw 'a notice names a licence without its text' }
+    'ok: THIRD-PARTY-NOTICES.txt'
+}
+foreach ($sbom in Get-ChildItem $Directory -Filter '*.sbom.cdx.json') {
+    $version = (Get-Content $sbom.FullName -Raw | ConvertFrom-Json).metadata.component.version
+    if ($version -eq '0.0.0') { throw "$($sbom.Name) does not say which version it describes" }
+    "ok: $($sbom.Name) ($version)"
+}

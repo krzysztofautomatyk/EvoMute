@@ -24,6 +24,21 @@ $cache = @($assets.packageFolders.Keys)[0]
 $notices = [Text.StringBuilder]::new()
 [void]$notices.AppendLine('EvoMute includes the following third-party components.')
 
+# For packages that name the licence but do not carry its text.
+$mit = @'
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+'@
+
 function Add-Notice([string]$title, [string]$text) {
     [void]$notices.AppendLine().AppendLine('=' * 78).AppendLine($title).AppendLine('=' * 78).AppendLine($text.Trim())
 }
@@ -46,7 +61,13 @@ foreach ($key in $assets.libraries.Keys | Sort-Object) {
         throw "Licence of $key is not allowed or was not reviewed: $($license.InnerText)"
     }
     Write-Host "licence ok: $key ($name)"
-    Add-Notice "$id $packageVersion - $name" ($text ?? "Licensed under $name. $($nuspec.package.metadata.copyright)")
+    if (-not $text) {
+        $holder = $nuspec.package.metadata['copyright']?.InnerText
+        $holder ??= "Copyright (c) $($nuspec.package.metadata['authors'].InnerText)"
+        if ($name -ne 'MIT') { throw "No licence text for $key ($name)" }
+        $text = "$holder`n`n$mit"
+    }
+    Add-Notice "$id $packageVersion - $name" $text
     Get-ChildItem $folder -File | Where-Object Name -match '^ThirdPartyNotices' | ForEach-Object {
         Add-Notice "$id - third-party notices" (Get-Content $_.FullName -Raw)
     }
@@ -66,6 +87,7 @@ dotnet tool run dotnet-CycloneDX -- $app -o $OutputDirectory -fn EvoMute.sbom.cd
 $sbomPath = "$OutputDirectory/EvoMute.sbom.cdx.json"
 $sbom = Get-Content $sbomPath -Raw | ConvertFrom-Json -AsHashtable
 $model = 'src/EvoMute.Vad/Models/silero_vad_16k_op15.onnx'
+$sbom.metadata.component.version = (dotnet msbuild $app -getProperty:Version).Trim()
 $sbom.components = @($sbom.components) + @(
     [ordered]@{
         type = 'machine-learning-model'; name = 'silero-vad'; version = '6.3'
