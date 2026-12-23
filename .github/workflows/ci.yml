@@ -60,15 +60,14 @@ jobs:
         shell: pwsh
         run: scripts/publish.ps1
 
+      # The packages are not uploaded: a few hundred MB per run fill the artifact quota of a private repository. The
+      # release workflow builds its own.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true # a full quota must not fail a build whose tests passed
         with:
           name: coverage
           path: coverage
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: EvoMute
-          path: artifacts/release/*
-          if-no-files-found: error
+          retention-days: 5
 
   dependency-review:
     # Needs the dependency graph of the repository (on by default for public repositories).
@@ -88,3 +87,4 @@ jobs:
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false

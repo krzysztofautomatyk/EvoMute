@@ -52,6 +52,7 @@ jobs:
           name: release
           path: artifacts/release/*
           if-no-files-found: error
+          retention-days: 1
 
   draft:
     needs: build
