@@ -8,7 +8,7 @@ Intelligent, privacy-first audio muting and ducking for Windows: your music gets
 finish. It sits near the clock and works with programs that use a Windows microphone. Speech is detected in your computer's
 memory: no recording, no account, no telemetry. The only use of the network is looking for updates, which you can turn off.
 
-> **Status: 2.0.0 beta, not released yet.** Automated tests pass, but the new application has **not been validated on real
+> **Status: 2.1.0, not released yet.** Automated tests pass, but the new application has **not been validated on real
 > hardware** (muting, headsets, games, calls). See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
 
 **Made for headphones and dictation.** With loudspeakers, voices in the music can trigger it.
@@ -32,7 +32,7 @@ memory: no recording, no account, no telemetry. The only use of the network is l
 
 Windows 11 x64. Windows 10 22H2 and ARM64 are built but **not tested**. No .NET and no administrator rights are needed.
 
-1. Download `EvoMute-Setup-win-x64.exe` from [Releases](../../releases). `EvoMute-Portable-win-x64.zip` runs without installing
+1. Download `EvoMute-<version>-Setup-win-x64.exe` from [Releases](../../releases). `EvoMute-<version>-Portable-win-x64.zip` runs without installing
    but does not update itself.
 2. The files are **not signed**, so Windows may warn. Continue only if you got them from this repository; compare
    `Get-FileHash <file>` with `SHA256SUMS.txt`, then **More info > Run anyway**.

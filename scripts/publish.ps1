@@ -24,6 +24,7 @@ foreach ($folder in $release, $packed) { if (Test-Path $folder) { Remove-Item $f
 New-Item -ItemType Directory -Force $release | Out-Null
 
 & "$PSScriptRoot/compliance.ps1" -OutputDirectory $release
+Move-Item "$release/EvoMute.sbom.cdx.json" "$release/EvoMute-$version.sbom.cdx.json"
 
 # The section of this version in the changelog, or the one for unreleased changes.
 $changelog = Get-Content CHANGELOG.md -Raw
@@ -43,8 +44,8 @@ foreach ($arch in $Architectures) {
 
     # One installer and one zip for each processor; neither is part of the update feed, so they can have plain names.
     $first = Join-Path $packed "$arch-$($channels[0])"
-    Copy-Item (Get-Item "$first/*-Setup.exe").FullName "$release/EvoMute-Setup-win-$arch.exe"
-    Copy-Item (Get-Item "$first/*-Portable.zip").FullName "$release/EvoMute-Portable-win-$arch.zip"
+    Copy-Item (Get-Item "$first/*-Setup.exe").FullName "$release/EvoMute-$version-Setup-win-$arch.exe"
+    Copy-Item (Get-Item "$first/*-Portable.zip").FullName "$release/EvoMute-$version-Portable-win-$arch.zip"
 }
 
 Get-ChildItem $release -File | Sort-Object Name | ForEach-Object {

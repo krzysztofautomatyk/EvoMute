@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (2.0.0-beta.1)
+## 2.1.0
 
 Added
 - Application rules: mute, lower to a level, lower relative to its volume, exclude, or suspend EvoMute while the program runs.
@@ -16,6 +16,7 @@ Added
   previous version and going back by itself when a new version does not start.
 
 - Sorting, filters, group actions, program status and details on the Applications screen.
+- Names of installers, portable zips and packages contain the version.
 - A release pipeline for x64 and ARM64 with GitHub Actions (not yet run), SBOM and checksums; MIT licence.
 
 Changed

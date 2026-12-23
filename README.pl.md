@@ -8,7 +8,7 @@ Inteligentne wyciszanie i ściszanie dźwięku w Windows z poszanowaniem prywatn
 skończysz. Program siedzi przy zegarze i działa z programami korzystającymi z mikrofonu Windows. Mowa jest wykrywana w pamięci
 komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzania aktualizacji, które można wyłączyć.
 
-> **Stan: 2.0.0 beta, jeszcze niewydana.** Testy automatyczne przechodzą, ale nowa aplikacja **nie została sprawdzona na
+> **Stan: 2.1.0, jeszcze niewydana.** Testy automatyczne przechodzą, ale nowa aplikacja **nie została sprawdzona na
 > prawdziwym sprzęcie** (wyciszanie, słuchawki, gry, rozmowy). Zobacz [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
 
 **Z myślą o słuchawkach i dyktowaniu.** Przy głośnikach głosy w muzyce mogą uruchamiać wyciszanie.
@@ -32,7 +32,7 @@ komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzani
 
 Windows 11 x64. Wersje dla Windows 10 22H2 i ARM64 są budowane, ale **nieprzetestowane**. Nie trzeba .NET ani administratora.
 
-1. Pobierz `EvoMute-Setup-win-x64.exe` z [Releases](../../releases). `EvoMute-Portable-win-x64.zip` działa bez instalacji, ale
+1. Pobierz `EvoMute-<version>-Setup-win-x64.exe` z [Releases](../../releases). `EvoMute-<version>-Portable-win-x64.zip` działa bez instalacji, ale
    sam się nie aktualizuje.
 2. Pliki **nie są podpisane**, więc Windows może ostrzec. Kontynuuj tylko, gdy pochodzą z tego repozytorium; porównaj
    `Get-FileHash <plik>` z `SHA256SUMS.txt`, potem **Więcej informacji > Uruchom mimo to**.

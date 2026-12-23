@@ -25,4 +25,6 @@ Interrupting them can leave it muted; `EvoMute.exe --restore` with the same `EVO
 * Record only measured results in docs/TEST_REPORT.md; mark everything else NOT VERIFIED.
 * User interface texts go to `src/EvoMute.App/Languages/en.json` and `pl.json`; a test checks that both are complete.
 * Set `EVOMUTE_INSTANCE` together with `EVOMUTE_DATA_DIR` for test copies, or they share the real autostart entry.
+* Names of installers, portable zips, update packages and the SBOM always contain the version
+  (`EvoMute-2.1.0-Setup-win-x64.exe`).
 * Warnings are errors. `EVOMUTE_DATA_DIR` redirects settings, journal and logs; `EVOMUTE_DEBUG=1` logs state changes.

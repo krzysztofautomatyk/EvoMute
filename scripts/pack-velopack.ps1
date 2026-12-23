@@ -41,5 +41,9 @@ try {
         --channel "win-$Arch-$Channel" --runtime "win-$Arch" --outputDir $Output `
         --icon (Join-Path $root 'src/EvoMute.App/EvoMute.ico') --shortcuts StartMenuRoot --delta None @notes
     if ($LASTEXITCODE) { throw 'vpk failed' }
+    # Every file name carries the version; vpk leaves it out of the installer and the portable zip.
+    foreach ($kind in 'Setup.exe', 'Portable.zip') {
+        Move-Item "$Output/$PackId-win-$Arch-$Channel-$kind" "$Output/$PackId-$Version-win-$Arch-$Channel-$kind" -Force
+    }
 }
 finally { Pop-Location }
