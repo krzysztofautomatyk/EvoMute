@@ -6,6 +6,7 @@ using Wpf.Ui.Appearance;
 using Wpf.Ui.Markup;
 using EvoMute.Core;
 using EvoMute.Infrastructure;
+using EvoMute.Updates;
 using EvoMute.Desktop.ViewModels;
 using EvoMute.Desktop.Views;
 
@@ -14,7 +15,11 @@ namespace EvoMute.Desktop;
 internal static class Program
 {
     [STAThread]
-    private static int Main(string[] args) => AppHost.Run(args, new WpfInterface());
+    private static int Main(string[] args)
+    {
+        Updating.RunInstallerHooks();
+        return AppHost.Run(args, new WpfInterface());
+    }
 
     private sealed class WpfInterface : IUserInterface
     {
@@ -25,6 +30,7 @@ internal static class Program
             .AddSingleton<IDialogs, WindowsDialogs>()
             .AddSingleton<IUiDispatcher>(_ => new DispatcherUi(Dispatcher.CurrentDispatcher))
             .AddSingleton<IGlobalHotkey, WindowsHotkey>()
+            .AddUpdates()
             .AddSingleton<AppActions>()
             .AddSingleton<TrayViewModel>();
 
@@ -44,6 +50,24 @@ internal static class Program
                 e.Handled = true;
             };
 
+            var updateStore = services.GetRequiredService<UpdateStore>();
+            var updates = services.GetRequiredService<UpdateCoordinator>();
+            var start = UpdateStartup.OnStart(updateStore, updates.CurrentVersion);
+            if (start == StartAction.RollBack)
+            {
+                logger.LogError("Version {Version} did not start properly; going back", updates.CurrentVersion);
+                Watchdog.RestoreFromJournal(ownerProcessId: null);
+                try
+                {
+                    services.GetRequiredService<IUpdateBackend>().RollBackAfterExit();
+                    return;
+                }
+                catch (Exception e)
+                {
+                    logger.LogError(e, "The previous version could not be restored");
+                }
+            }
+
             var coordinator = services.GetRequiredService<ApplicationCoordinator>();
             var tray = services.GetRequiredService<TrayViewModel>();
             var ui = services.GetRequiredService<IUiDispatcher>();
@@ -62,6 +86,7 @@ internal static class Program
                 app.Shutdown();
             };
             instance.Listen(() => ui.Post(() => windows.Show()), () => ui.Post(icon.Exit));
+            services.GetRequiredService<UpdateHost>().Shutdown = icon.Exit;
 
             tray.Refresh();
             coordinator.Start();
@@ -69,6 +94,23 @@ internal static class Program
             {
                 windows.Show();
             }
+
+            // Asks nothing of the network unless the mode says so and a check is due.
+            var seconds = 0;
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            timer.Tick += async (_, _) =>
+            {
+                seconds += 15;
+                if (start == StartAction.Verify && seconds >= 15 && coordinator.Status.State != EvoMuteState.Error)
+                {
+                    start = StartAction.Normal;
+                    UpdateStartup.ConfirmHealthy(updateStore, DateTimeOffset.UtcNow);
+                    logger.LogInformation("Version {Version} passed the check after updating", updates.CurrentVersion);
+                }
+
+                await updates.TickAsync();
+            };
+            timer.Start();
 
             app.Run();
         }

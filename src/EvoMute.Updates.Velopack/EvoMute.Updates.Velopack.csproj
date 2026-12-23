@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The only project that uses the network: looking for and fetching new versions. -->
+  <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Velopack" />
+    <ProjectReference Include="..\EvoMute.Updates\EvoMute.Updates.csproj" />
+  </ItemGroup>
+</Project>

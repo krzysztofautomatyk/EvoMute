@@ -1,0 +1,37 @@
+# Builds the WPF application and packs it with Velopack into a local folder. Publishes nothing.
+#   pwsh scripts/pack-velopack.ps1 -Version 2.0.0-beta.1 -Channel beta
+param(
+    [Parameter(Mandatory)][string]$Version,
+    [ValidateSet('stable', 'beta')][string]$Channel = 'stable',
+    [ValidateSet('x64', 'arm64')][string]$Arch = 'x64',
+    # Another id gives a test installation with its own data, independent of a real one.
+    [string]$PackId = 'EvoMuteApp',
+    [string]$Output = (Join-Path (Split-Path $PSScriptRoot) 'artifacts/velopack'),
+    [string]$UpdateRepository = '',
+    [string[]]$Define = @()
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+# The installer of Velopack puts the program into %LOCALAPPDATA%\<id> and removes that folder when uninstalled.
+if ($PackId -eq 'EvoMute') { throw 'The id must not be EvoMute: that folder holds settings and the recovery journal.' }
+
+$root = Split-Path $PSScriptRoot
+$publish = Join-Path $root "artifacts/velopack-publish/$PackId-$Arch"
+if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
+
+$properties = @("-p:Version=$Version", "-p:EvoMuteUpdateRepository=$UpdateRepository")
+if ($Define) { $properties += "-p:ExtraDefine=$($Define -join '%3B')" }
+dotnet publish (Join-Path $root 'src/EvoMute.App.Wpf') -c Release -r "win-$Arch" --self-contained -o $publish @properties
+if ($LASTEXITCODE) { throw 'publish failed' }
+
+Push-Location $root
+try {
+    dotnet tool restore
+    dotnet vpk pack --packId $PackId --packVersion $Version --packDir $publish --mainExe EvoMute.Wpf.exe `
+        --packTitle ($PackId -eq 'EvoMuteApp' ? 'EvoMute' : $PackId) --packAuthors 'EvoMute contributors' `
+        --channel "win-$Arch-$Channel" --runtime "win-$Arch" --outputDir $Output `
+        --icon (Join-Path $root 'src/EvoMute.App/EvoMute.ico') --shortcuts StartMenuRoot
+    if ($LASTEXITCODE) { throw 'vpk failed' }
+}
+finally { Pop-Location }

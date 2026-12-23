@@ -19,6 +19,10 @@
     <Resource Include="..\..\assets\logo\evomute-256.png" Link="Assets\logo.png" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\EvoMute.Updates.Velopack\EvoMute.Updates.Velopack.csproj" />
+    <AssemblyMetadata Include="UpdateRepository" Value="$(EvoMuteUpdateRepository)" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <Using Include="System.IO" />

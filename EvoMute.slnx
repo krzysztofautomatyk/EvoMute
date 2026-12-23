@@ -6,6 +6,7 @@
     <Project Path="src/EvoMute.Core/EvoMute.Core.csproj" />
     <Project Path="src/EvoMute.Infrastructure/EvoMute.Infrastructure.csproj" />
     <Project Path="src/EvoMute.Updates/EvoMute.Updates.csproj" />
+    <Project Path="src/EvoMute.Updates.Velopack/EvoMute.Updates.Velopack.csproj" />
     <Project Path="src/EvoMute.Vad/EvoMute.Vad.csproj" />
   </Folder>
   <Folder Name="/tests/">

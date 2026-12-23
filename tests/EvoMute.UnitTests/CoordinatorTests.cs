@@ -930,7 +930,7 @@ public sealed partial class SettingsAndUiTests : IDisposable
     }
 
     [Fact]
-    public void Source_contains_no_network_code()
+    public void Only_the_update_adapter_contains_network_code()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "EvoMute.slnx")))
@@ -940,6 +940,7 @@ public sealed partial class SettingsAndUiTests : IDisposable
 
         var offenders = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar))
+            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "EvoMute.Updates.Velopack" + Path.DirectorySeparatorChar))
             .Where(f => NetworkApi().IsMatch(File.ReadAllText(f)));
         Assert.Empty(offenders);
     }

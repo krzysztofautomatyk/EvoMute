@@ -1,6 +1,8 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using EvoMute.Core;
 using EvoMute.Updates;
+using EvoMute.Updates.VelopackAdapter;
 
 namespace EvoMute.UnitTests;
 
@@ -23,6 +25,29 @@ public sealed class SemVersionTests
     {
         Assert.Equal(SemVersion.Parse("2.0.0"), SemVersion.Parse("2.0.0+abc123"));
         Assert.All(["", "2", "2.0", "2.0.0.1", "a.b.c", "2.0.0-", "-1.0.0"], text => Assert.False(SemVersion.TryParse(text, out _), text));
+    }
+}
+
+public sealed class VelopackBackendTests
+{
+    [Theory]
+    [InlineData(403, UpdateError.RateLimited)]
+    [InlineData(429, UpdateError.RateLimited)]
+    [InlineData(404, UpdateError.NotFound)]
+    [InlineData(503, UpdateError.Server)]
+    [InlineData(0, UpdateError.Offline)]
+    public void Network_failures_have_names(int status, UpdateError expected)
+    {
+        var failure = new HttpRequestException("x", null, status == 0 ? null : (System.Net.HttpStatusCode)status);
+
+        Assert.Equal(expected, VelopackBackend.Named(failure)?.Error);
+    }
+
+    [Fact]
+    public void Every_processor_and_channel_has_a_feed_of_its_own()
+    {
+        Assert.Equal("win-x64-stable", VelopackBackend.ChannelName(Architecture.X64, UpdateChannel.Stable));
+        Assert.Equal("win-arm64-beta", VelopackBackend.ChannelName(Architecture.Arm64, UpdateChannel.Beta));
     }
 }
 
