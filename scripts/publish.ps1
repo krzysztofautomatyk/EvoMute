@@ -37,7 +37,7 @@ foreach ($arch in $Architectures) {
         $out = Join-Path $packed "$arch-$channel"
         & "$PSScriptRoot/pack-velopack.ps1" -Version $version -Channel $channel -Arch $arch -Output $out `
             -UpdateRepository $UpdateRepository -ReleaseNotes $notes `
-            -Include LICENSE.txt, PRIVACY.md, "$release/THIRD-PARTY-NOTICES.txt"
+            -Include LICENSE, PRIVACY.md, "$release/THIRD-PARTY-NOTICES.txt"
         Copy-Item "$out/*-full.nupkg", "$out/releases.win-$arch-$channel.json" $release
     }
 

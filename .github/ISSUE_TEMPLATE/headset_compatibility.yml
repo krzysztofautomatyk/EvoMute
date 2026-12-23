@@ -1,0 +1,34 @@
+name: Headset compatibility report
+description: How a headset works with EvoMute
+labels: [headset]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: EvoMute version
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+    validations:
+      required: true
+  - type: input
+    id: headset
+    attributes:
+      label: Headset model
+    validations:
+      required: true
+  - type: input
+    id: connection
+    attributes:
+      label: Connection (Bluetooth A2DP, Hands-Free, USB, cable)
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What works and what does not
+    validations:
+      required: true

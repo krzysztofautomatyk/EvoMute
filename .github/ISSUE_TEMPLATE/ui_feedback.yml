@@ -1,0 +1,22 @@
+name: UI/UX feedback
+description: Something is unclear or awkward in the interface
+labels: [ui]
+body:
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What was hard, and what would help
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Language, theme and display scaling
+    validations:
+      required: false

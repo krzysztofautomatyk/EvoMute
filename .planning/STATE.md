@@ -82,3 +82,20 @@ Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernizatio
 
 > Kontynuuj EvoMute 2.0. Przeczytaj `.planning/STATE.md` i `.planning/SPEC.md`. Jesteś na gałęzi `modernization/evomute-2`.
 > Zacznij od sekcji "Next". Commituj po każdym etapie i nie publikuj niczego.
+
+## Phases 9-11, interrupted by a usage limit (2026-12-23)
+
+Done: release scripts, lock files and workflows (never run), Applications screen for section 19, `scripts/bench-app.ps1`, MIT
+`LICENSE`, public documents, issue and PR templates. 237 unit and 81 view model tests passed; integration tests not rerun.
+
+Measured (x64, automation off): start to window median 1.9 s WinForms, 2.5 s WPF (both ReadyToRun; the packed WPF build is
+not ReadyToRun); private memory 30 MB WinForms, 42 MB WPF, watchdog 7 MB; working set 81 and 110 MB (WPF above the 100 MB
+target); idle CPU in 60 s about 0.6-0.7 s of one core; Setup 95 MB x64 and 87 MB ARM64, package 87 and 81 MB, no deltas.
+
+Open:
+* README.md and README.pl.md still describe 1.4.0 and say "no internet"; rewrite (section 50), with real screenshots.
+* Read the results of `EvoMute.Bench vad` and `load`; write the benchmarks into `docs/TEST_REPORT.md`.
+* CHANGELOG entry, `graphify update .`, integration tests.
+* WinForms stays: parity is not proven without hardware validation of the WPF application.
+* User decisions before publication: `docs/sales/`, right to publish under MIT, `CLAUDE.md` network rule.
+* `artifacts/release` now holds the WPF build; the earlier WinForms packages there were replaced.

@@ -10,11 +10,25 @@ into it (no build has one yet). It then asks GitHub for the list of releases at 
 version when you choose so. As with any download, GitHub sees your IP address and the program that asks; EvoMute adds no data
 about you, your settings or your audio. You can set updates to "Only when I ask" or turn them off.
 
-The folder `%LOCALAPPDATA%\EvoMute` holds your settings, logs (up to about 10 MB: start and stop, device names, names of programs that use the microphone, errors, and for
-every mute its time, sound level and speech probability) and, while audio is muted, the data needed to restore it.
+### What is stored, where and for how long
 
-A diagnostic report is created only when you ask for it. Your Windows user name and computer name are removed; device and
-application names are kept. Open the zip file before you share it. Uninstalling offers to delete the folder.
+Everything is in `%LOCALAPPDATA%\EvoMute` on your computer.
+
+| File | Content | Kept |
+|---|---|---|
+| `settings.json`, `settings.before-update.json` | settings, profiles, application rules | until you delete them |
+| `icons` | program icons and your own ones | until you delete them |
+| `logs\evomute.log` | start and stop, device names, programs that use the microphone, errors; time, level and speech probability of every mute | up to about 10 MB, oldest removed |
+| `recovery.json` | device and session identifiers (they include program paths) and the levels to restore | only while audio is changed |
+| `headsets.txt` | identifiers of audio outputs that have played stereo, so that call mode is recognised; read only by EvoMute | until you delete it |
+| `update.json`, `rollback` | last check, history, up to two previous program packages | until you delete them |
+| `languages` | translations you add | until you delete them |
+
+A diagnostic report is created only when you ask for it and is never sent. Your Windows user name and computer name are removed;
+device and application names are kept. Open the zip file before you share it.
+
+**Deleting.** Uninstalling the new application removes the program and **keeps** this folder; delete it yourself. The classic
+installer asks.
 
 ## Polski
 
@@ -26,8 +40,13 @@ Z sieci korzystają tylko **aktualizacje**, i to wyłącznie w zainstalowanej no
 jeśli tak wybierzesz. Jak przy każdym pobieraniu GitHub widzi Twój adres IP i program, który pyta; EvoMute nie dodaje żadnych
 danych o Tobie, ustawieniach ani dźwięku. Aktualizacje można ustawić na „Tylko na moje żądanie” albo wyłączyć.
 
-Folder `%LOCALAPPDATA%\EvoMute` zawiera ustawienia, logi (do ok. 10 MB: uruchomienia, nazwy urządzeń, nazwy programów używających mikrofonu, błędy oraz czas, poziom
-dźwięku i prawdopodobieństwo mowy każdego wyciszenia), a podczas wyciszenia także dane potrzebne do przywrócenia dźwięku.
+Wszystko leży w `%LOCALAPPDATA%\EvoMute` na Twoim komputerze: ustawienia, profile i reguły (`settings.json`), ikony, logi (do ok.
+10 MB: uruchomienia, nazwy urządzeń i programów używających mikrofonu, błędy oraz czas, poziom i prawdopodobieństwo mowy każdego
+wyciszenia), dane do przywrócenia dźwięku (`recovery.json`, tylko gdy dźwięk jest zmieniony), `headsets.txt` (identyfikatory
+wyjść, które grały w stereo, żeby rozpoznać tryb rozmowy), stan aktualizacji i do dwóch poprzednich paczek (`update.json`,
+`rollback`) oraz dodane tłumaczenia.
 
-Raport diagnostyczny powstaje tylko na Twoje żądanie. Nazwa użytkownika Windows i nazwa komputera są usuwane, a nazwy urządzeń
-i aplikacji zostają. Zanim przekażesz plik zip, możesz go otworzyć i sprawdzić. Deinstalator proponuje usunięcie folderu.
+Raport diagnostyczny powstaje tylko na żądanie i nie jest nigdzie wysyłany. Nazwa użytkownika i komputera są z niego usuwane,
+nazwy urządzeń i programów zostają.
+
+**Usuwanie.** Odinstalowanie nowej aplikacji usuwa program, ale **zostawia** ten folder; usuń go sam. Klasyczny instalator o to pyta.

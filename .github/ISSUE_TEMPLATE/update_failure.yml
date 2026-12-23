@@ -1,0 +1,34 @@
+name: Update failure report
+description: An update or a rollback went wrong
+labels: [update]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: EvoMute version
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Version you were updating to
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you did and saw
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines about updates from evomute.log
+    validations:
+      required: false

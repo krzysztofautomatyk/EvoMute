@@ -7,6 +7,8 @@
     <PathMap>$(MSBuildThisFileDirectory)=/evomute/</PathMap>
     <Product>EvoMute</Product>
     <Company>EvoMute contributors</Company>
+    <Copyright>Copyright (c) 2026 EvoMute contributors</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DefineConstants Condition="'$(ExtraDefine)' != ''">$(DefineConstants);$(ExtraDefine)</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
