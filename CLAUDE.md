@@ -33,7 +33,8 @@ Interrupting them can leave it muted; `EvoMute.exe --restore` with the same `EVO
 
 * Releases are built on this computer by the local GitHub Actions runner (`scripts/setup-runner.ps1`, repository variable
   `RUNNER`), never on GitHub's hosted runners. Before pushing a `v*` tag, check that the runner is online and `RUNNER` is set;
-  if not, stop and tell the user. The repository is public, so keep the runner registered only while the release runs.
+  if not, stop and tell the user. The repository is public, so keep the runner registered only while the release runs. Start it with
+  `pwsh scripts/setup-runner.ps1 -ForOneRelease` and run `-Remove` afterwards.
 * Only a build made with `-UpdateRepository` (the `Release` workflow does this) can find updates on GitHub. Never leave a local
   build as the user's installed copy.
 * `EvoMuteTest` (`scripts/try-update.ps1`, `scripts/install-test.ps1`) runs beside the real program and mutes a second time.

@@ -6,11 +6,14 @@
   and sets the repository variable RUNNER, which the workflows read. No service is installed: jobs run while run.cmd runs,
   with the rights of the user who started it.
   Never keep a runner registered on a public repository: a pull request from a fork could run code on this computer.
+  -ForOneRelease allows a public repository for the time of one release. It requires approval for the workflows of all
+  external contributors; approve none while the runner is registered, and run -Remove as soon as the release is done.
 .EXAMPLE
   pwsh scripts/setup-runner.ps1            # install, register and start (Ctrl+C stops it)
+  pwsh scripts/setup-runner.ps1 -ForOneRelease   # public repository: release, then -Remove
   pwsh scripts/setup-runner.ps1 -Remove    # unregister; the workflows go back to GitHub's runners
 #>
-param([string]$Folder = (Join-Path $env:USERPROFILE 'actions-runner-evomute'), [switch]$Remove)
+param([string]$Folder = (Join-Path $env:USERPROFILE 'actions-runner-evomute'), [switch]$Remove, [switch]$ForOneRelease)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -28,10 +31,14 @@ if ($Remove) {
     return
 }
 
-if ($repository.visibility -ne 'PRIVATE') { throw "$name is not private; a self-hosted runner is not safe there." }
+if ($repository.visibility -ne 'PRIVATE') {
+    if (-not $ForOneRelease) { throw "$name is not private; a self-hosted runner is not safe there. See -ForOneRelease." }
+    $approval = gh api "repos/$name/actions/permissions/fork-pr-contributor-approval" --jq .approval_policy
+    if ($approval -ne 'all_external_contributors') { throw "Require approval for all external contributors first; now: $approval" }
+}
 
-if (-not (Test-Path "$Folder\.runner")) {
-    $arch = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' ? 'arm64' : 'x64'
+$arch = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' ? 'arm64' : 'x64'
+if (-not (Test-Path "$Folder\config.cmd")) {
     $release = gh api repos/actions/runner/releases/latest | ConvertFrom-Json
     $asset = $release.assets | Where-Object name -Match "^actions-runner-win-$arch-[\d.]+\.zip$"
     New-Item -ItemType Directory -Force $Folder | Out-Null
@@ -41,6 +48,8 @@ if (-not (Test-Path "$Folder\.runner")) {
     if ("sha256:$((Get-FileHash $zip -Algorithm SHA256).Hash)" -ne $asset.digest) { throw 'SHA-256 of the download differs' }
     Expand-Archive $zip $Folder -Force
     Remove-Item $zip
+}
+if (-not (Test-Path "$Folder\.runner")) {
     & "$Folder\config.cmd" --unattended --replace --url "https://github.com/$name" --name "evomute-$arch" `
         --token (gh api -X POST "repos/$name/actions/runners/registration-token" --jq .token)
 }
