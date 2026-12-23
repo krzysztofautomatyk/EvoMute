@@ -12,12 +12,13 @@ public enum StartAction
 }
 
 /// <summary>
-/// The health check after an update. It runs inside the new version, so a version that cannot even start this far is not
-/// rolled back by it.
+/// The health check after an update. It runs inside the new version, as the first thing it does: only a version that
+/// cannot get even that far (a missing runtime, a damaged file) is not rolled back by it.
 /// </summary>
 public static class UpdateStartup
 {
     private const int MaxStarts = 2;
+    private const int MaxRollBacks = 2;
 
     public static StartAction OnStart(UpdateStore store, SemVersion current)
     {
@@ -36,15 +37,41 @@ public static class UpdateStartup
             return StartAction.Normal;
         }
 
-        if (pending.RollingBack)
+        // Asked for by the user (no start counted) and failed, or given up: trying for ever would loop.
+        if (pending.RollingBack && (pending.Starts <= MaxStarts || pending.Starts >= MaxStarts + MaxRollBacks))
         {
-            return StartAction.Normal; // tried once; trying again would loop
+            return StartAction.Normal;
         }
 
         var starts = pending.Starts + 1;
         var rollBack = starts > MaxStarts;
         store.Write(record with { Pending = pending with { Starts = starts, RollingBack = rollBack } });
         return rollBack ? StartAction.RollBack : StartAction.Verify;
+    }
+
+    /// <summary>The version ran and was closed before it could be confirmed; that says nothing against it.</summary>
+    public static void ExitedCleanly(UpdateStore store)
+    {
+        var record = store.Read();
+        if (record.Pending is { Starts: > 0, RollingBack: false } pending)
+        {
+            store.Write(record with { Pending = pending with { Starts = pending.Starts - 1 } });
+        }
+    }
+
+    /// <summary>A new version that fails is started again, so that the way back does not wait for the user.</summary>
+    public static int Guard(StartAction start, Func<int> run, Action<Exception> restart)
+    {
+        try
+        {
+            return run();
+        }
+        catch (Exception e) when (start != StartAction.Normal)
+        {
+            // Reached only after everything "run" held, the single instance mutex above all, is released.
+            restart(e);
+            return 1;
+        }
     }
 
     public static void ConfirmHealthy(UpdateStore store, DateTimeOffset now)

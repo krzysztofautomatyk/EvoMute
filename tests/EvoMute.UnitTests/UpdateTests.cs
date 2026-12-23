@@ -286,13 +286,41 @@ public sealed class UpdateCoordinatorTests : IDisposable
         Assert.Equal(StartAction.Verify, UpdateStartup.OnStart(Store(), next));
         Assert.Equal(StartAction.Verify, UpdateStartup.OnStart(Store(), next));
         Assert.Equal(StartAction.RollBack, UpdateStartup.OnStart(Store(), next));
-        Assert.Equal(StartAction.Normal, UpdateStartup.OnStart(Store(), next)); // the rollback failed: no loop
+        Assert.Equal(StartAction.RollBack, UpdateStartup.OnStart(Store(), next)); // the first way back failed
+        Assert.Equal(StartAction.Normal, UpdateStartup.OnStart(Store(), next)); // and the second: no loop
 
         Assert.Equal(StartAction.Normal, UpdateStartup.OnStart(Store(), SemVersion.Parse("2.0.0")));
         var record = Store().Read();
         Assert.Null(record.Pending);
         Assert.Equal("2.0.1", record.Skipped);
         Assert.Equal(UpdateOutcome.RolledBack, record.History[0].Outcome);
+    }
+
+    [Fact]
+    public void Closing_a_new_version_in_the_ordinary_way_does_not_count_against_it()
+    {
+        Store().Write(new UpdateRecord { Pending = new("2.0.0", "2.0.1") });
+        var next = SemVersion.Parse("2.0.1");
+
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(StartAction.Verify, UpdateStartup.OnStart(Store(), next));
+            UpdateStartup.ExitedCleanly(Store());
+        }
+    }
+
+    [Fact]
+    public void A_new_version_that_fails_while_starting_is_started_again()
+    {
+        List<Exception> restarts = [];
+
+        var code = UpdateStartup.Guard(StartAction.Verify, () => throw new InvalidOperationException("broken"), restarts.Add);
+
+        Assert.Equal(1, code);
+        Assert.Equal("broken", Assert.Single(restarts).Message);
+        Assert.Throws<InvalidOperationException>(
+            () => UpdateStartup.Guard(StartAction.Normal, () => throw new InvalidOperationException(), restarts.Add));
+        Assert.Single(restarts);
     }
 
     [Fact]

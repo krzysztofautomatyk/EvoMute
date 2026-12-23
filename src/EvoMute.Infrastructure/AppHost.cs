@@ -17,6 +17,9 @@ public interface IUserInterface
 
     void Register(IServiceCollection services);
 
+    /// <summary>The first thing the one running instance does. True ends the process.</summary>
+    bool Starting() => false;
+
     /// <summary>Starts the coordinator, runs the message loop and returns after the user exits.</summary>
     void Run(IServiceProvider services, SingleInstance instance, bool showSettings);
 }
@@ -45,6 +48,11 @@ public static class AppHost
                 SingleInstance.RequestSettings();
             }
 
+            return 0;
+        }
+
+        if (ui.Starting())
+        {
             return 0;
         }
 

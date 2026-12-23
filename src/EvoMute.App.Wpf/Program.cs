@@ -18,11 +18,32 @@ internal static class Program
     private static int Main(string[] args)
     {
         Updating.RunInstallerHooks();
-        return AppHost.Run(args, new WpfInterface());
+        var ui = new WpfInterface();
+        return UpdateStartup.Guard(StartAction.Verify, () => AppHost.Run(args, ui), e =>
+        {
+            if (!ui.Verifying)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e); // an ordinary crash
+            }
+
+            Updating.RestartAfterFailedStart(args, e);
+        });
     }
 
     private sealed class WpfInterface : IUserInterface
     {
+        private StartAction _start;
+
+        /// <summary>A new version that has not proved yet that it works.</summary>
+        public bool Verifying => _start != StartAction.Normal;
+
+        // Before anything that a broken version could fail on: services, migration, settings, devices, themes.
+        public bool Starting()
+        {
+            _start = Updating.CheckStart();
+            return _start == StartAction.RollBack && Updating.TryRollBack();
+        }
+
         public void Warn(string message) =>
             System.Windows.MessageBox.Show(message, "EvoMute", MessageBoxButton.OK, MessageBoxImage.Warning);
 
@@ -52,22 +73,6 @@ internal static class Program
 
             var updateStore = services.GetRequiredService<UpdateStore>();
             var updates = services.GetRequiredService<UpdateCoordinator>();
-            var start = UpdateStartup.OnStart(updateStore, updates.CurrentVersion);
-            if (start == StartAction.RollBack)
-            {
-                logger.LogError("Version {Version} did not start properly; going back", updates.CurrentVersion);
-                Watchdog.RestoreFromJournal(ownerProcessId: null);
-                try
-                {
-                    services.GetRequiredService<IUpdateBackend>().RollBackAfterExit();
-                    return;
-                }
-                catch (Exception e)
-                {
-                    logger.LogError(e, "The previous version could not be restored");
-                }
-            }
-
 #if EVOMUTE_CRASH_TEST
             // Only in packages built to try the way back: scripts/pack-velopack.ps1 -Define EVOMUTE_CRASH_TEST.
             if (Environment.ProcessId > 0) // a condition, or the code after it would not compile
@@ -110,9 +115,9 @@ internal static class Program
             timer.Tick += async (_, _) =>
             {
                 seconds += 15;
-                if (start == StartAction.Verify && seconds >= 15 && coordinator.Status.State != EvoMuteState.Error)
+                if (_start != StartAction.Normal && seconds >= 15 && coordinator.Status.State != EvoMuteState.Error)
                 {
-                    start = StartAction.Normal;
+                    _start = StartAction.Normal;
                     UpdateStartup.ConfirmHealthy(updateStore, DateTimeOffset.UtcNow);
                     logger.LogInformation("Version {Version} passed the check after updating", updates.CurrentVersion);
                 }
@@ -122,6 +127,11 @@ internal static class Program
             timer.Start();
 
             app.Run();
+
+            if (Verifying && coordinator.Status.State != EvoMuteState.Error)
+            {
+                UpdateStartup.ExitedCleanly(updateStore);
+            }
         }
     }
 }

@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Velopack;
 using Velopack.Locators;
+using EvoMute.App;
 using EvoMute.Core;
 using EvoMute.Infrastructure;
 using EvoMute.Updates;
@@ -40,6 +42,8 @@ internal static class Updating
         IsolateTestInstallation();
     }
 
+    internal const string SettingsBeforeUpdate = "settings.before-update.json";
+
     // A package built under another name must never touch the settings, the journal or the autostart of the real one.
     private static void IsolateTestInstallation()
     {
@@ -55,11 +59,55 @@ internal static class Updating
         _testFeed = Environment.GetEnvironmentVariable("EVOMUTE_UPDATE_FEED");
     }
 
+    /// <summary>The health check after an update; needs nothing but the update record.</summary>
+    public static StartAction CheckStart() => WithLogger(logger => UpdateStartup.OnStart(Store(logger), Backend().CurrentVersion));
+
+    /// <returns>True when the previous version is being installed and this process has to end.</returns>
+    public static bool TryRollBack() => WithLogger(logger =>
+    {
+        logger.LogError("Version {Version} did not start properly; going back", Backend().CurrentVersion);
+        Watchdog.RestoreFromJournal(ownerProcessId: null);
+        try
+        {
+            // The new version may have rewritten the settings in a form the old one does not understand.
+            var before = Path.Combine(AppPaths.DataDirectory, SettingsBeforeUpdate);
+            if (File.Exists(before))
+            {
+                File.Copy(before, AppPaths.Settings, overwrite: true);
+            }
+
+            Backend().RollBackAfterExit();
+            return true;
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "The previous version could not be restored");
+            return false;
+        }
+    });
+
+    public static void RestartAfterFailedStart(string[] args, Exception error) => WithLogger(logger =>
+    {
+        logger.LogCritical(error, "The new version failed; restoring audio and starting it again");
+        Watchdog.RestoreFromJournal(Environment.ProcessId);
+        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, args) { UseShellExecute = false })?.Dispose();
+        return true;
+    });
+
+    private static T WithLogger<T>(Func<ILogger, T> work)
+    {
+        using var logging = new FileLoggerProvider(AppPaths.Logs);
+        return work(logging.CreateLogger("Updates"));
+    }
+
+    private static UpdateStore Store(ILogger logger) => new(Path.Combine(AppPaths.DataDirectory, "update.json"), logger);
+
+    private static VelopackBackend Backend() =>
+        new(new UpdateLocations(Repository, _testFeed), Path.Combine(AppPaths.DataDirectory, "rollback"));
+
     public static IServiceCollection AddUpdates(this IServiceCollection services) => services
-        .AddSingleton(p => new UpdateStore(
-            Path.Combine(AppPaths.DataDirectory, "update.json"), p.GetRequiredService<ILoggerFactory>().CreateLogger("Updates")))
-        .AddSingleton<IUpdateBackend>(_ => new VelopackBackend(
-            new UpdateLocations(Repository, _testFeed), Path.Combine(AppPaths.DataDirectory, "rollback")))
+        .AddSingleton(p => Store(p.GetRequiredService<ILoggerFactory>().CreateLogger("Updates")))
+        .AddSingleton<IUpdateBackend>(_ => Backend())
         .AddSingleton<UpdateHost>()
         .AddSingleton<IUpdateHost>(p => p.GetRequiredService<UpdateHost>())
         .AddSingleton(p => new UpdateCoordinator(
@@ -90,7 +138,7 @@ internal sealed class UpdateHost(ApplicationCoordinator coordinator, IUiDispatch
         {
             if (File.Exists(AppPaths.Settings))
             {
-                File.Copy(AppPaths.Settings, Path.Combine(AppPaths.DataDirectory, "settings.before-update.json"), overwrite: true);
+                File.Copy(AppPaths.Settings, Path.Combine(AppPaths.DataDirectory, Updating.SettingsBeforeUpdate), overwrite: true);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
