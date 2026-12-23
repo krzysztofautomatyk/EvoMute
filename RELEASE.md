@@ -7,7 +7,6 @@
 1. Create the public repository and push. Enable Issues and private vulnerability reporting.
 2. Set the public Git identity you want in the history.
 3. Protect `main` and require the CI checks. A repository of an organisation needs a `GITLEAKS_LICENSE` secret.
-4. Decide about `docs/sales/` (it describes selling the predecessor, VoiceMute) before the first push.
 
 The release address needs no configuration: the workflow builds it from the repository it runs in
 (`-p:EvoMuteUpdateRepository=https://github.com/<owner>/<repository>`). A build without it never looks for updates.
