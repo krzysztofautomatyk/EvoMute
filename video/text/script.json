@@ -1,0 +1,60 @@
+{
+  "pl": {
+    "voice": "pl_PL-gosia-medium",
+    "narration": {
+      "intro": "Dobra muzyka. Dobre tempo.",
+      "montage": "Chcesz coś powiedzieć? Najpierw pauza. Potem znów plej.",
+      "reveal": "Iwo Mjut robi to za ciebie.",
+      "modes": "Wycisz wszystko, tylko ścisz, albo wybierz programy.",
+      "privacy": "Mowa jest wykrywana na twoim komputerze. Bez nagrywania, konta i telemetrii.",
+      "end": "Iwo Mjut. Darmowy, z otwartym kodem. Mów, a muzyka poczeka."
+    },
+    "ania": { "try1": "Cześć Tomek, raport…", "try2": "…wyślę jutro.", "demo": "Cześć Tomek, raport wyślę jutro rano." },
+    "captions": {
+      "dictate": "Czekaj, muzyka…",
+      "montage": "Pauza. Play. Pauza…",
+      "reveal": "EvoMute",
+      "demoTalk": "Mówisz: cisza.",
+      "demoStop": "Kończysz: muzyka wraca.",
+      "modes": "Ty decydujesz",
+      "privacy": "Mowa zostaje na komputerze",
+      "end": "Windows 11 · MIT · jeszcze bez testów na prawdziwym sprzęcie"
+    },
+    "ui": {
+      "note": "Animacja poglądowa", "music": "Głośność muzyki", "player": "Gra: ulubiona playlista",
+      "mail": "Nowa wiadomość", "to": "Do: Tomek", "mic": "Dyktowanie", "clicks": "Kliknięcia",
+      "tiles": [["Całkowita cisza", "domyślnie"], ["Ściszenie", "do wybranego poziomu"], ["Wybrane aplikacje", "według twoich reguł"]],
+      "privacy": ["bez nagrywania", "bez konta", "bez telemetrii"], "tagline": "Mów, a muzyka poczeka.", "free": "Darmowy · otwarty kod"
+    },
+    "sounds": { "music": "[gra muzyka]", "off": "[muzyka milknie]", "on": "[muzyka wraca]" }
+  },
+  "en": {
+    "voice": "en_US-kristin-medium",
+    "narration": {
+      "intro": "Good music. Good flow.",
+      "montage": "Want to say something? Pause first. Then play. Again.",
+      "reveal": "Evo Mute handles that for you.",
+      "modes": "Mute it all, turn it down, or pick the apps.",
+      "privacy": "Speech is detected on your PC. No recording, no account, no telemetry.",
+      "end": "Evo Mute. Free and open source. You talk, your music waits."
+    },
+    "ania": { "try1": "Hi Tom, the report…", "try2": "…goes out tomorrow.", "demo": "Hi Tom, I'll send the report tomorrow morning." },
+    "captions": {
+      "dictate": "Hang on, the music…",
+      "montage": "Pause. Play. Pause…",
+      "reveal": "EvoMute",
+      "demoTalk": "You talk: silence.",
+      "demoStop": "You stop: it returns.",
+      "modes": "Your call",
+      "privacy": "Speech stays on your PC",
+      "end": "Windows 11 · MIT · not yet tested on real hardware"
+    },
+    "ui": {
+      "note": "Illustration", "music": "Music volume", "player": "Playing: favourite playlist",
+      "mail": "New message", "to": "To: Tom", "mic": "Dictation", "clicks": "Clicks",
+      "tiles": [["Complete silence", "the default"], ["Lower the volume", "to the level you set"], ["Chosen apps", "by your rules"]],
+      "privacy": ["no recording", "no account", "no telemetry"], "tagline": "You talk, your music waits.", "free": "Free · open source"
+    },
+    "sounds": { "music": "[music playing]", "off": "[music goes silent]", "on": "[music returns]" }
+  }
+}
