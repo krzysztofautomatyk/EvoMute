@@ -57,7 +57,7 @@
   "Language": "Language",
   "LanguageAuto": "Same as Windows",
   "Reset": "Restore defaults",
-  "ResetConfirm": "Reset all settings to their defaults?",
+  "ResetConfirm": "Reset all settings to their defaults? This also DELETES your profiles of your own: {0}, the settings of the built-in profiles, and your application rules: {1}. It cannot be undone; export the profiles first if you want to keep them.",
   "Close": "Close",
   "State.Standby": "Ready - waiting until you dictate",
   "State.Lowered": "Speech - volume lowered",

@@ -439,7 +439,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Reset()
     {
-        if (_dialogs.Confirm(Strings.Get("ResetConfirm")))
+        var current = _settings.Current;
+        if (_dialogs.Confirm(Strings.Format(
+            "ResetConfirm", current.Profiles.Count(p => !Profile.IsBuiltIn(p.Name)), current.Rules.Count)))
         {
             _pending.Clear();
             _debouncer.Cancel();

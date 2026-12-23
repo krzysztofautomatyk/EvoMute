@@ -57,7 +57,7 @@
   "Language": "Język",
   "LanguageAuto": "Taki jak w Windows",
   "Reset": "Przywróć domyślne",
-  "ResetConfirm": "Przywrócić wszystkie ustawienia domyślne?",
+  "ResetConfirm": "Przywrócić wszystkie ustawienia domyślne? To także USUNIE Twoje własne profile: {0}, ustawienia profili wbudowanych oraz reguły aplikacji: {1}. Nie można tego cofnąć; jeśli chcesz zachować profile, najpierw je wyeksportuj.",
   "Close": "Zamknij",
   "State.Standby": "Gotowy - czekam, aż zaczniesz dyktować",
   "State.Lowered": "Mowa - dźwięk ściszony",

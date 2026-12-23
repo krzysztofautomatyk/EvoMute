@@ -253,7 +253,10 @@ internal sealed class SettingsForm : Form
         var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 14, 0, 0) };
         var reset = MakeButton("Reset", () =>
         {
-            if (MessageBox.Show(this, Strings.Get("ResetConfirm"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            var current = _settings.Current;
+            var question = Strings.Format(
+                "ResetConfirm", current.Profiles.Count(p => !Profile.IsBuiltIn(p.Name)), current.Rules.Count);
+            if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
             {
                 ChangeAndRebuild(_ => new AppSettings());
             }

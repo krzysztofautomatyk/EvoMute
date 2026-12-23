@@ -206,6 +206,24 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void Reset_says_how_many_profiles_and_application_rules_it_deletes()
+    {
+        using var h = new Harness(new AppSettings
+        {
+            Profiles = [new Profile { Name = "Default" }, new Profile { Name = "Podcast" }],
+            Rules = [new ApplicationRule { Application = "vlc" }, new ApplicationRule { Application = "game" }],
+        });
+        using var model = h.OpenSettings();
+        h.Dialogs.Answer = false;
+
+        model.ResetCommand.Execute(null);
+
+        var asked = Assert.Single(h.Dialogs.Shown);
+        Assert.Contains("profiles of your own: 1", asked);
+        Assert.Contains("application rules: 2", asked);
+    }
+
+    [Fact]
     public void Test_button_mutes_for_two_seconds()
     {
         using var h = new Harness();
