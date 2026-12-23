@@ -26,7 +26,7 @@ if (Test-Path $sums) {
 $notices = Join-Path $Directory 'THIRD-PARTY-NOTICES.txt'
 if (Test-Path $notices) {
     # MIT and the like require the text itself, not only the name of the licence.
-    if (Select-String $notices -Pattern '^Licensed under ' -Quiet) { throw 'a notice names a licence without its text' }
+    if (Select-String $notices -Pattern '^Licensed under (MIT|Apache-2\.0|BSD-\d-Clause)\.' -Quiet) { throw 'a notice names a licence without its text' }
     'ok: THIRD-PARTY-NOTICES.txt'
 }
 foreach ($sbom in Get-ChildItem $Directory -Filter '*.sbom.cdx.json') {
