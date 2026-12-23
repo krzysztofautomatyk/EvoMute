@@ -124,6 +124,7 @@ public sealed class UpdateCoordinator(
         Publish(State with { Phase = UpdatePhase.Downloading, Progress = 0 });
         try
         {
+            backend.KeepCurrentForRollback(); // first: downloading removes the package of this version
             await backend.DownloadAsync(release, p => Publish(State with { Progress = p }), cancel.Token).ConfigureAwait(false);
             Publish(State with { Phase = UpdatePhase.Verifying });
             await backend.VerifyAsync(release, cancel.Token).ConfigureAwait(false);
@@ -163,11 +164,7 @@ public sealed class UpdateCoordinator(
             return;
         }
 
-        await ReplaceAsync(release.Version, () =>
-        {
-            backend.KeepCurrentForRollback();
-            backend.ApplyAfterExit(release);
-        }).ConfigureAwait(false);
+        await ReplaceAsync(release.Version, () => backend.ApplyAfterExit(release)).ConfigureAwait(false);
     });
 
     /// <summary>Back to the version before the last update, on the user's request.</summary>

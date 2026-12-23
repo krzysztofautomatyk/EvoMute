@@ -35,9 +35,7 @@ public sealed class VelopackBackend : IUpdateBackend
         ? SemVersion.Parse(installed.ToNormalizedString())
         : default;
 
-    public SemVersion? PreviousVersion => KeptPackage() is { } package && package.Version.CompareTo(CurrentVersion) < 0
-        ? package.Version
-        : null;
+    public SemVersion? PreviousVersion => KeptPackage()?.Version;
 
     /// <summary>One feed for each processor and channel, so that neither can receive the other's files.</summary>
     public static string ChannelName(Architecture architecture, UpdateChannel channel) =>
@@ -115,7 +113,9 @@ public sealed class VelopackBackend : IUpdateBackend
         Directory.CreateDirectory(_rollbackFolder);
         var kept = Path.Combine(_rollbackFolder, current.FileName);
         File.Copy(Path.Combine(_locator.PackagesDir!, current.FileName), kept, overwrite: true);
-        foreach (var other in Directory.GetFiles(_rollbackFolder, "*.nupkg").Where(f => f != kept))
+        // This one and the newest older one; the rest goes.
+        var older = KeptPackage()?.Path;
+        foreach (var other in Directory.GetFiles(_rollbackFolder, "*.nupkg").Where(f => f != kept && f != older))
         {
             File.Delete(other);
         }
@@ -162,6 +162,7 @@ public sealed class VelopackBackend : IUpdateBackend
         return new UpdateManager(source, options, _locator);
     }
 
+    /// <summary>The newest kept package older than the installed version.</summary>
     private (string Path, SemVersion Version)? KeptPackage()
     {
         if (!Directory.Exists(_rollbackFolder))
@@ -169,9 +170,11 @@ public sealed class VelopackBackend : IUpdateBackend
             return null;
         }
 
-        var path = Directory.GetFiles(_rollbackFolder, "*.nupkg").FirstOrDefault();
-        return path is not null && SemVersion.TryParse(VelopackAsset.FromNupkgNoChecksum(path).Version.ToNormalizedString(), out var version)
-            ? (path, version)
-            : null;
+        return Directory.GetFiles(_rollbackFolder, "*.nupkg")
+            .Select(path => (Path: path, Version: SemVersion.Parse(VelopackAsset.FromNupkgNoChecksum(path).Version.ToNormalizedString())))
+            .Where(p => p.Version.CompareTo(CurrentVersion) < 0)
+            .OrderByDescending(p => p.Version)
+            .Select(p => ((string, SemVersion)?)p)
+            .FirstOrDefault();
     }
 }

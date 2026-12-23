@@ -35,6 +35,9 @@ public sealed class VelopackFeedTests : IDisposable
         {
             using var writer = new StreamWriter(zip.CreateEntry("content.txt").Open());
             writer.Write("content of " + version);
+            writer.Dispose();
+            using var manifest = new StreamWriter(zip.CreateEntry(id + ".nuspec").Open());
+            manifest.Write($"<package><metadata><id>{id}</id><version>{version}</version></metadata></package>");
         }
 
         var bytes = File.ReadAllBytes(path);
@@ -112,6 +115,25 @@ public sealed class VelopackFeedTests : IDisposable
         Publish("2.0.1", id: "SomethingElse");
         var error = await Assert.ThrowsAsync<UpdateException>(() => Create().CheckAsync(UpdateChannel.Stable, cancel));
         Assert.Equal(UpdateError.Corrupt, error.Error);
+    }
+
+    [Fact]
+    public void The_installed_package_is_kept_as_the_way_back()
+    {
+        var installed = Publish("2.0.0");
+        File.Copy(installed, Path.Combine(Packages, "EvoMuteTest-2.0.0-full.nupkg"));
+
+        Create().KeepCurrentForRollback();
+
+        var newer = new VelopackBackend(
+            new UpdateLocations("", Feed), Path.Combine(_root, "rollback"), new TestVelopackLocator("EvoMuteTest", "2.0.1", Packages));
+        Assert.Equal("2.0.0", newer.PreviousVersion?.ToString());
+
+        // Fetching the next version keeps the current one and the one before it.
+        File.Copy(Publish("2.0.1"), Path.Combine(Packages, "EvoMuteTest-2.0.1-full.nupkg"));
+        newer.KeepCurrentForRollback();
+        Assert.Equal("2.0.0", newer.PreviousVersion?.ToString());
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(_root, "rollback")).Length);
     }
 
     [Fact]

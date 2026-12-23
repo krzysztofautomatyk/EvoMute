@@ -80,7 +80,7 @@ public sealed class UpdateCoordinatorTests : IDisposable
         Assert.Equal(UpdatePhase.ReadyToInstall, updates.State.Phase);
         await updates.InstallAsync();
 
-        Assert.Equal(["check", "download", "verify", "keep", "apply"], _backend.Calls);
+        Assert.Equal(["check", "keep", "download", "verify", "apply"], _backend.Calls);
         Assert.Equal(["prepare", "exit"], _host.Calls);
         Assert.Contains(UpdatePhase.Verifying, phases);
         Assert.Contains(UpdatePhase.WaitingForSafeAudio, phases);
