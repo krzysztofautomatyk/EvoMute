@@ -16,6 +16,8 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# The progress display of MSBuild crashes in some embedded terminals (it cannot set the console encoding).
+$env:MSBUILDTERMINALLOGGER = 'off'
 
 # The installer of Velopack puts the program into %LOCALAPPDATA%\<id> and removes that folder when uninstalled.
 if ($PackId -eq 'EvoMute') { throw 'The id must not be EvoMute: that folder holds settings and the recovery journal.' }

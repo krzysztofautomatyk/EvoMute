@@ -10,6 +10,8 @@
 param([string]$From = '2.0.0', [switch]$Start, [switch]$Remove)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# The progress display of MSBuild crashes in some embedded terminals (it cannot set the console encoding).
+$env:MSBUILDTERMINALLOGGER = 'off'
 $root = Split-Path $PSScriptRoot
 $id = 'EvoMuteTest'
 $install = Join-Path $env:LOCALAPPDATA $id
