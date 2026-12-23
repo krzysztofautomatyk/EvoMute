@@ -225,7 +225,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     public IReadOnlyList<Choice<ApplicationFilter>> Filters { get; private set; } = [];
 
     /// <summary>Rules belong to the active profile.</summary>
-    public string ProfileText => Strings.Format("AppRules.Profile", .Label(_profile));
+    public string ProfileText => Strings.Format("AppRules.Profile", ProfileRow.Label(_profile));
 
     public bool HasSelection => Rows.Any(r => r.IsSelected);
 
