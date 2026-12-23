@@ -68,6 +68,10 @@ internal static class Program
                 }
             }
 
+#if EVOMUTE_CRASH_TEST
+            // Only in packages built to try the way back: scripts/pack-velopack.ps1 -Define EVOMUTE_CRASH_TEST.
+            throw new InvalidOperationException("Deliberately broken version");
+#endif
             var coordinator = services.GetRequiredService<ApplicationCoordinator>();
             var tray = services.GetRequiredService<TrayViewModel>();
             var ui = services.GetRequiredService<IUiDispatcher>();
