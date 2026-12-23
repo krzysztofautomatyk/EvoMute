@@ -83,9 +83,16 @@ public sealed class VadTests : IDisposable
     {
         var frame = new float[AudioFormat.FrameSamples];
         Run(2_000);
-        var before = Environment.WorkingSet;
+        var before = Settled();
         Run(50_000); // about 27 minutes of audio
-        Assert.InRange(Environment.WorkingSet - before, long.MinValue, 20_000_000);
+        Assert.InRange(Settled() - before, long.MinValue, 20_000_000);
+
+        // Uncollected garbage is not a leak, and how much of it is resident differs between machines.
+        static long Settled()
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            return Environment.WorkingSet;
+        }
 
         void Run(int count)
         {

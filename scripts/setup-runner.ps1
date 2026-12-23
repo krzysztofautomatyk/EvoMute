@@ -38,7 +38,7 @@ if ($repository.visibility -ne 'PRIVATE') {
 }
 
 $arch = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' ? 'arm64' : 'x64'
-if (-not (Test-Path "$Folder\config.cmd")) {
+if (-not (Test-Path "$Folder\config.cmd") -or -not (Test-Path "$Folder\run.cmd")) {
     $release = gh api repos/actions/runner/releases/latest | ConvertFrom-Json
     $asset = $release.assets | Where-Object name -Match "^actions-runner-win-$arch-[\d.]+\.zip$"
     New-Item -ItemType Directory -Force $Folder | Out-Null
