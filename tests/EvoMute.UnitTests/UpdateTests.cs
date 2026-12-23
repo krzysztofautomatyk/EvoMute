@@ -318,6 +318,34 @@ public sealed class UpdateCoordinatorTests : IDisposable
         await updates.RollBackAsync();
         Assert.Contains("rollback", _backend.Calls);
         Assert.Equal("2.0.0", Store().Read().Skipped);
+        Assert.Empty(Store().Read().History); // not before the old version really runs
+
+        Assert.Equal(StartAction.Normal, UpdateStartup.OnStart(Store(), SemVersion.Parse("1.9.0")));
+        var entry = Store().Read().History[0];
+        Assert.Equal(("1.9.0", "2.0.0", UpdateOutcome.RolledBack), (entry.From, entry.To, entry.Outcome));
+        Assert.NotNull(entry.At);
+    }
+
+    [Fact]
+    public async Task Reading_while_writing_loses_nothing()
+    {
+        var store = Store();
+        store.Write(new UpdateRecord { Skipped = "9.9.9" });
+        var writer = Task.Run(() =>
+        {
+            for (var i = 0; i < 300; i++)
+            {
+                store.Write(new UpdateRecord { Skipped = "9.9.9" });
+            }
+        }, TestContext.Current.CancellationToken);
+        var lost = 0;
+        while (!writer.IsCompleted)
+        {
+            lost += store.Read().Skipped == "9.9.9" ? 0 : 1;
+        }
+
+        await writer;
+        Assert.Equal((0, "9.9.9"), (lost, store.Read().Skipped));
     }
 
     [Fact]

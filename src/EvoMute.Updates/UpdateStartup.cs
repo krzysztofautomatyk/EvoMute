@@ -32,7 +32,7 @@ public static class UpdateStartup
             // Back on the old version: the rollback worked, or the installation never happened.
             var outcome = pending.RollingBack ? UpdateOutcome.RolledBack : UpdateOutcome.Failed;
             store.Write((record with { Pending = null, Skipped = pending.RollingBack ? pending.To : record.Skipped })
-                .Add(new(pending.From, pending.To, outcome, null)));
+                .Add(new(pending.From, pending.To, outcome, DateTimeOffset.UtcNow)));
             return StartAction.Normal;
         }
 

@@ -211,9 +211,12 @@ public sealed class UpdateCoordinator(
             var older = target.CompareTo(from) < 0;
             store.Write(record with
             {
-                // Going back on purpose: the version left behind is not offered again, and there is no health check.
+                // Going back on purpose: the version left behind is not offered again, and the history is written by
+                // the old version once it runs, as after an automatic rollback.
                 Skipped = older ? from.ToString() : record.Skipped,
-                Pending = older ? null : new(from.ToString(), target.ToString()),
+                Pending = older
+                    ? new(target.ToString(), from.ToString(), RollingBack: true)
+                    : new(from.ToString(), target.ToString()),
             });
             logger.LogInformation("Replacing {From} with {To}", from, target);
             start();

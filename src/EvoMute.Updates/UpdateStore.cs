@@ -35,8 +35,12 @@ public sealed class UpdateStore(string path, ILogger logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
+    // One instance serves the whole program; a read during a replacement would fail and look like an empty state.
+    private readonly Lock _gate = new();
+
     public UpdateRecord Read()
     {
+        using var _ = _gate.EnterScope();
         try
         {
             return File.Exists(path) && JsonSerializer.Deserialize<UpdateRecord>(File.ReadAllText(path), Json) is { } record
@@ -52,6 +56,7 @@ public sealed class UpdateStore(string path, ILogger logger)
 
     public void Write(UpdateRecord record)
     {
+        using var _ = _gate.EnterScope();
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
