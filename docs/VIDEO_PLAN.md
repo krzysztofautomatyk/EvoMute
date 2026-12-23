@@ -33,7 +33,7 @@ Niema pętla 15–18 s do README: muzyka gra → Ania mówi i szuka pauzy → pa
 ## Czego film nie mówi
 
 * „Natychmiast” ani żadnych milisekund (opóźnienie 2.x na prawdziwym wyjściu nie zostało zmierzone).
-* Że rozpoznaje Twój głos (reaguje na każdego, kto mówi obok), że pauzuje odtwarzacz (tylko wycisza) lub działa z głośnikami.
+* Że rozpoznaje Twój głos (reaguje na każdego, kto mówi obok), że pauzuje odtwarzacz (film pokazuje wyciszanie; pauzowanie to osobna opcja, domyślnie wyłączona) lub działa z głośnikami.
 * Że działa w grach i rozmowach, ani że naprawia dźwięk Bluetooth.
 * „Zero sieci” (aplikacja sprawdza aktualizacje).
 * Cudzych logotypów (Spotify, Teams itd.).
