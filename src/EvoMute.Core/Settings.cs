@@ -205,6 +205,9 @@ public static class AppPaths
     public static string InstanceName { get; } =
         Environment.GetEnvironmentVariable("EVOMUTE_INSTANCE") is { Length: > 0 } custom ? custom : "EvoMute";
 
+    /// <summary>Running under another name, beside a real installation.</summary>
+    public static bool IsTestCopy => InstanceName != "EvoMute";
+
     /// <summary>EVOMUTE_DATA_DIR redirects all files, e.g. for tests.</summary>
     public static string DataDirectory { get; } =
         Environment.GetEnvironmentVariable("EVOMUTE_DATA_DIR") is { Length: > 0 } custom
@@ -216,7 +219,7 @@ public static class AppPaths
 
     /// <summary>Data of VoiceMute 1.x; null for test copies, which must not touch a real installation.</summary>
     public static string? LegacyDataDirectory { get; } =
-        InstanceName == "EvoMute" && Environment.GetEnvironmentVariable("EVOMUTE_DATA_DIR") is null or ""
+        !IsTestCopy && Environment.GetEnvironmentVariable("EVOMUTE_DATA_DIR") is null or ""
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoiceMute")
             : null;
 

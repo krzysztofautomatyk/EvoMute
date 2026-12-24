@@ -75,5 +75,6 @@ internal sealed class CoordinatorController(ApplicationCoordinator coordinator) 
 
 internal sealed class StartupRegistration(StartupManager startup) : IStartupRegistration
 {
-    public void Apply(bool enabled) => startup.Apply(enabled);
+    // A forgotten test copy would run next to the real program after every sign-in and mute a second time.
+    public void Apply(bool enabled) => startup.Apply(enabled && !AppPaths.IsTestCopy);
 }
