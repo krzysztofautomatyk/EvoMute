@@ -32,6 +32,7 @@ public sealed class TrayViewModel : IDisposable
     private readonly IUiDispatcher _ui;
     private string _registered = "";
     private StatusProblem _notifiedProblem;
+    private Action? _clicked;
 
     public TrayViewModel(
         IEvoMuteController controller,
@@ -55,6 +56,7 @@ public sealed class TrayViewModel : IDisposable
         startup.Apply(settings.Current.StartWithWindows);
         controller.StateChanged += OnStateChanged;
         controller.ProfileRequested += OnProfileRequested;
+        controller.BrowserCallSuspected += OnBrowserCallSuspected;
         settings.Changed += OnSettingsChanged;
     }
 
@@ -71,6 +73,9 @@ public sealed class TrayViewModel : IDisposable
     /// <summary>A problem that the user has to see.</summary>
     public event Action<string>? Notify;
 
+    /// <summary>Whether the message being raised reports something wrong, not just something to know.</summary>
+    public bool NotificationIsWarning { get; private set; }
+
     public event Action? SettingsRequested;
 
     public event Action? ApplicationsRequested;
@@ -85,7 +90,7 @@ public sealed class TrayViewModel : IDisposable
     {
         if (version is not null && version != _update && _settings.Current.ShowNotifications)
         {
-            Notify?.Invoke(Strings.Format("Updates.Phase.Available", version));
+            Raise(Strings.Format("Updates.Phase.Available", version), warning: false, ShowSettings);
         }
 
         _update = version;
@@ -115,17 +120,19 @@ public sealed class TrayViewModel : IDisposable
 
     public void ShowProfiles() => ProfilesRequested?.Invoke();
 
-    public void NotificationClicked()
+    /// <summary>A click on the message shown last.</summary>
+    public void NotificationClicked() => (_clicked ?? ShowSettings)();
+
+    private void Raise(string text, bool warning, Action clicked)
     {
-        if (_controller.Status.Problem == StatusProblem.LongMute)
-        {
-            _controller.RestoreAudio();
-        }
-        else
-        {
-            ShowSettings();
-        }
+        _clicked = clicked;
+        NotificationIsWarning = warning;
+        Notify?.Invoke(text);
     }
+
+    // Asked even with notifications off: this one has its own switch, and without the answer a call stays silent.
+    private void OnBrowserCallSuspected(string browser) => _ui.Post(() =>
+        Raise(Strings.Format("BrowserCall.Question", browser), warning: false, _controller.TreatBrowserAsCall));
 
     public IReadOnlyList<MenuEntry> BuildMenu()
     {
@@ -136,6 +143,9 @@ public sealed class TrayViewModel : IDisposable
             MenuEntry.Separator,
             new(Strings.Get(settings.Enabled ? "Disable" : "Enable"), ToggleEnabled),
             new(Strings.Get(_controller.Status.Paused ? "Resume" : "Pause"), TogglePause, Enabled: settings.Enabled),
+            .. _controller.Status.Browser is null
+                ? []
+                : new MenuEntry[] { new(Strings.Get("BrowserCall.Menu"), _controller.TreatBrowserAsCall) },
             new(Strings.Get("MuteNow"), _controller.MuteNow),
             new(Strings.Get("RestoreAudio"), _controller.RestoreAudio),
             MenuEntry.Separator,
@@ -163,6 +173,7 @@ public sealed class TrayViewModel : IDisposable
         _hotkey.Pressed -= OnShortcut;
         _controller.StateChanged -= OnStateChanged;
         _controller.ProfileRequested -= OnProfileRequested;
+        _controller.BrowserCallSuspected -= OnBrowserCallSuspected;
         _settings.Changed -= OnSettingsChanged;
     }
 
@@ -277,7 +288,8 @@ public sealed class TrayViewModel : IDisposable
             if (status.Problem == StatusProblem.LongMute
                 || (status.Problem != StatusProblem.None && _settings.Current.ShowNotifications))
             {
-                Notify?.Invoke(Strings.Get("Problem." + status.Problem));
+                Raise(Strings.Get("Problem." + status.Problem), warning: true,
+                    status.Problem == StatusProblem.LongMute ? _controller.RestoreAudio : ShowSettings);
             }
         }
     }

@@ -15,6 +15,19 @@ public sealed class AppActions(
 {
     public void OpenLogs() => OpenFolder(AppPaths.Logs);
 
+    public void OpenMicrophonePrivacy()
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo("ms-settings:privacy-microphone") { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            dialogs.Error(e.Message);
+        }
+    }
+
     public void ShowAbout() => dialogs.Info(Strings.Format("AboutText", ProductInfo.Version));
 
     public void AddLanguage()

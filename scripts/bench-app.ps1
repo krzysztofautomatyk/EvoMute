@@ -3,7 +3,7 @@
   Start time, idle CPU and memory of a published build. Automatic muting is off: neither the microphone nor the output
   is touched. Uses its own data folder and instance name.
 .EXAMPLE
-  pwsh scripts/bench-app.ps1 -Exe artifacts/publish/x64/EvoMute.exe
+  pwsh scripts/bench-app.ps1 -Exe src/EvoMute.App.Wpf/bin/Release/net11.0-windows10.0.17763.0/EvoMute.Wpf.exe
 #>
 param([Parameter(Mandatory)][string]$Exe, [int]$Starts = 5, [int]$IdleSeconds = 60)
 Set-StrictMode -Version Latest

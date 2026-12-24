@@ -8,7 +8,7 @@
     <!-- EvoMute.exe is still the WinForms application; the name changes when this one replaces it. -->
     <AssemblyName>EvoMute.Wpf</AssemblyName>
     <RootNamespace>EvoMute.Desktop</RootNamespace>
-    <ApplicationIcon>..\EvoMute.App\EvoMute.ico</ApplicationIcon>
+    <ApplicationIcon>EvoMute.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>
@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\EvoMute.Updates.Velopack\EvoMute.Updates.Velopack.csproj" />
     <AssemblyMetadata Include="UpdateRepository" Value="$(EvoMuteUpdateRepository)" />
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(EvoMuteUpdatePublicKey)" />
   </ItemGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />

@@ -32,6 +32,14 @@
                                 Value="{Binding MinimumLevel}" AutomationProperties.Name="{l:Text MinimumLevel}" />
                     </DockPanel>
                 </HeaderedContentControl>
+                <HeaderedContentControl Style="{StaticResource Row}">
+                    <StackPanel>
+                        <Button HorizontalAlignment="Left" Content="{l:Text Calibrate}" Command="{Binding CalibrateCommand}" />
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding CalibrationText}"
+                                   Visibility="{Binding HasCalibrationText, Converter={StaticResource Visible}}"
+                                   AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
+                    </StackPanel>
+                </HeaderedContentControl>
                 <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Activation}">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Activation, StringFormat={}{0} ms}" />
@@ -50,6 +58,8 @@
             </HeaderedContentControl>
             <CheckBox Content="{l:Text PauseDuringCalls}" IsChecked="{Binding PauseDuringCalls}" />
             <TextBlock Style="{StaticResource Note}" Text="{l:Text PauseDuringCallsHelp}" />
+            <CheckBox Content="{l:Text AskAboutBrowserCalls}" IsChecked="{Binding AskAboutBrowserCalls}"
+                      IsEnabled="{Binding PauseDuringCalls}" />
             <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text CallApplications}"
                                     Visibility="{Binding IsAdvanced, Converter={StaticResource Visible}}">
                 <TextBox Text="{Binding CallApplications, UpdateSourceTrigger=PropertyChanged}"

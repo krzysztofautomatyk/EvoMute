@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -135,6 +134,9 @@ public sealed class VolumeController
     private MuteOptions? _deferred; // asked for while the journal of an earlier process could not be read
     private long _fadeStart;
     private int _fadeMs;
+
+    /// <summary>The clock of fades and settle times; tests move it forward instead of waiting.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
 
     public VolumeController(IAudioOutputs outputs, RecoveryJournal journal, ILogger<VolumeController> logger)
     {
@@ -438,7 +440,7 @@ public sealed class VolumeController
         if (_entries.Exists(e => e.Fading))
         {
             Restore(e => !e.Fading);
-            _fadeStart = Stopwatch.GetTimestamp();
+            _fadeStart = Time.GetTimestamp();
         }
         else
         {
@@ -448,7 +450,7 @@ public sealed class VolumeController
 
     public bool StepRestore()
     {
-        var progress = Math.Min(1, Stopwatch.GetElapsedTime(_fadeStart).TotalMilliseconds / Math.Max(1, _fadeMs));
+        var progress = Math.Min(1, Time.GetElapsedTime(_fadeStart).TotalMilliseconds / Math.Max(1, _fadeMs));
         if (progress >= 1 || !_entries.Exists(e => e.Fading))
         {
             RestoreNow();
@@ -714,8 +716,8 @@ public sealed class VolumeController
         }
         else if (entry.Confirmed)
         {
-            entry.UnmutedSince ??= Stopwatch.GetTimestamp();
-            if (Stopwatch.GetElapsedTime(entry.UnmutedSince.Value) >= UnmuteSettleTime)
+            entry.UnmutedSince ??= Time.GetTimestamp();
+            if (Time.GetElapsedTime(entry.UnmutedSince.Value) >= UnmuteSettleTime)
             {
                 _entries.Remove(entry);
                 _released = true;

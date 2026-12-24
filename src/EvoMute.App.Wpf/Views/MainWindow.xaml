@@ -37,23 +37,35 @@
                        AutomationProperties.LiveSetting="Assertive" l:Announce.Changes="True" />
             <TextBlock Style="{StaticResource Problem}" Text="{l:Text SaveFailed}"
                        Visibility="{Binding SaveFailed, Converter={StaticResource Visible}}" />
-            <TextBlock Style="{StaticResource Note}" Text="{l:Text FirstRun}"
-                       Visibility="{Binding IsFirstRun, Converter={StaticResource Visible}}" />
+            <Button HorizontalAlignment="Left" Margin="0,8,0,0" Content="{l:Text MicrophonePrivacy}"
+                    Command="{Binding OpenMicrophonePrivacyCommand}"
+                    Visibility="{Binding MicrophoneBlocked, Converter={StaticResource Visible}}" />
+            <TextBlock Style="{StaticResource Note}" Text="{Binding FirstRunText}"
+                       Visibility="{Binding ShowFirstRunNote, Converter={StaticResource Visible}}" />
             <Button x:Name="UpdateBanner" HorizontalAlignment="Left" Margin="0,8,0,0"
                     DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                     Content="{Binding Updates.Banner, Mode=OneWay}" Command="{Binding ShowUpdatesCommand}"
                     Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
         </StackPanel>
 
+        <pages:OnboardingPage DockPanel.Dock="Top" DataContext="{Binding Settings}"
+                              Visibility="{Binding IsOnboarding, Converter={StaticResource Visible}}" />
+        <CheckBox DockPanel.Dock="Bottom" Margin="20,4,0,8" HorizontalAlignment="Left" Content="{l:Text ShowAdvanced}"
+                  IsChecked="{Binding Settings.IsAdvanced}"
+                  Visibility="{Binding Settings.ShowPages, Converter={StaticResource Visible}}" />
         <TabControl Style="{StaticResource Sidebar}" SelectedIndex="{Binding SelectedIndex}"
-                    AutomationProperties.Name="{l:Text Sections}">
+                    AutomationProperties.Name="{l:Text Sections}"
+                    Visibility="{Binding Settings.ShowPages, Converter={StaticResource Visible}}">
+
             <TabItem Header="{l:Text Section.Overview}" AutomationProperties.Name="{l:Text Section.Overview}">
                 <pages:OverviewPage DataContext="{Binding Overview}" />
             </TabItem>
-            <TabItem Header="{l:Text AppRules}" AutomationProperties.Name="{l:Text AppRules}">
+            <TabItem Header="{l:Text AppRules}" AutomationProperties.Name="{l:Text AppRules}"
+                     Visibility="{Binding ShowApplicationsPage, Converter={StaticResource Visible}}">
                 <pages:ApplicationsPage DataContext="{Binding Applications}" />
             </TabItem>
-            <TabItem Header="{l:Text Profiles}" AutomationProperties.Name="{l:Text Profiles}">
+            <TabItem Header="{l:Text Profiles}" AutomationProperties.Name="{l:Text Profiles}"
+                     Visibility="{Binding ShowProfilesPage, Converter={StaticResource Visible}}">
                 <pages:ProfilesPage DataContext="{Binding Profiles}" />
             </TabItem>
             <TabItem Header="{l:Text Section.Audio}" AutomationProperties.Name="{l:Text Section.Audio}">
@@ -62,10 +74,12 @@
             <TabItem Header="{l:Text Section.Automation}" AutomationProperties.Name="{l:Text Section.Automation}">
                 <pages:AutomationPage DataContext="{Binding Settings}" />
             </TabItem>
-            <TabItem Header="{l:Text Shortcuts}" AutomationProperties.Name="{l:Text Shortcuts}">
+            <TabItem Header="{l:Text Shortcuts}" AutomationProperties.Name="{l:Text Shortcuts}"
+                     Visibility="{Binding ShowShortcutsPage, Converter={StaticResource Visible}}">
                 <pages:ShortcutsPage DataContext="{Binding Settings}" />
             </TabItem>
-            <TabItem Header="{l:Text Section.Diagnostics}" AutomationProperties.Name="{l:Text Section.Diagnostics}">
+            <TabItem Header="{l:Text Section.Diagnostics}" AutomationProperties.Name="{l:Text Section.Diagnostics}"
+                     Visibility="{Binding ShowDiagnosticsPage, Converter={StaticResource Visible}}">
                 <pages:DiagnosticsPage DataContext="{Binding Settings}" />
             </TabItem>
             <TabItem Header="{l:Text Settings}" AutomationProperties.Name="{l:Text Settings}">

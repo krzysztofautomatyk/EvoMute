@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'modernization/**', 'release/**']
   pull_request:
   workflow_dispatch:
 
@@ -59,6 +59,10 @@ jobs:
       - name: Build release artifacts
         shell: pwsh
         run: scripts/publish.ps1
+
+      - name: Start the packaged program
+        shell: pwsh
+        run: scripts/smoke-test.ps1 -Zip (Get-Item artifacts/release/EvoMute-*-Portable-win-x64.zip).FullName
 
       # The packages are not uploaded: a few hundred MB per run fill the artifact quota of a private repository. The
       # release workflow builds its own.

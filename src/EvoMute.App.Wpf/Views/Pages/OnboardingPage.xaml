@@ -1,0 +1,36 @@
+<UserControl x:Class="EvoMute.Desktop.Views.Pages.OnboardingPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:EvoMute.Desktop">
+    <Border Style="{StaticResource Card}" Margin="20,0,20,12">
+        <StackPanel>
+            <StackPanel Visibility="{Binding OnboardingAtMicrophone, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource Section}" Text="{l:Text Onboarding.Title1}" />
+                <TextBlock Text="{l:Text Onboarding.Mic}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                <ComboBox ItemsSource="{Binding Microphones}" SelectedValuePath="Value" SelectedValue="{Binding MicrophoneId}"
+                          AutomationProperties.Name="{l:Text Microphone}" />
+                <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" Height="8" Margin="0,12,0,4"
+                             AutomationProperties.Name="{l:Text Level}" />
+                <TextBlock Text="{Binding SpeechText}" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding OnboardingAtPrivacy, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource Section}" Text="{l:Text Onboarding.Title2}" />
+                <TextBlock Text="{l:Text Onboarding.Privacy}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                <Button HorizontalAlignment="Left" Content="{l:Text MicrophonePrivacy}"
+                        Command="{Binding OpenMicrophonePrivacyCommand}" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding OnboardingAtChoice, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource Section}" Text="{l:Text Onboarding.Title3}" />
+                <RadioButton GroupName="When" Content="{l:Text Onboarding.Dictation}" IsChecked="{Binding OnlyInUse}" />
+                <TextBlock Style="{StaticResource Note}" Text="{l:Text Onboarding.DictationHelp}" />
+                <RadioButton GroupName="When" Content="{l:Text Onboarding.Always}" IsChecked="{Binding AlwaysListen}" />
+                <TextBlock Style="{StaticResource Note}" Text="{l:Text Onboarding.AlwaysHelp}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button Content="{l:Text Onboarding.Back}" Command="{Binding OnboardingBackCommand}" Margin="0,0,8,0"
+                        Visibility="{Binding OnboardingCanGoBack, Converter={StaticResource Visible}}" />
+                <Button Content="{Binding OnboardingNextText}" Command="{Binding OnboardingNextCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

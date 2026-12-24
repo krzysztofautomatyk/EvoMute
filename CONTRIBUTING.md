@@ -15,7 +15,7 @@ Thank you. Bug reports from real headsets and programs are as useful as code.
 * Network code only in `src/EvoMute.Updates.Velopack`. No audio on disk, no microphone playback.
 * The method order in `CoreAudioInterop.cs` is the COM vtable order.
 * A change in behaviour comes with a test that failed before it.
-* Interface texts go to `src/EvoMute.App/Languages/en.json` and `pl.json`; see [docs/LANGUAGES.md](docs/LANGUAGES.md).
+* Interface texts go to `src/EvoMute.Infrastructure/Languages/en.json` and `pl.json`; see [docs/LANGUAGES.md](docs/LANGUAGES.md).
 * Record only measured results; mark everything else NOT VERIFIED.
 
 A dependency needs a permissive licence that `scripts/compliance.ps1` accepts. Commit the changed `packages.lock.json`.

@@ -23,6 +23,18 @@ public sealed partial class MainViewModel(
     UpdatesViewModel updates)
     : ObservableObject, IDisposable
 {
+    private bool _subscribed;
+
+    /// <summary>Call once the window shows the pages.</summary>
+    public void Watch()
+    {
+        if (!_subscribed)
+        {
+            _subscribed = true;
+            settings.PropertyChanged += OnSettingsProperty;
+        }
+    }
+
     public OverviewViewModel Overview => overview;
 
     public SettingsViewModel Settings => settings;
@@ -37,12 +49,37 @@ public sealed partial class MainViewModel(
     private void ShowUpdates() => Show(Section.Updates);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowApplicationsPage), nameof(ShowProfilesPage),
+        nameof(ShowShortcutsPage), nameof(ShowDiagnosticsPage))]
     public partial int SelectedIndex { get; set; } = (int)Section.Overview;
+
+    // Advanced pages stay out of the side bar until asked for. One that was opened from elsewhere is shown while there.
+    public bool ShowApplicationsPage => Shows(Section.Applications);
+
+    public bool ShowProfilesPage => Shows(Section.Profiles);
+
+    public bool ShowShortcutsPage => Shows(Section.Shortcuts);
+
+    public bool ShowDiagnosticsPage => Shows(Section.Diagnostics);
+
+    private bool Shows(Section section) => settings.IsAdvanced || SelectedIndex == (int)section;
+
+    private void OnSettingsProperty(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName))
+        {
+            OnPropertyChanged(nameof(ShowApplicationsPage));
+            OnPropertyChanged(nameof(ShowProfilesPage));
+            OnPropertyChanged(nameof(ShowShortcutsPage));
+            OnPropertyChanged(nameof(ShowDiagnosticsPage));
+        }
+    }
 
     public void Show(Section section) => SelectedIndex = (int)section;
 
     public void Dispose()
     {
+        settings.PropertyChanged -= OnSettingsProperty;
         overview.Dispose();
         settings.Dispose();
         applications.Dispose();

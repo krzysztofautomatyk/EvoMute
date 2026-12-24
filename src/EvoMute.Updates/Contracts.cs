@@ -73,6 +73,9 @@ public enum UpdateError
     Corrupt,
     DiskFull,
     NoPermission,
+
+    /// <summary>The release does not carry the signature of the publisher.</summary>
+    Untrusted,
     Other,
 }
 

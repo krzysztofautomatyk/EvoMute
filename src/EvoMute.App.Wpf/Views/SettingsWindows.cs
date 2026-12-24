@@ -23,6 +23,7 @@ internal sealed class SettingsWindows : IDisposable
     private readonly SettingsService _settings;
     private (AppTheme Theme, string Accent) _appearance;
     private bool _loaded;
+    private System.Threading.Timer? _trim;
     private MainViewModel? _model;
     private MainWindow? _window;
 
@@ -74,6 +75,7 @@ internal sealed class SettingsWindows : IDisposable
             {
                 model.Dispose();
                 (_model, _window) = (null, null);
+                TrimSoon();
             };
             (_model, _window) = (model, window);
             Appearance.Apply(_settings.Current);
@@ -93,6 +95,21 @@ internal sealed class SettingsWindows : IDisposable
         _window.Activate();
     }
 
+    // A moment later, so that the closing has finished; not at all when the window was opened again meanwhile.
+    private void TrimSoon()
+    {
+        _trim?.Dispose();
+        _trim = new System.Threading.Timer(
+            _ => _ui.Post(() =>
+            {
+                if (_window is null)
+                {
+                    MemoryTrim.Run();
+                }
+            }),
+            null, TimeSpan.FromSeconds(3), System.Threading.Timeout.InfiniteTimeSpan);
+    }
+
     public void Close()
     {
         if (_window is not null)
@@ -103,6 +120,7 @@ internal sealed class SettingsWindows : IDisposable
 
     public void Dispose()
     {
+        _trim?.Dispose();
         _settings.Changed -= OnSettingsChanged;
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
         if (_loaded)

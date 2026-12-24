@@ -20,32 +20,45 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: runner.environment == 'github-hosted'
         with:
           global-json-file: global.json
 
-      # The tag, the version and the channel (prerelease or stable) must agree before anything is built.
+      # The tag, the version and the channel (prerelease or stable) must agree before anything is built, and the tagged
+      # commit must be on the branch that releases come from: main, or the one the repository variable RELEASE_BRANCH names.
       - name: Validate the tag
         shell: pwsh
+        env:
+          RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH || 'main' }}
         run: |
           $version = (dotnet msbuild src/EvoMute.App.Wpf -getProperty:Version).Trim()
           if ($version -notmatch '^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$') { throw "Not a release version: $version" }
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+          git merge-base --is-ancestor $env:GITHUB_SHA "origin/$env:RELEASE_BRANCH"
+          if ($LASTEXITCODE) { throw "The tagged commit is not on $env:RELEASE_BRANCH" }
 
       - name: Restore
         run: dotnet restore EvoMute.slnx --locked-mode
       - name: Build
         run: dotnet build EvoMute.slnx -c Release --no-restore
-      - name: Tests
-        run: |
-          dotnet test --project tests/EvoMute.UnitTests -c Release --no-build
-          dotnet test --project tests/EvoMute.Wpf.Tests -c Release --no-build
-          dotnet test --project tests/EvoMute.IntegrationTests -c Release --no-build --filter-not-trait "Category=Hardware"
+      # One step each: a step fails only with the exit code of its last command.
+      - name: Unit tests
+        run: dotnet test --project tests/EvoMute.UnitTests -c Release --no-build
+      - name: View model tests
+        run: dotnet test --project tests/EvoMute.Wpf.Tests -c Release --no-build
+      - name: Integration tests (without audio hardware)
+        run: dotnet test --project tests/EvoMute.IntegrationTests -c Release --no-build --filter-not-trait "Category=Hardware"
 
       - name: Publish, pack, SBOM, notes and checksums
         shell: pwsh
         run: scripts/publish.ps1 -UpdateRepository "https://github.com/$env:GITHUB_REPOSITORY"
+
+      - name: Start the packaged program
+        shell: pwsh
+        run: scripts/smoke-test.ps1 -Zip (Get-Item artifacts/release/EvoMute-*-Portable-win-x64.zip).FullName
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

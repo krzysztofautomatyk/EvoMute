@@ -49,7 +49,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IUiDispatcher _ui;
     private readonly Dictionary<string, Func<AppSettings, AppSettings>> _pending = [];
     private IReadOnlyList<MuteEvent>? _shownEvents;
-    private bool _isAdvanced;
+    private ShortcutAction? _rejected;
     private float _level;
     private bool _disposed;
 
@@ -72,6 +72,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _debouncer = debouncer;
         _ui = ui;
         IsFirstRun = settings.IsFirstRun;
+        OnboardingStep = settings.Current.OnboardingPending ? 1 : 0;
 
         LoadChoices();
         Refresh();
@@ -106,11 +107,119 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool SaveFailed { get; private set; }
 
+    public bool MicrophoneBlocked { get; private set; }
+
+    [RelayCommand]
+    private void OpenMicrophonePrivacy() => _actions.OpenMicrophonePrivacy();
+
+    public bool AskAboutBrowserCalls
+    {
+        get => Shown.AskAboutBrowserCalls;
+        set => Change(value, AskAboutBrowserCalls, s => s with { AskAboutBrowserCalls = value });
+    }
+
+    // --- calibration ----------------------------------------------------------
+
+    public string CalibrationText { get; private set; } = "";
+
+    public bool HasCalibrationText => CalibrationText.Length > 0;
+
+    [RelayCommand]
+    private async Task Calibrate()
+    {
+        ShowCalibration(Strings.Get("Calibrate.Running"));
+        var level = await _controller.CalibrateAsync(TimeSpan.FromSeconds(5));
+        _ui.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (level is { } decibels)
+            {
+                MinimumLevel = decibels;
+                ShowCalibration(Strings.Format("Calibrate.Done", decibels));
+            }
+            else
+            {
+                ShowCalibration(Strings.Get("Calibrate.NoSpeech"));
+            }
+        });
+    }
+
+    private void ShowCalibration(string text)
+    {
+        CalibrationText = text;
+        OnPropertyChanged(nameof(CalibrationText));
+        OnPropertyChanged(nameof(HasCalibrationText));
+    }
+
     public IReadOnlyList<ShortcutRow> Shortcuts { get; } = [.. Enum.GetValues<ShortcutAction>().Select(a => new ShortcutRow(a))];
 
     public bool ShowBluetoothWarning { get; private set; }
 
     public bool IsFirstRun { get; }
+
+    public string FirstRunText => Strings.Get(OnlyInUse ? "FirstRun" : "FirstRun.Always");
+
+    // --- first start ----------------------------------------------------------
+
+    /// <summary>1 to 3 while the questions of the first start are shown, 0 otherwise.</summary>
+    public int OnboardingStep
+    {
+        get;
+        private set
+        {
+            field = value;
+            OnPropertyChanged(string.Empty);
+        }
+    }
+
+    public bool IsOnboarding => OnboardingStep > 0;
+
+    public bool ShowPages => !IsOnboarding;
+
+    public bool OnboardingAtMicrophone => OnboardingStep == 1;
+
+    public bool OnboardingAtPrivacy => OnboardingStep == 2;
+
+    public bool OnboardingAtChoice => OnboardingStep == 3;
+
+    public bool OnboardingCanGoBack => OnboardingStep > 1;
+
+    public string OnboardingNextText => Strings.Get(OnboardingStep < 3 ? "Onboarding.Next" : "Onboarding.Finish");
+
+    public bool ShowFirstRunNote => IsFirstRun && !IsOnboarding;
+
+    public bool AlwaysListen
+    {
+        get => !OnlyInUse;
+        set
+        {
+            if (value)
+            {
+                OnlyInUse = false;
+                OnPropertyChanged(nameof(OnlyInUse));
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void OnboardingBack() => OnboardingStep = Math.Max(1, OnboardingStep - 1);
+
+    [RelayCommand]
+    private void OnboardingNext()
+    {
+        if (OnboardingStep < 3)
+        {
+            OnboardingStep++;
+            return;
+        }
+
+        Apply(s => s with { OnboardingPending = false });
+        OnboardingStep = 0;
+    }
 
     public ObservableCollection<string> Activity { get; } = [];
 
@@ -136,6 +245,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         Set(HasProblem, status.Problem != StatusProblem.None, v => HasProblem = v, nameof(HasProblem));
+        Set(MicrophoneBlocked, status.Problem == StatusProblem.MicrophoneAccessDenied, v => MicrophoneBlocked = v,
+            nameof(MicrophoneBlocked));
         if (HasProblem)
         {
             Set(ProblemText, Strings.Get("Problem." + status.Problem), v => ProblemText = v, nameof(ProblemText));
@@ -399,13 +510,22 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         var state = _tray.ShortcutStates.GetValueOrDefault(row.Action, ShortcutState.Off);
         row.Label = Strings.Get("Shortcut." + row.Action);
         row.Keys = Shown.ShortcutOf(row.Action);
-        row.Problem = state is ShortcutState.Active or ShortcutState.Off ? "" : Strings.Get("Shortcut." + state);
+        row.Problem = row.Action == _rejected ? Strings.Get("Shortcut.Invalid")
+            : state is ShortcutState.Active or ShortcutState.Off ? "" : Strings.Get("Shortcut." + state);
     }
 
     /// <summary>Takes a shortcut the user pressed; "" removes it.</summary>
     public void SetShortcut(ShortcutAction action, string keys)
     {
+        _rejected = null;
         Queue("Shortcut." + action, s => s.WithShortcut(action, keys));
+        Fill(Shortcuts.First(r => r.Action == action));
+    }
+
+    /// <summary>Says that the keys just pressed cannot be a shortcut.</summary>
+    public void RejectShortcut(ShortcutAction action)
+    {
+        _rejected = action;
         Fill(Shortcuts.First(r => r.Action == action));
     }
 
@@ -423,20 +543,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool IsAdvanced
     {
-        get => _isAdvanced;
-        private set
+        get => Shown.ShowAdvanced;
+        set
         {
-            _isAdvanced = value;
-            OnPropertyChanged(string.Empty);
+            if (value != IsAdvanced)
+            {
+                Apply(s => s with { ShowAdvanced = value });
+                OnPropertyChanged(string.Empty);
+            }
         }
     }
 
-    public string AdvancedText => Strings.Get(IsAdvanced ? "Simple" : "Advanced");
-
     // --- commands -------------------------------------------------------------
-
-    [RelayCommand]
-    private void ToggleAdvanced() => IsAdvanced = !IsAdvanced;
 
     [RelayCommand]
     private void TestMute() => _controller.TestMute(TimeSpan.FromSeconds(2));

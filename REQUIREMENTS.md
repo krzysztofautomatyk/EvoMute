@@ -10,7 +10,7 @@ NOT VERIFIED. **NOT VERIFIED** = needs people, hardware or time that were not av
 | 2 | Mute while the headset microphone is in use, until A2DP is back | DONE | Added in 1.2 to 1.4; three real dictations in the log of 1.3.0, one headset model |
 | 2 | No muting during calls | DONE, NV | A program named Zoom was recognised; no real call was held |
 | 2 | Microphone stays usable by others, never played back | DONE, NV | Shared mode, no playback code. A parallel ChatGPT dictation was not tried. |
-| 3 | Stack | DONE | .NET 11.0.100 stable, WinForms, own Core Audio interop (D3) |
+| 3 | Stack | DONE | .NET 11.0.100 stable, WPF with a WinForms tray icon, own Core Audio interop (D3) |
 | 4 | Modular structure | DONE | `RecoveryService` is part of `VolumeController` (ARCHITECTURE.md) |
 | 5 | Comparison of three detectors, real VAD, offline | DONE | D1 |
 | 6 | Device lists, selection, default tracking | DONE | |

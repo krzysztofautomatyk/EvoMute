@@ -194,6 +194,7 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
         IAudioSessionManager2? manager = null;
         IAudioSessionEnumerator? sessions = null;
         bool? bluetooth = null;
+        string? deviceId = null;
         try
         {
             manager = Com.Activate<IAudioSessionManager2>(device);
@@ -206,7 +207,8 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
                     && processId != Environment.ProcessId)
                 {
                     bluetooth ??= IsBluetooth(device);
-                    users.Add(new MicrophoneUser(NameOf(processId), bluetooth.Value));
+                    deviceId ??= device.GetId();
+                    users.Add(new MicrophoneUser(NameOf(processId), bluetooth.Value, deviceId));
                 }
 
                 Marshal.ReleaseComObject(session);

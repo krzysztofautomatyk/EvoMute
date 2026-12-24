@@ -101,6 +101,9 @@ internal readonly record struct Hotkey(uint Modifiers, Keys Key)
     // Registered as a global shortcut, these would be taken away from every other program.
     private static bool IsNeededElsewhere(uint modifiers, Keys key) => modifiers switch
     {
+        // Ctrl+Alt is AltGr: these type ą ć ę ł ń ó ś ź ż on a Polish keyboard, and accented letters on others.
+        Control | Alt or Control | Alt | Shift when key is Keys.A or Keys.C or Keys.E or Keys.L or Keys.N or Keys.O
+            or Keys.S or Keys.X or Keys.Z => true,
         Alt => key is Keys.F4 or Keys.Tab or Keys.Escape or Keys.Space,
         Control => key is Keys.A or Keys.C or Keys.F or Keys.N or Keys.O or Keys.P or Keys.S or Keys.T or Keys.V
             or Keys.W or Keys.X or Keys.Y or Keys.Z or Keys.Escape or Keys.Tab or Keys.F4,

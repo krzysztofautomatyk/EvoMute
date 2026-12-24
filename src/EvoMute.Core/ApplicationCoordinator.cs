@@ -15,6 +15,9 @@ public enum StatusProblem
 
     /// <summary>A headset microphone has been in use, and audio muted, for a very long time.</summary>
     LongMute,
+
+    /// <summary>The loudspeakers keep setting off the muting, which therefore takes a break.</summary>
+    SpeakerLoop,
 }
 
 [Flags]
@@ -57,7 +60,8 @@ public sealed record CoordinatorStatus(
     string? SuspendedBy = null,
     bool Paused = false,
     int MutedApplications = 0,
-    bool RestorePending = false);
+    bool RestorePending = false,
+    string? Browser = null);
 
 /// <summary>Turns speech probabilities into a voiced/unvoiced decision with hysteresis.</summary>
 public static class SpeechGate
@@ -105,6 +109,7 @@ public sealed class ApplicationCoordinator : IDisposable
     private static readonly TimeSpan StandbyDelay = TimeSpan.FromSeconds(3);
     private static readonly int[] RetrySeconds = [3, 6, 12, 30];
     private const int MaxRecentMutes = 10;
+    private static readonly TimeSpan BrowserQuestionPause = TimeSpan.FromMinutes(10);
     private const int HistoryFrames = 12;
     private const int MaxQueuedMessages = 200;
 
@@ -134,6 +139,18 @@ public sealed class ApplicationCoordinator : IDisposable
     private bool _publishedRestorePending;
     private long _nextSuspendCheck;
     private bool _inCall;
+    private string? _browser;
+    private string? _followed;
+    private string? _refused; // a followed microphone that failed; left alone while that program records from it
+    private long _browserGoneAt;
+    private string? _publishedBrowser;
+    private bool _browserCall;
+    private bool _browserAsked;
+    private long _browserAskedAt;
+    private readonly SpeakerLoopGuard _loop = new();
+    private List<float>? _calibration;
+    private long _calibrationEnds;
+    private TaskCompletionSource<int?>? _calibrated;
     private IReadOnlyCollection<MicrophoneUser> _users = [];
     private MuteReason _publishedReason;
     private bool _publishedInCall;
@@ -154,9 +171,10 @@ public sealed class ApplicationCoordinator : IDisposable
     private long _lastCallMode;
     private long _lastMicrophoneUse;
     private bool _loggedInUse;
-    private long _loggedInUseAt = Stopwatch.GetTimestamp();
+    private long _loggedInUseAt;
     private HeadsetProfile _loggedProfile;
     private int _failures;
+    private long _heartbeat;
     private bool _receivedSamples;
     private volatile bool _keepListening;
     private readonly Queue<(float Probability, float Db)> _history = new();
@@ -203,8 +221,59 @@ public sealed class ApplicationCoordinator : IDisposable
     /// </summary>
     public event Action<string>? ProfileRequested;
 
+    /// <summary>The clock; tests move it forward instead of waiting.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
+
+    /// <summary>Completes when the worker has done everything that was posted before this call.</summary>
+    internal Task Drain()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(done.SetResult);
+        return done.Task;
+    }
+
     /// <summary>State or problem changed. Raised on the worker thread.</summary>
     public event Action<CoordinatorStatus>? StateChanged;
+
+    /// <summary>
+    /// The sound was muted while this browser records; the user may answer with <see cref="TreatBrowserAsCall"/>.
+    /// Raised on the worker thread.
+    /// </summary>
+    public event Action<string>? BrowserCallSuspected;
+
+    /// <summary>What records in the browser now is a call: no muting until that browser stops recording.</summary>
+    public void TreatBrowserAsCall() => Post(() =>
+    {
+        if (_browser is null)
+        {
+            return;
+        }
+
+        _logger.LogInformation("The recording in {Browser} is a call, says the user", _browser);
+        _browserCall = true;
+        UpdateUsers();
+        UpdateStandby();
+        UpdateCallMode();
+    });
+
+    /// <summary>Listens to the user's speech for a while and says which minimum level fits it.</summary>
+    /// <returns>The level in dB, or null without a microphone or without enough speech.</returns>
+    public Task<int?> CalibrateAsync(TimeSpan duration)
+    {
+        var done = new TaskCompletionSource<int?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!Post(() =>
+        {
+            _calibrated?.TrySetResult(null);
+            _calibrated = done;
+            _calibration = [];
+            _calibrationEnds = After(duration);
+        }))
+        {
+            done.TrySetResult(null);
+        }
+
+        return done.Task;
+    }
 
     /// <summary>Listen even if no other application does, so that the microphone can be tried out in the settings.</summary>
     public bool KeepListening
@@ -217,15 +286,27 @@ public sealed class ApplicationCoordinator : IDisposable
         }
     }
 
+    /// <summary>A browser that lets go of the microphone for a moment, e.g. to change it, is still in the same call.</summary>
+    private static readonly TimeSpan BrowserGap = TimeSpan.FromSeconds(30);
+
     private bool MayListen => !_inCall && (!_settings.OnlyWhenMicrophoneInUse || _keepListening || _users.Count > 0);
 
     private bool IsSuspended => _suspendReasons != SuspendReason.None;
+
+    /// <summary>
+    /// Rounds of the worker thread. It stands still while that thread is stuck in a call that does not return.
+    /// </summary>
+    public long Heartbeat => Interlocked.Read(ref _heartbeat);
+
+    /// <summary>Shut down properly: no more rounds are to be expected.</summary>
+    public bool HasStopped => _queue.IsAddingCompleted && !_worker.IsAlive;
 
     /// <summary>Latest snapshot, including the live microphone level.</summary>
     public CoordinatorStatus Status => _status;
 
     public void Start()
     {
+        _loggedInUseAt = Time.GetTimestamp();
         _capture.SamplesAvailable += OnSamples;
         _capture.Failed += OnCaptureFailed;
         _devices.DevicesChanged += OnDevicesChanged;
@@ -233,14 +314,21 @@ public sealed class ApplicationCoordinator : IDisposable
         _settingsService.Changed += OnSettingsChanged;
         Post(() =>
         {
-            _volume.Recover();
-            _media?.Resume();
-            UpdateUsers();
-            CheckRunningApplications();
-            if (_settings.Enabled && !IsSuspended)
+            try
             {
-                Execute(_machine.Enable());
-                UpdateCapture();
+                _volume.Recover();
+                _media?.Resume();
+                UpdateUsers();
+                CheckRunningApplications();
+            }
+            finally
+            {
+                // Whatever failed above, a program that is switched on must not sit there with a machine that is off.
+                if (_settings.Enabled && !IsSuspended)
+                {
+                    Execute(_machine.Enable());
+                    UpdateCapture();
+                }
             }
         });
         _worker.Start();
@@ -277,7 +365,7 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         Execute(_machine.Hold(MuteReason.Manual));
-        _testEnds = Stopwatch.GetTimestamp() + (long)(duration.TotalSeconds * Stopwatch.Frequency);
+        _testEnds = Time.GetTimestamp() + (long)(duration.TotalSeconds * Time.TimestampFrequency);
     });
 
     /// <summary>Restores audio and releases the microphone before the computer sleeps.</summary>
@@ -431,14 +519,16 @@ public sealed class ApplicationCoordinator : IDisposable
 
     private void OnDevicesChanged() => Post(() =>
     {
+        _loop.Reset();
+        _refused = null;
         // Bluetooth headsets raise bursts of events. After a failure they must not become bursts of attempts.
-        if (_failures == 0 || Stopwatch.GetElapsedTime(_lastAttempt) > TimeSpan.FromSeconds(1))
+        if (_failures == 0 || Time.GetElapsedTime(_lastAttempt) > TimeSpan.FromSeconds(1))
         {
             UpdateCapture();
         }
         else
         {
-            _nextRetry = Math.Min(_nextRetry, _lastAttempt + Stopwatch.Frequency);
+            _nextRetry = Math.Min(_nextRetry, _lastAttempt + Time.TimestampFrequency);
         }
 
         SettlePending();
@@ -453,23 +543,26 @@ public sealed class ApplicationCoordinator : IDisposable
 
     private void OnSettingsChanged(AppSettings settings) => Post(() => ApplySettings(settings));
 
-    private void Post(Action action)
+    /// <returns>False while shutting down; late device notifications are irrelevant then.</returns>
+    private bool Post(Action action)
     {
         try
         {
             _queue.Add(action);
+            return true;
         }
         catch (InvalidOperationException)
         {
-            // Shutting down; late device notifications are irrelevant.
+            return false;
         }
     }
 
     private void Run()
     {
-        var nextTick = Stopwatch.GetTimestamp();
+        var nextTick = Time.GetTimestamp();
         while (!_stopping)
         {
+            Interlocked.Increment(ref _heartbeat);
             try
             {
                 // While it waits for a dictation there is no audio that wakes this thread, so it looks more often.
@@ -485,7 +578,7 @@ public sealed class ApplicationCoordinator : IDisposable
                     Execute(_machine.RestoreCompleted());
                 }
 
-                if (Stopwatch.GetTimestamp() >= nextTick)
+                if (Time.GetTimestamp() >= nextTick)
                 {
                     nextTick = After(tick);
                     Tick();
@@ -499,6 +592,7 @@ public sealed class ApplicationCoordinator : IDisposable
             Publish();
         }
 
+        _calibrated?.TrySetResult(null);
         EndEvent("EvoMute closes");
         _volume.RestoreNow();
         StopCapture();
@@ -506,7 +600,7 @@ public sealed class ApplicationCoordinator : IDisposable
 
     private void Tick()
     {
-        var now = Stopwatch.GetTimestamp();
+        var now = Time.GetTimestamp();
         if (_testEnds != 0 && now >= _testEnds)
         {
             _testEnds = 0;
@@ -533,7 +627,9 @@ public sealed class ApplicationCoordinator : IDisposable
 
         UpdateStandby();
         UpdateCallMode();
-        if (_capturing && Stopwatch.GetElapsedTime(_lastSamples) > (_receivedSamples ? StallTimeout : FirstSampleTimeout))
+        FollowRecordingMicrophone();
+        EndCalibration(now);
+        if (_capturing && Time.GetElapsedTime(_lastSamples) > (_receivedSamples ? StallTimeout : FirstSampleTimeout))
         {
             _logger.LogWarning("The microphone delivers no data; reopening it");
             LoseMicrophone(StatusProblem.MicrophoneFailed);
@@ -552,7 +648,7 @@ public sealed class ApplicationCoordinator : IDisposable
             return;
         }
 
-        _lastSamples = Stopwatch.GetTimestamp();
+        _lastSamples = Time.GetTimestamp();
         _receivedSamples = true;
         _failures = 0;
         while (!samples.IsEmpty)
@@ -581,6 +677,12 @@ public sealed class ApplicationCoordinator : IDisposable
         _probability = _detector.Process(_frame);
         var db = SpeechGate.ToDb(_level);
         _voiced = db >= _settings.MinimumLevelDb && SpeechGate.IsVoiced(_probability, _settings.VoiceSensitivity, _voiced);
+        if (_probability >= SpeechGate.Threshold(_settings.VoiceSensitivity))
+        {
+            _calibration?.Add(db); // without the minimum level, which is what is being looked for
+        }
+
+        _voiced &= !_loop.IsPaused(Now);
         _history.Enqueue((_probability, db));
         if (_history.Count > HistoryFrames)
         {
@@ -606,11 +708,19 @@ public sealed class ApplicationCoordinator : IDisposable
                 _volume.Mute(MuteOptions.From(_settings));
                 PauseMedia(); // after the mute, which must not wait for a player
                 BeginEvent();
+                AskAboutBrowser();
+                WatchForSpeakerLoop();
                 break;
             case MuteCommand.BeginRestore:
+                var afterSpeech = _currentMute?.Reason == MuteReason.Speech;
                 EndEvent(_inCall ? "a call started" : _callMode ? "restore command" : _settings.Trigger == MuteTrigger.HeadsetCallMode ? "headset back in music mode" : "silence or restore command");
                 _volume.BeginRestore(_settings.RestoreFadeMs);
                 _media?.Resume();
+                if (afterSpeech)
+                {
+                    _loop.Restored(Now);
+                }
+
                 break;
             case MuteCommand.RestoreNow:
                 EndEvent("interrupted");
@@ -618,6 +728,43 @@ public sealed class ApplicationCoordinator : IDisposable
                 _media?.Resume();
                 break;
         }
+    }
+
+    private TimeSpan Now => TimeSpan.FromSeconds((double)Time.GetTimestamp() / Time.TimestampFrequency);
+
+    private void AskAboutBrowser()
+    {
+        if (_browser is null || _browserCall || _browserAsked || !_settings.AskAboutBrowserCalls
+            || _machine.Reason is not (MuteReason.Speech or MuteReason.HeadsetCallMode)
+            || (_browserAskedAt != 0 && Time.GetElapsedTime(_browserAskedAt) < BrowserQuestionPause))
+        {
+            return;
+        }
+
+        _browserAsked = true;
+        _browserAskedAt = Time.GetTimestamp();
+        BrowserCallSuspected?.Invoke(_browser);
+    }
+
+    // Only loudspeakers can feed the microphone, so headphones are never paused.
+    private void WatchForSpeakerLoop()
+    {
+        if (_machine.Reason != MuteReason.Speech || _machine.IsHeld || !_loop.Muted(Now))
+        {
+            return;
+        }
+
+        var chosen = _settings.OutputDeviceId;
+        var loudspeaker = _devices.GetOutputs()
+            .Any(o => o.IsLoudspeaker && (chosen == AppSettings.DefaultDevice ? o.IsDefault : o.Id == chosen));
+        if (!loudspeaker)
+        {
+            _loop.Reset();
+            return;
+        }
+
+        _logger.LogWarning("The loudspeakers keep setting off the muting; no muting for speech for {Time}", SpeakerLoopGuard.Break);
+        Execute(_machine.Release());
     }
 
     private void PauseMedia()
@@ -633,7 +780,7 @@ public sealed class ApplicationCoordinator : IDisposable
     {
         var strongest = _history.Count > 0 ? _history.MaxBy(h => h.Probability) : default;
         _currentMute = new MuteEvent(
-            DateTimeOffset.Now, _machine.Reason, strongest.Probability, strongest.Db, _microphone?.Name ?? "");
+            Time.GetLocalNow(), _machine.Reason, strongest.Probability, strongest.Db, _microphone?.Name ?? "");
         if (_machine.IsHeld)
         {
             _logger.LogInformation("MUTE by {Reason}, mode {Mode}, output present {Output}", _machine.Reason, _settings.MuteMode, _volume.HasTarget);
@@ -657,7 +804,7 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         _currentMute = null;
-        var finished = mute with { Duration = DateTimeOffset.Now - mute.Start };
+        var finished = mute with { Duration = Time.GetLocalNow() - mute.Start };
         _logger.LogInformation("RESTORE after {Seconds:F1} s: {Reason}", finished.Duration.Value.TotalSeconds, reason);
         _recentMutes = [.. _recentMutes.Skip(1)];
         PublishEvents(finished);
@@ -679,7 +826,7 @@ public sealed class ApplicationCoordinator : IDisposable
         (_summaryFrames, _summaryIgnored, _summaryMaxProbability, _summaryMaxDb) = (0, 0, 0, -120);
     }
 
-    private static long After(TimeSpan delay) => Stopwatch.GetTimestamp() + (long)(delay.TotalSeconds * Stopwatch.Frequency);
+    private long After(TimeSpan delay) => Time.GetTimestamp() + (long)(delay.TotalSeconds * Time.TimestampFrequency);
 
     /// <summary>After this time in call mode the user is told why there is no sound.</summary>
     public TimeSpan LongMuteTime { get; init; } = TimeSpan.FromMinutes(10);
@@ -715,7 +862,7 @@ public sealed class ApplicationCoordinator : IDisposable
 
         if (inUse || (profile == HeadsetProfile.Call && !_callModeStuck))
         {
-            var now = Stopwatch.GetTimestamp();
+            var now = Time.GetTimestamp();
             if (inUse || !_callMode)
             {
                 _lastMicrophoneUse = now;
@@ -729,7 +876,7 @@ public sealed class ApplicationCoordinator : IDisposable
                 Execute(_machine.Hold(MuteReason.HeadsetCallMode));
             }
 
-            if (!inUse && Stopwatch.GetElapsedTime(_lastMicrophoneUse) > CallModeTimeout)
+            if (!inUse && Time.GetElapsedTime(_lastMicrophoneUse) > CallModeTimeout)
             {
                 _callModeStuck = true;
                 _logger.LogWarning("The headset stays in call mode although no microphone is in use; restoring audio");
@@ -739,8 +886,8 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         if (!_callMode
-            || Stopwatch.GetElapsedTime(_lastCallMode) < ProfileSettleTime
-            || Stopwatch.GetElapsedTime(_lastMicrophoneUse).TotalMilliseconds < _settings.SpeechReleaseMs)
+            || Time.GetElapsedTime(_lastCallMode) < ProfileSettleTime
+            || Time.GetElapsedTime(_lastMicrophoneUse).TotalMilliseconds < _settings.SpeechReleaseMs)
         {
             return;
         }
@@ -755,7 +902,7 @@ public sealed class ApplicationCoordinator : IDisposable
         if (inUse != _loggedInUse)
         {
             _loggedInUse = inUse;
-            _loggedInUseAt = Stopwatch.GetTimestamp();
+            _loggedInUseAt = Time.GetTimestamp();
             _logger.LogInformation(
                 "Headset microphone {Change}, profile {Profile}, recording: [{Users}]",
                 inUse ? "OPENED" : "RELEASED", profile, string.Join(", ", _users.Select(u => u.Application)));
@@ -765,7 +912,7 @@ public sealed class ApplicationCoordinator : IDisposable
         {
             _logger.LogInformation(
                 "Headset profile {From} -> {To}, {Seconds:F1} s after the microphone was {Change}",
-                _loggedProfile, profile, Stopwatch.GetElapsedTime(_loggedInUseAt).TotalSeconds, inUse ? "opened" : "released");
+                _loggedProfile, profile, Time.GetElapsedTime(_loggedInUseAt).TotalSeconds, inUse ? "opened" : "released");
             _loggedProfile = profile;
         }
     }
@@ -773,8 +920,35 @@ public sealed class ApplicationCoordinator : IDisposable
     private void UpdateUsers()
     {
         _users = _devices.GetMicrophoneUsers();
-        var inCall = _settings.PauseDuringCalls
-            && _users.Any(u => _settings.CallApplications.Contains(u.Application, StringComparer.OrdinalIgnoreCase));
+        _browser = _settings.PauseDuringCalls
+            ? _users.Select(u => u.Application)
+                .FirstOrDefault(a => KnownApplications.Browsers.Contains(a, StringComparer.OrdinalIgnoreCase))
+            : null;
+        if (_browser is not null)
+        {
+            _browserGoneAt = 0;
+        }
+        else if (_browserCall || _browserAsked)
+        {
+            if (_browserGoneAt == 0)
+            {
+                _browserGoneAt = Time.GetTimestamp();
+            }
+            else if (Time.GetElapsedTime(_browserGoneAt) > BrowserGap)
+            {
+                _browserCall = false; // the next recording is asked about anew
+                _browserAsked = false;
+                _browserGoneAt = 0;
+            }
+        }
+
+        if (_refused is not null && !_users.Any(u => u.DeviceId == _refused))
+        {
+            _refused = null;
+        }
+
+        var inCall = _browserCall || (_settings.PauseDuringCalls
+            && _users.Any(u => _settings.CallApplications.Contains(u.Application, StringComparer.OrdinalIgnoreCase)));
         if (inCall != _inCall)
         {
             _inCall = inCall;
@@ -792,7 +966,7 @@ public sealed class ApplicationCoordinator : IDisposable
 
         if (MayListen)
         {
-            _lastForeignUse = Stopwatch.GetTimestamp();
+            _lastForeignUse = Time.GetTimestamp();
             if (_machine.State == EvoMuteState.Standby)
             {
                 _logger.LogInformation("Listening is needed (settings open: {Settings})", _keepListening);
@@ -801,7 +975,7 @@ public sealed class ApplicationCoordinator : IDisposable
             }
         }
         else if (_machine.State != EvoMuteState.Standby && !_machine.IsHeld
-            && (_inCall || Stopwatch.GetElapsedTime(_lastForeignUse) > StandbyDelay))
+            && (_inCall || Time.GetElapsedTime(_lastForeignUse) > StandbyDelay))
         {
             _logger.LogInformation("Standing by (call: {Call})", _inCall);
             Execute(_machine.EnterStandby());
@@ -810,10 +984,71 @@ public sealed class ApplicationCoordinator : IDisposable
         }
     }
 
+    private void EndCalibration(long now)
+    {
+        if (_calibration is { } levels && now >= _calibrationEnds)
+        {
+            _calibration = null;
+            _calibrated?.TrySetResult(LevelCalibration.Suggest(levels));
+            _calibrated = null;
+        }
+    }
+
+    /// <summary>
+    /// With "the Windows default", listens where the recording program records: the default may be another microphone,
+    /// and opening a Bluetooth one would put the headset into call mode for nothing.
+    /// </summary>
+    private string WantedMicrophone()
+    {
+        var chosen = _settings.MicrophoneDeviceId;
+        if (chosen != AppSettings.DefaultDevice)
+        {
+            return chosen;
+        }
+
+        var used = _users.Where(u => u.DeviceId.Length > 0 && u.DeviceId != _refused)
+            .OrderBy(u => u.IsBluetooth).Select(u => u.DeviceId).ToList();
+        if (used.Count == 0)
+        {
+            // Nobody records: stay where we followed a program to, rather than open another microphone for the last
+            // moments before the program stands by. Listening all the time goes back, or a headset stays in call mode.
+            if (_users.Count == 0 && _capturing && _settings.OnlyWhenMicrophoneInUse && !_keepListening
+                && _followed is not null && _microphone?.Id == _followed)
+            {
+                return _followed;
+            }
+
+            _followed = null;
+            return chosen;
+        }
+
+        var standard = _devices.ResolveMicrophone(chosen)?.Id;
+        // Stay on the open microphone while a program records from it, whatever else starts to record.
+        var wanted = _capturing && _microphone is { } open && used.Contains(open.Id) ? open.Id
+            : standard is not null && used.Contains(standard) ? standard
+            : used[0];
+        _followed = wanted == standard ? null : wanted;
+        return _followed ?? chosen;
+    }
+
+    private void FollowRecordingMicrophone()
+    {
+        // Not in the middle of a mute: changing the microphone gives the sound back.
+        if (_capturing && _settings.MicrophoneDeviceId == AppSettings.DefaultDevice && (_users.Count > 0 || _followed is not null)
+            && _machine.State == EvoMuteState.Listening)
+        {
+            UpdateCapture();
+        }
+    }
+
     private void ApplySettings(AppSettings settings)
     {
         var previous = _settings;
         _settings = settings;
+        if (settings.OutputDeviceId != previous.OutputDeviceId || settings.Trigger != previous.Trigger)
+        {
+            _loop.Reset();
+        }
         _machine.ActivationMs = settings.SpeechActivationMs;
         _machine.ReleaseMs = settings.SpeechReleaseMs;
         if (!previous.Rules.SequenceEqual(settings.Rules))
@@ -890,9 +1125,9 @@ public sealed class ApplicationCoordinator : IDisposable
             return;
         }
 
-        _lastAttempt = Stopwatch.GetTimestamp();
+        _lastAttempt = Time.GetTimestamp();
 
-        var wanted = _devices.ResolveMicrophone(_settings.MicrophoneDeviceId);
+        var wanted = _devices.ResolveMicrophone(WantedMicrophone());
         if (_capturing && wanted?.Id == _microphone?.Id)
         {
             return;
@@ -930,8 +1165,8 @@ public sealed class ApplicationCoordinator : IDisposable
         _voiced = false;
         _capturing = true;
         _receivedSamples = false;
-        _lastForeignUse = Stopwatch.GetTimestamp();
-        _lastSamples = Stopwatch.GetTimestamp();
+        _lastForeignUse = Time.GetTimestamp();
+        _lastSamples = Time.GetTimestamp();
         _microphone = wanted;
         _problem = StatusProblem.None;
         _logger.LogInformation("Listening on {Microphone} (Bluetooth {Bluetooth})", wanted.Name, wanted.IsBluetooth);
@@ -940,6 +1175,12 @@ public sealed class ApplicationCoordinator : IDisposable
 
     private void LoseMicrophone(StatusProblem problem)
     {
+        if (_followed is not null)
+        {
+            _refused = _followed; // e.g. held by the recording program alone; the Windows default may still do
+            _followed = null;
+        }
+
         Execute(_machine.DeviceLost());
         StopCapture();
         if (_problem != problem)
@@ -1008,19 +1249,22 @@ public sealed class ApplicationCoordinator : IDisposable
     private void Publish()
     {
         var problem = _problem != StatusProblem.None ? _problem
+            : _loop.IsPaused(Now) ? StatusProblem.SpeakerLoop
             : _volume.IsActive && !_volume.HasTarget ? StatusProblem.NoOutput
-            : _machine.Reason == MuteReason.HeadsetCallMode && DateTimeOffset.Now - _currentMute?.Start > LongMuteTime ? StatusProblem.LongMute
+            : _machine.Reason == MuteReason.HeadsetCallMode && Time.GetLocalNow() - _currentMute?.Start > LongMuteTime ? StatusProblem.LongMute
             : StatusProblem.None;
         _status = new CoordinatorStatus(
             _machine.State, _machine.Reason, problem, _microphone, _level, _probability, _voiced, _settings.MuteMode, _settings.Trigger, _recentMutes, _inCall,
             _settings.Enabled ? _suspendedBy : null,
             _settings.Enabled && (_suspendReasons & SuspendReason.User) != 0,
             _volume.ChangedApplications,
-            !_volume.IsActive && _machine.State != EvoMuteState.Restoring && _volume.HasPending);
+            !_volume.IsActive && _machine.State != EvoMuteState.Restoring && _volume.HasPending,
+            _inCall ? null : _browser);
         if (_machine.State == _publishedState && problem == _publishedProblem
             && _machine.Reason == _publishedReason && _inCall == _publishedInCall && _status.SuspendedBy == _publishedSuspendedBy
             && _status.Paused == _publishedPaused
-            && _status.RestorePending == _publishedRestorePending)
+            && _status.RestorePending == _publishedRestorePending
+            && _status.Browser == _publishedBrowser)
         {
             return;
         }
@@ -1033,6 +1277,7 @@ public sealed class ApplicationCoordinator : IDisposable
         _publishedSuspendedBy = _status.SuspendedBy;
         _publishedPaused = _status.Paused;
         _publishedRestorePending = _status.RestorePending;
+        _publishedBrowser = _status.Browser;
         StateChanged?.Invoke(_status);
     }
 }

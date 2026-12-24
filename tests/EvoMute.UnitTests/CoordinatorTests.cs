@@ -16,6 +16,7 @@ public sealed class CoordinatorTests : IDisposable
     private readonly ApplicationCoordinator _coordinator;
     private readonly FakeRunning _running = new();
     private readonly FakeMedia _media = new();
+    private readonly ManualTime _time = new();
 
     public CoordinatorTests()
     {
@@ -25,9 +26,10 @@ public sealed class CoordinatorTests : IDisposable
         var journal = new RecoveryJournal(Path.Combine(_directory, "recovery.json"), NullLogger<RecoveryJournal>.Instance);
         _coordinator = new ApplicationCoordinator(
             _capture, _devices, _outputs, new FakeDetector(),
-            new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance),
+            new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance) { Time = _time },
             _settings, NullLogger<ApplicationCoordinator>.Instance, _running, _media)
         {
+            Time = _time,
             SuspendCheckInterval = TimeSpan.FromMilliseconds(50),
             CallModeTimeout = TimeSpan.FromSeconds(2.5),
             LongMuteTime = TimeSpan.FromSeconds(4),
@@ -46,6 +48,18 @@ public sealed class CoordinatorTests : IDisposable
 
     private void Pause(int frames) => _capture.Send(0, frames);
 
+    /// <summary>Everything said and sent so far has been dealt with.</summary>
+    private void Settle() => Assert.True(_coordinator.Drain().Wait(TimeSpan.FromSeconds(10)), "the worker did not answer");
+
+    /// <summary>Lets the given time pass without waiting for it, with the rounds of the worker that see it.</summary>
+    private void Elapse(TimeSpan time)
+    {
+        _time.Skip(time);
+        var rounds = _coordinator.Heartbeat + 3;
+        WaitUntil(() => _coordinator.Heartbeat >= rounds, "the worker to go round");
+        Settle();
+    }
+
     private static void WaitUntil(Func<bool> condition, string what) =>
         Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10)), "Timed out waiting for " + what);
 
@@ -62,6 +76,206 @@ public sealed class CoordinatorTests : IDisposable
         WaitFor(EvoMuteState.Listening);
         Assert.False(_headphones.Muted);
         Assert.Equal(0.5f, _headphones.Volume);
+    }
+
+    [Fact]
+    public void A_failure_while_starting_still_leaves_the_program_switched_on()
+    {
+        var journal = new RecoveryJournal(Path.Combine(_directory, "other.json"), NullLogger<RecoveryJournal>.Instance);
+        using var coordinator = new ApplicationCoordinator(
+            new FakeCapture(), _devices, _outputs, new FakeDetector(),
+            new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance),
+            _settings, NullLogger<ApplicationCoordinator>.Instance, _running, new BrokenMedia());
+
+        coordinator.Start();
+
+        WaitUntil(() => coordinator.Status.State == EvoMuteState.Listening, $"listening, was {coordinator.Status.State}");
+    }
+
+    [Fact]
+    public void The_heartbeat_goes_on_while_the_worker_is_free()
+    {
+        var before = _coordinator.Heartbeat;
+
+        WaitUntil(() => _coordinator.Heartbeat >= before + 3, "three more rounds");
+    }
+
+    [Fact]
+    public void A_browser_call_is_asked_about_once_and_not_muted_after_a_yes()
+    {
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _coordinator.BrowserCallSuspected += asked.Enqueue;
+        _devices.CallProgram = "chrome";
+        WaitUntil(() => _coordinator.Status.Browser == "chrome", "the browser to be seen");
+
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        WaitUntil(() => asked.Count == 1, "the question");
+
+        _coordinator.TreatBrowserAsCall();
+
+        WaitUntil(() => _coordinator.Status.InCall, "a call");
+        WaitUntil(() => !_headphones.Muted, "the sound");
+        Assert.Equal(0.5f, _headphones.Volume);
+        Speak(10);
+        Assert.False(_headphones.Muted);
+
+        // A browser that lets go for a moment stays in the call.
+        _devices.CallProgram = null;
+        Elapse(TimeSpan.FromSeconds(5));
+        Assert.True(_coordinator.Status.InCall);
+
+        // The call ends with the recording; the next one is asked about again only after a while.
+        Elapse(TimeSpan.FromSeconds(31));
+        WaitUntil(() => !_coordinator.Status.InCall, "the end of the call");
+        WaitFor(EvoMuteState.Listening);
+        _devices.CallProgram = "chrome";
+        WaitUntil(() => _coordinator.Status.Browser == "chrome", "the browser again");
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        Assert.Single(asked);
+    }
+
+    [Fact]
+    public void Nothing_is_asked_when_the_question_is_turned_off()
+    {
+        var asked = 0;
+        _coordinator.BrowserCallSuspected += _ => Interlocked.Increment(ref asked);
+        _settings.Update(s => s with { AskAboutBrowserCalls = false });
+        _devices.CallProgram = "msedge";
+        WaitUntil(() => _coordinator.Status.Browser == "msedge", "the browser to be seen");
+
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        Pause(12);
+        WaitFor(EvoMuteState.Listening);
+
+        Assert.Equal(0, Volatile.Read(ref asked));
+    }
+
+    [Fact]
+    public void Loudspeakers_that_set_off_the_muting_get_a_break()
+    {
+        _devices.Loudspeakers = true;
+        for (var i = 0; i < SpeakerLoopGuard.Limit; i++)
+        {
+            Speak(5);
+            WaitFor(EvoMuteState.Muted);
+            Pause(12);
+            WaitFor(EvoMuteState.Listening);
+        }
+
+        Speak(5);
+
+        WaitUntil(() => _coordinator.Status.Problem == StatusProblem.SpeakerLoop, "the break");
+        WaitUntil(() => !_headphones.Muted, "the sound");
+        Speak(10);
+        Assert.False(_headphones.Muted);
+    }
+
+    [Fact]
+    public void Headphones_are_never_taken_for_a_loop()
+    {
+        for (var i = 0; i < SpeakerLoopGuard.Limit + 1; i++)
+        {
+            Speak(5);
+            WaitFor(EvoMuteState.Muted);
+            Assert.NotEqual(StatusProblem.SpeakerLoop, _coordinator.Status.Problem);
+            Pause(12);
+            WaitFor(EvoMuteState.Listening);
+        }
+    }
+
+    [Fact]
+    public void With_the_default_microphone_the_one_in_use_is_opened()
+    {
+        _devices.UsedDevice = "usb";
+
+        WaitUntil(() => _capture.OpenDevice == "usb", $"the recording microphone, was {_capture.OpenDevice}");
+    }
+
+    [Fact]
+    public void Listening_all_the_time_goes_back_to_the_default_when_the_program_stops_recording()
+    {
+        _settings.Update(s => s with { OnlyWhenMicrophoneInUse = false });
+        _devices.UsedDevice = "headset";
+        WaitUntil(() => _capture.OpenDevice == "headset", "the recording microphone");
+
+        _devices.InUse = false;
+
+        WaitUntil(() => _capture.OpenDevice == "mic", $"the default microphone, was {_capture.OpenDevice}");
+    }
+
+    [Fact]
+    public void A_followed_microphone_that_cannot_be_opened_is_left_for_the_default()
+    {
+        _capture.Refused = "usb";
+        _devices.UsedDevice = "usb";
+        WaitUntil(() => _coordinator.Status.Problem == StatusProblem.MicrophoneFailed, "the failure");
+
+        Elapse(TimeSpan.FromMinutes(1));
+
+        WaitUntil(() => _capture.OpenDevice == "mic", $"the default microphone, was {_capture.OpenDevice}");
+        Elapse(TimeSpan.FromSeconds(5));
+        Assert.Equal("mic", _capture.OpenDevice);
+    }
+
+    [Fact]
+    public void A_chosen_microphone_stays_whatever_records()
+    {
+        _settings.Update(s => s with { MicrophoneDeviceId = "mine" });
+        WaitUntil(() => _capture.OpenDevice == "mine", "the chosen microphone");
+
+        _devices.UsedDevice = "usb";
+        var before = _coordinator.Heartbeat;
+        WaitUntil(() => _coordinator.Heartbeat > before + 5, "some rounds");
+
+        Assert.Equal("mine", _capture.OpenDevice);
+    }
+
+    [Fact]
+    public async Task Calibration_suggests_a_level_below_the_users_speech()
+    {
+        var result = _coordinator.CalibrateAsync(TimeSpan.FromSeconds(1));
+        Speak(LevelCalibration.FewestFrames + 10);
+
+        Assert.Equal(-20, await result.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Too_little_speech_gives_no_level_and_quiet_speech_a_low_one()
+    {
+        Assert.Null(LevelCalibration.Suggest([.. Enumerable.Repeat(-20f, LevelCalibration.FewestFrames - 1)]));
+        Assert.Equal(-45, LevelCalibration.Suggest([.. Enumerable.Repeat(-33f, 40)]));
+        Assert.Equal(-60, LevelCalibration.Suggest([.. Enumerable.Repeat(-70f, 40)]));
+    }
+
+    [Fact]
+    public void Only_quick_restarts_in_a_row_count_as_a_loop()
+    {
+        var guard = new SpeakerLoopGuard();
+        var now = TimeSpan.FromMinutes(1);
+        for (var i = 0; i < 20; i++)
+        {
+            guard.Restored(now);
+            now += i % SpeakerLoopGuard.Limit == 0 ? TimeSpan.FromSeconds(10) : TimeSpan.FromMilliseconds(500);
+            Assert.False(guard.Muted(now));
+        }
+
+        Assert.False(guard.IsPaused(now));
+    }
+
+    [Fact]
+    public void A_person_who_goes_on_a_second_after_each_pause_is_not_a_loop()
+    {
+        var guard = new SpeakerLoopGuard();
+        var now = TimeSpan.FromMinutes(1);
+        for (var i = 0; i < 20; i++)
+        {
+            guard.Restored(now);
+            now += TimeSpan.FromSeconds(1);
+            Assert.False(guard.Muted(now));
+        }
     }
 
     [Fact]
@@ -109,7 +323,7 @@ public sealed class CoordinatorTests : IDisposable
 
         Assert.False(_headphones.Muted);
         Speak(5);
-        Thread.Sleep(200);
+        Elapse(TimeSpan.FromMilliseconds(200));
         Assert.False(_headphones.Muted);
 
         _coordinator.Resume(SuspendReason.Update);
@@ -151,7 +365,7 @@ public sealed class CoordinatorTests : IDisposable
         WaitUntil(() => _capture.OpenDevice == "", "the microphone to close");
         Assert.False(_headphones.Muted);
         Speak(5);
-        Thread.Sleep(200);
+        Elapse(TimeSpan.FromMilliseconds(200));
         Assert.False(_headphones.Muted);
 
         _running.Names = [];
@@ -176,7 +390,7 @@ public sealed class CoordinatorTests : IDisposable
     [Fact]
     public void Processes_are_not_listed_without_a_suspend_rule()
     {
-        Thread.Sleep(700);
+        Elapse(TimeSpan.FromMilliseconds(700));
         Assert.Equal(0, _running.Calls);
     }
 
@@ -190,7 +404,7 @@ public sealed class CoordinatorTests : IDisposable
         _settings.Update(s => s with { Enabled = false });
         _running.Names = [];
         WaitUntil(() => _coordinator.Status.SuspendedBy is null, "the game to be gone");
-        Thread.Sleep(200);
+        Elapse(TimeSpan.FromMilliseconds(200));
 
         Assert.Equal(EvoMuteState.Disabled, _coordinator.Status.State);
     }
@@ -204,7 +418,7 @@ public sealed class CoordinatorTests : IDisposable
 
         _coordinator.Suspend(SuspendReason.Sleep);
         _coordinator.Resume(SuspendReason.Sleep);
-        Thread.Sleep(200);
+        Elapse(TimeSpan.FromMilliseconds(200));
 
         Assert.Equal(EvoMuteState.Disabled, _coordinator.Status.State);
     }
@@ -225,7 +439,7 @@ public sealed class CoordinatorTests : IDisposable
         _settings.Update(s => s with { Enabled = false });
         _coordinator.MuteNow();
         _settings.Update(s => s with { Enabled = true });
-        Thread.Sleep(300);
+        Elapse(TimeSpan.FromMilliseconds(300));
         Assert.False(_headphones.Muted);
         Assert.Equal((EvoMuteState.Disabled, "game"), (_coordinator.Status.State, _coordinator.Status.SuspendedBy));
     }
@@ -282,7 +496,7 @@ public sealed class CoordinatorTests : IDisposable
         Assert.False(_headphones.Muted);
         _coordinator.MuteNow();
         _coordinator.Resume(SuspendReason.Sleep);
-        Thread.Sleep(200);
+        Elapse(TimeSpan.FromMilliseconds(200));
         Assert.False(_headphones.Muted);
         _coordinator.Resume(SuspendReason.User);
         WaitUntil(() => _coordinator.Status is { State: EvoMuteState.Listening, Paused: false }, "resume");
@@ -326,6 +540,15 @@ public sealed class CoordinatorTests : IDisposable
         }
 
         public void Resume() => Interlocked.Increment(ref _resumes);
+    }
+
+    private sealed class BrokenMedia : IMediaPlayback
+    {
+        public void Pause(Func<string, bool> include)
+        {
+        }
+
+        public void Resume() => throw new InvalidOperationException("The media controls are not available");
     }
 
     private sealed class FakeRunning : IRunningApplications
@@ -482,7 +705,7 @@ public sealed class CoordinatorTests : IDisposable
         _capture.Fail();
         gate.Set();
         WaitUntil(() => _capture.OpenDevice == "laptop", "the new microphone");
-        Thread.Sleep(200);
+        Elapse(TimeSpan.FromMilliseconds(200));
         Assert.Equal(StatusProblem.None, _coordinator.Status.Problem);
         Assert.Equal("laptop", _capture.OpenDevice);
     }
@@ -522,7 +745,7 @@ public sealed class CoordinatorTests : IDisposable
         WaitFor(EvoMuteState.Muted);
         Assert.True(_headphones.Muted);
         Assert.Equal("", _capture.OpenDevice); // opening it would cause call mode
-        Thread.Sleep(700);
+        Elapse(TimeSpan.FromMilliseconds(700));
         Assert.True(_headphones.Muted);
         _devices.HeadsetInUse = false;
         WaitFor(EvoMuteState.Standby);
@@ -538,9 +761,9 @@ public sealed class CoordinatorTests : IDisposable
         _devices.HeadsetInUse = true;
         WaitFor(EvoMuteState.Muted);
         _devices.Profile = HeadsetProfile.Call;
-        Thread.Sleep(300);
+        Elapse(TimeSpan.FromMilliseconds(300));
         _devices.HeadsetInUse = false;
-        Thread.Sleep(1200); // far longer than the release time of 320 ms
+        Elapse(TimeSpan.FromMilliseconds(1200)); // far longer than the release time of 320 ms
         Assert.True(_headphones.Muted);
         _devices.Profile = HeadsetProfile.Music;
         WaitFor(EvoMuteState.Standby);
@@ -556,11 +779,11 @@ public sealed class CoordinatorTests : IDisposable
         WaitFor(EvoMuteState.Muted);
         _devices.Profile = HeadsetProfile.Call;
         _devices.HeadsetInUse = false;
-        Thread.Sleep(1000);
+        Elapse(TimeSpan.FromMilliseconds(1000));
         _devices.HeadsetInUse = true;
-        Thread.Sleep(2700); // longer than the timeout, which must count from the last use
+        Elapse(TimeSpan.FromMilliseconds(2700)); // longer than the timeout, which must count from the last use
         _devices.HeadsetInUse = false;
-        Thread.Sleep(1200); // the timeout since the first release is long over
+        Elapse(TimeSpan.FromMilliseconds(1200)); // the timeout since the first release is long over
         Assert.True(_headphones.Muted);
         Assert.Single(_coordinator.Status.RecentMutes);
     }
@@ -572,7 +795,7 @@ public sealed class CoordinatorTests : IDisposable
         _devices.Profile = HeadsetProfile.Call;
         WaitFor(EvoMuteState.Muted);
         WaitFor(EvoMuteState.Standby);
-        Thread.Sleep(600);
+        Elapse(TimeSpan.FromMilliseconds(600));
         Assert.False(_headphones.Muted);
         _devices.HeadsetInUse = true;
         WaitFor(EvoMuteState.Muted);
@@ -586,10 +809,10 @@ public sealed class CoordinatorTests : IDisposable
         WaitFor(EvoMuteState.Muted);
         _coordinator.RestoreAudio();
         WaitFor(EvoMuteState.Standby);
-        Thread.Sleep(700);
+        Elapse(TimeSpan.FromMilliseconds(700));
         Assert.False(_headphones.Muted);
         _devices.HeadsetInUse = false;
-        Thread.Sleep(900);
+        Elapse(TimeSpan.FromMilliseconds(900));
         _devices.HeadsetInUse = true;
         WaitFor(EvoMuteState.Muted);
     }
@@ -626,7 +849,7 @@ public sealed class CoordinatorTests : IDisposable
         Assert.True(_coordinator.Status.InCall);
         Assert.Equal("", _capture.OpenDevice);
         Speak(10);
-        Thread.Sleep(300);
+        Elapse(TimeSpan.FromMilliseconds(300));
         Assert.False(_headphones.Muted);
         _devices.CallProgram = null;
         WaitFor(EvoMuteState.Listening);
@@ -650,7 +873,7 @@ public sealed class CoordinatorTests : IDisposable
         _devices.CallProgram = "Discord";
         WaitUntil(() => _coordinator.Status.InCall, "the call");
         WaitUntil(() => !_headphones.Muted, "audio in the call");
-        Thread.Sleep(700);
+        Elapse(TimeSpan.FromMilliseconds(700));
         Assert.False(_headphones.Muted);
         _settings.Update(s => s with { PauseDuringCalls = false });
         WaitFor(EvoMuteState.Muted);
@@ -674,7 +897,7 @@ public sealed class CoordinatorTests : IDisposable
         _coordinator.Suspend(SuspendReason.SwitchedAway);
         _coordinator.Suspend(SuspendReason.Sleep);
         _coordinator.Resume(SuspendReason.Sleep);
-        Thread.Sleep(300);
+        Elapse(TimeSpan.FromMilliseconds(300));
         Assert.Equal("", _capture.OpenDevice);
         _coordinator.Resume(SuspendReason.SwitchedAway);
         WaitFor(EvoMuteState.Listening);
@@ -725,11 +948,18 @@ public sealed class CoordinatorTests : IDisposable
 
         public string OpenDevice { get; private set; } = "";
 
+        public volatile string? Refused;
+
         public void Start(string deviceId)
         {
             if (Error is not null)
             {
                 throw Error;
+            }
+
+            if (deviceId == Refused)
+            {
+                throw new AudioDeviceException("held by another program");
             }
 
             OpenDevice = deviceId;
@@ -781,12 +1011,17 @@ public sealed class CoordinatorTests : IDisposable
 
         public volatile string? CallProgram;
 
+        /// <summary>What the dictation records from.</summary>
+        public volatile string UsedDevice = "";
+
+        public volatile bool Loudspeakers;
+
         public IReadOnlyCollection<MicrophoneUser> GetMicrophoneUsers()
         {
             var users = new List<MicrophoneUser>();
             if (InUse)
             {
-                users.Add(new MicrophoneUser("dictation", false));
+                users.Add(new MicrophoneUser("dictation", false, UsedDevice));
             }
 
             if (HeadsetInUse)
@@ -806,10 +1041,19 @@ public sealed class CoordinatorTests : IDisposable
 
         public IReadOnlyList<AudioDeviceInfo> GetMicrophones() => [];
 
-        public IReadOnlyList<AudioDeviceInfo> GetOutputs() => [];
+        public IReadOnlyList<AudioDeviceInfo> GetOutputs() =>
+            Loudspeakers ? [new("headphones", "speakers", false, true, IsLoudspeaker: true)] : [];
 
-        public AudioDeviceInfo? ResolveMicrophone(string configuredId) =>
-            Microphone is { } id ? new AudioDeviceInfo(id, id, false, true) : null;
+        public AudioDeviceInfo? ResolveMicrophone(string configuredId)
+        {
+            if (Microphone is not { } standard)
+            {
+                return null;
+            }
+
+            var id = configuredId == AppSettings.DefaultDevice ? standard : configuredId;
+            return new AudioDeviceInfo(id, id, false, id == standard);
+        }
     }
 }
 
@@ -858,6 +1102,7 @@ public sealed partial class SettingsAndUiTests : IDisposable
         first.RecordFirstRun();
 
         Assert.True(first.IsFirstRun); // the welcome text stays for this run
+        Assert.True(first.Current.OnboardingPending);
         Assert.False(first.SaveFailed);
         var second = Load();
         Assert.False(second.IsFirstRun);

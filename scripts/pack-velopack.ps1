@@ -35,13 +35,19 @@ Get-ChildItem $publish -Recurse -Include *.pdb, *.lib | Remove-Item # not needed
 foreach ($file in $Include) { Copy-Item $file $publish }
 $notes = if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
 
+# Authenticode, when you have a certificate: EVOMUTE_SIGN_PARAMS holds the parameters of signtool.exe, or
+# EVOMUTE_AZURE_SIGN_FILE the description of an Azure Trusted Signing account. Without them nothing is signed.
+$signing = @()
+if ($env:EVOMUTE_SIGN_PARAMS) { $signing = @('--signParams', $env:EVOMUTE_SIGN_PARAMS) }
+elseif ($env:EVOMUTE_AZURE_SIGN_FILE) { $signing = @('--azureTrustedSignFile', $env:EVOMUTE_AZURE_SIGN_FILE) }
+
 Push-Location $root
 try {
     dotnet tool restore
     dotnet vpk pack --packId $PackId --packVersion $Version --packDir $publish --mainExe EvoMute.Wpf.exe `
         --packTitle ($PackId -eq 'EvoMuteApp' ? 'EvoMute' : $PackId) --packAuthors 'EvoMute contributors' `
         --channel "win-$Arch-$Channel" --runtime "win-$Arch" --outputDir $Output `
-        --icon (Join-Path $root 'src/EvoMute.App/EvoMute.ico') --shortcuts StartMenuRoot --delta None @notes
+        --icon (Join-Path $root 'src/EvoMute.App.Wpf/EvoMute.ico') --shortcuts StartMenuRoot --delta None @notes @signing
     if ($LASTEXITCODE) { throw 'vpk failed' }
     # Every file name carries the version; vpk leaves it out of the installer and the portable zip.
     foreach ($kind in 'Setup.exe', 'Portable.zip') {

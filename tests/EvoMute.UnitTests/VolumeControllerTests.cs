@@ -32,8 +32,13 @@ public sealed class VolumeControllerTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, true);
 
     /// <summary>A new controller on the same journal is what a restarted process sees.</summary>
+    private readonly ManualTime _time = new();
+
     private VolumeController Create() => new(
-        _outputs, new RecoveryJournal(JournalPath, NullLogger<RecoveryJournal>.Instance), NullLogger<VolumeController>.Instance);
+        _outputs, new RecoveryJournal(JournalPath, NullLogger<RecoveryJournal>.Instance), NullLogger<VolumeController>.Instance)
+    {
+        Time = _time,
+    };
 
     [Fact]
     public void Silence_uses_the_mute_flag_and_keeps_the_volume()
@@ -116,7 +121,7 @@ public sealed class VolumeControllerTests : IDisposable
         for (var i = 0; i < 5; i++)
         {
             _controller.BeginRestore(1000);
-            Thread.Sleep(20);
+            _time.Skip(TimeSpan.FromMilliseconds(20));
             Assert.False(_controller.StepRestore());
             _controller.Mute(Silence);
             Assert.True(_headphones.Muted);
@@ -193,7 +198,7 @@ public sealed class VolumeControllerTests : IDisposable
     {
         _controller.Mute(Silence);
         _controller.BeginRestore(1000);
-        Thread.Sleep(100);
+        _time.Skip(TimeSpan.FromMilliseconds(100));
         _controller.StepRestore();
         Assert.True(_headphones.Volume < 0.5f);
         Create().Recover();
@@ -760,7 +765,7 @@ public sealed class VolumeControllerTests : IDisposable
     private void NoticeUnmute()
     {
         _controller.Refresh();
-        Thread.Sleep(TimeSpan.FromMilliseconds(450));
+        _time.Skip(TimeSpan.FromMilliseconds(450));
         _controller.Refresh();
     }
 
@@ -769,7 +774,7 @@ public sealed class VolumeControllerTests : IDisposable
         _controller.BeginRestore(milliseconds);
         while (!_controller.StepRestore())
         {
-            Thread.Sleep(5);
+            _time.Skip(TimeSpan.FromMilliseconds(5));
         }
     }
 }

@@ -103,7 +103,9 @@ internal static class Updating
     private static UpdateStore Store(ILogger logger) => new(Path.Combine(AppPaths.DataDirectory, "update.json"), logger);
 
     private static VelopackBackend Backend() =>
-        new(new UpdateLocations(Repository, _testFeed), Path.Combine(AppPaths.DataDirectory, "rollback"));
+        // A test feed comes from the person testing, not from the publisher.
+        new(new UpdateLocations(Repository, _testFeed, _testFeed is null ? PublicKey : ""),
+            Path.Combine(AppPaths.DataDirectory, "rollback"));
 
     public static IServiceCollection AddUpdates(this IServiceCollection services) => services
         .AddSingleton(p => Store(p.GetRequiredService<ILoggerFactory>().CreateLogger("Updates")))
@@ -120,9 +122,13 @@ internal static class Updating
             p.GetRequiredService<ILoggerFactory>().CreateLogger("Updates")));
 
     // Set at build time once there is a public repository: -p:EvoMuteUpdateRepository=...
-    private static string Repository => typeof(Updating).Assembly
+    private static string Repository => Metadata("UpdateRepository");
+
+    private static string PublicKey => Metadata("UpdatePublicKey");
+
+    private static string Metadata(string key) => typeof(Updating).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
-        .FirstOrDefault(a => a.Key == "UpdateRepository")?.Value ?? "";
+        .FirstOrDefault(a => a.Key == key)?.Value ?? "";
 }
 
 internal sealed class UpdateHost(ApplicationCoordinator coordinator, IUiDispatcher ui, ILogger<UpdateHost> logger) : IUpdateHost

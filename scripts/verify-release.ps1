@@ -1,6 +1,7 @@
 # Fails unless every package the feeds announce is there with the announced hash, and the listed checksums match.
 #   pwsh scripts/verify-release.ps1 -Directory artifacts/release
-param([Parameter(Mandatory)][string]$Directory)
+# With -RequireSignature also unless every package is signed with the key of Directory.Build.props, if there is one.
+param([Parameter(Mandatory)][string]$Directory, [switch]$RequireSignature)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -13,6 +14,15 @@ foreach ($feed in $feeds) {
         if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $asset.SHA256) { throw "hash of $($asset.FileName) differs from $($feed.Name)" }
         "ok: $($feed.Name) -> $($asset.FileName)"
     }
+}
+if ($RequireSignature) {
+    $root = Split-Path $PSScriptRoot
+    $publicKey = ([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw)).SelectSingleNode('//EvoMuteUpdatePublicKey').InnerText.Trim()
+    if ($publicKey) {
+        dotnet run --project (Join-Path $root 'tools/EvoMute.Sign') -c Release -- verify (Resolve-Path $Directory).Path $publicKey
+        if ($LASTEXITCODE) { throw 'a release without a valid signature cannot be installed by the program' }
+    }
+    else { 'no public key in Directory.Build.props: releases are not signed' }
 }
 $sums = Join-Path $Directory 'SHA256SUMS.txt'
 if (Test-Path $sums) {

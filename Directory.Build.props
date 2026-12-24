@@ -1,9 +1,14 @@
 <Project>
   <PropertyGroup>
     <!-- The one version: assemblies, installer, update feed and the git tag v<Version>. -->
-    <Version>2.4.2</Version>
+    <Version>2.5.0</Version>
     <!-- The GitHub repository that publishes releases; empty while there is none, so the program never looks for updates. -->
     <EvoMuteUpdateRepository Condition="'$(EvoMuteUpdateRepository)' == ''"></EvoMuteUpdateRepository>
+    <!--
+      The public key of release signatures (tools/EvoMute.Sign, "new-key"). With a key here the program installs only
+      releases signed with scripts/sign-release.ps1; empty accepts whatever the repository offers.
+    -->
+    <EvoMuteUpdatePublicKey Condition="'$(EvoMuteUpdatePublicKey)' == ''"></EvoMuteUpdatePublicKey>
     <PathMap>$(MSBuildThisFileDirectory)=/evomute/</PathMap>
     <Product>EvoMute</Product>
     <Company>EvoMute contributors</Company>

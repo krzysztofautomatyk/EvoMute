@@ -23,6 +23,36 @@ O tym decyduje **Automatyka > Wyzwalanie > „Wyciszaj, gdy”**. Ta sama strona
 W obu trybach włączone „Nie wyciszaj podczas rozmów” sprawia, że w trakcie rozmowy w Teams, Zoom, Discord i podobnych nic nie
 jest wyciszane. Discord do czatu głosowego w grze też się tu liczy.
 
+## Pierwsze uruchomienie
+
+EvoMute pyta o trzy rzeczy: który mikrofon, co dzieje się z jego dźwiękiem (zostaje w pamięci, nic nie jest nagrywane) i kiedy
+wyciszać: zawsze, gdy mówisz, czy tylko gdy inny program, np. do dyktowania, używa mikrofonu. Wszystko można potem zmienić.
+
+## Rozmowy w przeglądarce
+
+Gdy nagrywa przeglądarka, EvoMute nie może wiedzieć, czy to rozmowa, czy dyktowanie, więc pyta. Kliknij dymek (albo
+*To jest rozmowa: nie wyciszaj* w menu ikony), a nie będzie wyciszać, dopóki przeglądarka nagrywa. Pytanie można wyłączyć
+w *Automatyce*.
+
+## Dopasowanie do głosu
+
+*Ustawienia zaawansowane*, potem *Automatyka > Dopasuj do mojego głosu*: mów normalnie przez 5 sekund. Dźwięki wyraźnie
+cichsze od Twojego głosu będą pomijane.
+
+## Ustawienia zaawansowane
+
+*Aplikacje*, *Profile*, *Skróty klawiszowe*, *Diagnostyka* i suwaki pojawiają się po włączeniu *Ustawień zaawansowanych* na dole
+okna.
+
+## Głośniki
+
+EvoMute jest przeznaczony do słuchawek. Gdy cztery razy z rzędu wycisza tuż po przywróceniu dźwięku, uznaje, że głośniki
+trafiają do mikrofonu, na dwie minuty przestaje wyciszać sam i mówi o tym.
+
+## Skróty klawiszowe
+
+Ctrl+Alt z A, C, E, L, N, O, S, X lub Z nie może być skrótem: na wielu klawiaturach tak wpisuje się litery z AltGr.
+
 ## Nie widzę, żeby paski się ruszały
 
 Pod nazwą mikrofonu Przegląd podaje powód: EvoMute jest wyłączone lub wstrzymane, trwa rozmowa albo wybrany jest wyzwalacz

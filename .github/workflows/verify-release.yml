@@ -24,7 +24,7 @@ jobs:
         run: |
           gh release download $env:GITHUB_REF_NAME -D release
           if ($LASTEXITCODE) { throw 'download failed' }
-          scripts/verify-release.ps1 -Directory release
+          scripts/verify-release.ps1 -Directory release -RequireSignature
       - name: Update discovery
         shell: pwsh
         env:

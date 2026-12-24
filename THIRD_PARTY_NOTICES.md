@@ -16,6 +16,7 @@ contains are generated into `THIRD-PARTY-NOTICES.txt` by `scripts/compliance.ps1
 | Silero VAD model | 6.3 | MIT, `licenses/silero-vad.LICENSE.txt` |
 | .NET and Windows Desktop runtime (self-contained) | 11.0 | Microsoft .NET Library License |
 
+The installer (`Setup.exe`), `Update.exe` and the launcher in the portable zip are binaries of the Velopack package listed above.
 The Velopack executables contain Rust libraries. Their licences are published by the Velopack project; they were
 **not audited** here.
 
@@ -24,4 +25,4 @@ The logo and icons are drawn by `scripts/make-icons.ps1` in this repository. No 
 ## Used to build and test, not shipped
 
 xunit.v3 (Apache-2.0), coverlet.MTP (MIT), the CycloneDX tool (Apache-2.0), vpk (MIT), WebRtcVadSharp in the benchmark tool
-(MIT), and Inno Setup for the classic WinForms installer (its own licence, which has terms for commercial use).
+(MIT).

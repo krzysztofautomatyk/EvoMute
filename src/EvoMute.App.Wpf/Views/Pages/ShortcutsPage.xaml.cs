@@ -55,6 +55,11 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
         {
             Model.SetShortcut(action, text);
         }
+        else if (key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
+            or Key.LWin or Key.RWin))
+        {
+            Model.RejectShortcut(action);
+        }
     }
 
 }

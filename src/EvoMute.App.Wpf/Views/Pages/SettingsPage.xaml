@@ -28,10 +28,7 @@
                                     Visibility="{Binding IsAdvanced, Converter={StaticResource Visible}}">
                 <Button Content="{l:Text AddLanguage}" Command="{Binding AddLanguageCommand}" />
             </HeaderedContentControl>
-            <WrapPanel Margin="0,16,0,0">
-                <Button Content="{Binding AdvancedText}" Command="{Binding ToggleAdvancedCommand}" Margin="0,0,8,0" />
-                <Button Content="{l:Text Reset}" Command="{Binding ResetCommand}" />
-            </WrapPanel>
+            <Button HorizontalAlignment="Left" Margin="0,16,0,0" Content="{l:Text Reset}" Command="{Binding ResetCommand}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

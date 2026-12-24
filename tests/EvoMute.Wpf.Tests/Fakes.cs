@@ -28,6 +28,16 @@ internal sealed class FakeController : IEvoMuteController
         StateChanged?.Invoke(Status);
     }
 
+    public event Action<string>? BrowserCallSuspected;
+
+    public void SuspectBrowserCall(string browser) => BrowserCallSuspected?.Invoke(browser);
+
+    public void TreatBrowserAsCall() => Calls.Add("call");
+
+    public int? Calibration { get; set; }
+
+    public Task<int?> CalibrateAsync(TimeSpan duration) => Task.FromResult(Calibration);
+
     public void MuteNow() => Calls.Add("mute");
 
     public void RestoreAudio() => Calls.Add("restore");

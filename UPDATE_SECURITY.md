@@ -7,11 +7,16 @@
 * A feed of another program, processor or channel is refused. There is no automatic downgrade.
 * Audio is restored before installation.
 * The release workflow creates a draft, checks every file and records a build attestation.
+* **A signature of each package, when a public key is built in** (`EvoMuteUpdatePublicKey`): ECDSA P-256 over the package id,
+  version, size, SHA-256 and channel. The private key stays with the owner, outside GitHub. A release without a valid signature
+  is refused before it is downloaded and again before it is installed. Signing replaces the feed files of the draft, so their
+  build attestation no longer matches; the packages themselves are unchanged.
 
 ## What does not
 
-* **The packages are not signed.** No Authenticode certificate, no signature of the feed. The hash and the package come from the
-  same place, so whoever controls the GitHub account or the repository can ship any program to every user who installs updates.
+* **No key exists yet, so released builds accept unsigned releases.** Until the owner creates one (RELEASE.md), the hash and
+  the package come from the same place, and whoever controls the GitHub account or the repository can ship any program to every
+  user who installs updates. There is no Authenticode certificate either.
 * The program does not check the attestation. It is evidence for people, not an automatic protection.
 * SmartScreen warns about the unsigned installer.
 
@@ -20,16 +25,11 @@
 Two-factor authentication on the account, protected tags and branch, required review for workflow changes. Decide about code
 signing (`vpk pack --signParams`) before making "install when idle" anything but a choice of the user.
 
-## Publisher verification: what it needs
+## Authenticode
 
-Not implemented, because it needs things only the owner can provide. Without them a check in the program would only look
-like protection.
-
-1. A code signing certificate issued to the publisher (an OV or EV certificate, or a signing service such as Azure Trusted
-   Signing). The private key stays in the service or on a hardware token, never in the repository.
-2. Signing in the build: `vpk pack --signParams` or `--azureTrustedSignFile` in `scripts/pack-velopack.ps1`, with the access
-   given to the build as a secret.
-3. A check in the program before it installs: the downloaded package's files carry a valid signature of that publisher.
+Needs a code signing certificate of the publisher (OV or EV, or a service such as Azure Trusted Signing), with the private key in
+the service or on a token, never in the repository. `scripts/pack-velopack.ps1` signs when `EVOMUTE_SIGN_PARAMS` or
+`EVOMUTE_AZURE_SIGN_FILE` is set. The program itself checks the release signature above, not Authenticode.
 
 ## Threats considered
 
@@ -38,5 +38,5 @@ like protection.
 | Damaged or cut-off download | detected and deleted |
 | Changed file on disk before install | detected |
 | Attacker between the user and GitHub | HTTPS |
-| Stolen GitHub account or malicious workflow change | **not prevented** |
+| Stolen GitHub account or malicious workflow change | refused by builds that carry the public key, once there is one |
 | Malware already running as the user | out of scope; it can change the program directly |

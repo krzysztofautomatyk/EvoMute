@@ -1,6 +1,6 @@
 # ADR 0001: WPF for the EvoMute user interface
 
-Status: accepted, 2026-12-22. Implemented next to the WinForms application, which is still the one that is shipped.
+Status: accepted, 2026-12-22. The WinForms application it was built next to was removed after 2.4.2.
 
 ## Context
 

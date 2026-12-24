@@ -14,7 +14,7 @@ public static class AudioFormat
 public sealed record AudioDeviceInfo(string Id, string Name, bool IsBluetooth, bool IsDefault, bool IsLoudspeaker = false);
 
 /// <summary>A program that is recording right now.</summary>
-public sealed record MicrophoneUser(string Application, bool IsBluetooth);
+public sealed record MicrophoneUser(string Application, bool IsBluetooth, string DeviceId = "");
 
 public interface IVoiceActivityDetector : IDisposable
 {
@@ -148,6 +148,9 @@ public static class KnownApplications
         "ms-teams", "Teams", "Zoom", "Discord", "DiscordPTB", "DiscordCanary", "Skype", "slack", "WhatsApp", "WhatsApp.Root",
         "Telegram", "Signal", "CiscoCollabHost", "Webex", "RingCentral",
     ];
+
+    /// <summary>Recording in one of these may be a call or a dictation; only the user knows which.</summary>
+    public static IReadOnlyList<string> Browsers { get; } = ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi"];
 
     public static IReadOnlyList<string> Defaults { get; } = ["Spotify", "chrome", "msedge", "firefox", "brave", "vlc"];
 }

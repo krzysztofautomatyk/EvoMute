@@ -9,7 +9,7 @@
     <Using Include="Xunit" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="coverlet.MTP" />
-    <ProjectReference Include="..\..\src\EvoMute.App\EvoMute.App.csproj" />
+    <ProjectReference Include="..\..\src\EvoMute.Infrastructure\EvoMute.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\EvoMute.Updates\EvoMute.Updates.csproj" />
     <ProjectReference Include="..\..\src\EvoMute.Updates.Velopack\EvoMute.Updates.Velopack.csproj" />
   </ItemGroup>

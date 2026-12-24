@@ -81,14 +81,13 @@ Session volume is the user's mixer setting. Animating it for many sessions multi
 
 ## D9. Self-contained folder, ReadyToRun, no Native AOT, no single file
 
-WinForms does not officially support trimming or Native AOT, and the code uses built-in COM interop, which AOT does not have.
+WPF does not support trimming or Native AOT, and the code uses built-in COM interop, which AOT does not have.
 A single file would unpack native libraries to the temporary folder at every start.
 
-## D10. Inno Setup 7
+## D10. Velopack installer
 
-Per-user installation without elevation, Polish and English, and the compiler is available from NuGet, so CI needs no installed
-tool. WiX 7 requires accepting the OSMF licence agreement. Inno Setup asks commercial users to buy a licence; this is a request
-under its own terms, not a condition, but the owner should decide before commercial use.
+Per-user installation without elevation, with updates and a portable zip from the same tool. The Inno Setup installer that came
+first installed only the classic WinForms application and was removed with it.
 
 ## D11. Portable zip without portable settings
 

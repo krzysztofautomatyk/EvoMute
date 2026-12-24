@@ -66,7 +66,8 @@ internal sealed class TrayView : IDisposable
         _tray.Text = _model.Tooltip;
     }
 
-    private void Notify(string text) => _tray.ShowBalloonTip(5000, "EvoMute", text, ToolTipIcon.Warning);
+    private void Notify(string text) => _tray.ShowBalloonTip(
+        5000, "EvoMute", text, _model.NotificationIsWarning ? ToolTipIcon.Warning : ToolTipIcon.Info);
 
     private void Build()
     {

@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/EvoMute.App/EvoMute.App.csproj" />
     <Project Path="src/EvoMute.App.Wpf/EvoMute.App.Wpf.csproj" />
     <Project Path="src/EvoMute.Audio.Windows/EvoMute.Audio.Windows.csproj" />
     <Project Path="src/EvoMute.Core/EvoMute.Core.csproj" />
@@ -16,5 +15,6 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/EvoMute.Bench/EvoMute.Bench.csproj" />
+    <Project Path="tools/EvoMute.Sign/EvoMute.Sign.csproj" />
   </Folder>
 </Solution>

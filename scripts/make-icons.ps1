@@ -96,5 +96,5 @@ foreach ($v in $variants) {
 }
 
 # The application, installer and window icon.
-Write-Ico (Join-Path $root 'src/EvoMute.App/EvoMute.ico') @(16, 20, 24, 32, 40, 48, 64, 128, 256)
-"Icons written to $assets and src/EvoMute.App/EvoMute.ico"
+Write-Ico (Join-Path $root 'src/EvoMute.App.Wpf/EvoMute.ico') @(16, 20, 24, 32, 40, 48, 64, 128, 256)
+"Icons written to $assets and src/EvoMute.App.Wpf/EvoMute.ico"

@@ -14,7 +14,7 @@
       "evomute.updates": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.0.0-beta.1, )"
+          "EvoMute.Core": "[2.5.0, )"
         }
       }
     },

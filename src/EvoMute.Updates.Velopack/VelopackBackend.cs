@@ -11,7 +11,10 @@ namespace EvoMute.Updates.VelopackAdapter;
 
 /// <param name="Repository">The GitHub repository that publishes releases, or empty while there is none.</param>
 /// <param name="TestFeed">A folder or address used instead; only test installations may set it.</param>
-public sealed record UpdateLocations(string Repository, string? TestFeed);
+/// <param name="PublicKey">
+/// Checks who published a release, as base64 of the SubjectPublicKeyInfo. Empty accepts any release of the source.
+/// </param>
+public sealed record UpdateLocations(string Repository, string? TestFeed, string PublicKey = "");
 
 public sealed class VelopackBackend : IUpdateBackend
 {
@@ -20,6 +23,7 @@ public sealed class VelopackBackend : IUpdateBackend
     private readonly string _rollbackFolder;
     private UpdateManager? _manager;
     private UpdateInfo? _found;
+    private string _channel = "";
 
     public VelopackBackend(UpdateLocations locations, string rollbackFolder, IVelopackLocator? locator = null)
     {
@@ -65,7 +69,11 @@ public sealed class VelopackBackend : IUpdateBackend
             throw new UpdateException(UpdateError.Corrupt); // a feed of another program
         }
 
-        return new UpdateRelease(SemVersion.Parse(target.Version.ToNormalizedString()), target.Size, target.NotesMarkdown);
+        _channel = name;
+        RequireSignature(target); // before anything is downloaded
+        var notes = ReleaseSignature.Strip(target.NotesMarkdown);
+        return new UpdateRelease(
+            SemVersion.Parse(target.Version.ToNormalizedString()), target.Size, notes.Length > 0 ? notes : null);
     }
 
     public async Task DownloadAsync(UpdateRelease release, Action<int> progress, CancellationToken cancel)
@@ -89,6 +97,7 @@ public sealed class VelopackBackend : IUpdateBackend
     {
         var (_, found) = Found(release);
         var target = found.TargetFullRelease;
+        RequireSignature(target);
         var path = Path.Combine(_locator.PackagesDir!, target.FileName);
         await using var file = File.OpenRead(path);
         var hash = await SHA256.HashDataAsync(file, cancel).ConfigureAwait(false);
@@ -145,6 +154,20 @@ public sealed class VelopackBackend : IUpdateBackend
         HttpRequestException => new(UpdateError.Offline, e),
         _ => null,
     };
+
+    // The signature covers the announced hash, and VerifyAsync holds the file against that hash.
+    private void RequireSignature(VelopackAsset target)
+    {
+        if (_locations.PublicKey.Length > 0
+            && !ReleaseSignature.Verify(
+                _locations.PublicKey,
+                target.NotesMarkdown,
+                ReleaseSignature.Message(
+                    target.PackageId, target.Version.ToNormalizedString(), target.SHA256, target.Size, _channel)))
+        {
+            throw new UpdateException(UpdateError.Untrusted);
+        }
+    }
 
     private (UpdateManager, UpdateInfo) Found(UpdateRelease release) =>
         _manager is { } manager && _found is { } found

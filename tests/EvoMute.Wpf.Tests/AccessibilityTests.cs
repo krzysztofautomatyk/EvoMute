@@ -26,7 +26,7 @@ public sealed partial class AccessibilityTests
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"));
 
     private static Dictionary<string, string> Language(string code) => JsonSerializer.Deserialize<Dictionary<string, string>>(
-        File.ReadAllText(Path.Combine(Source(), "EvoMute.App", "Languages", code + ".json")))!;
+        File.ReadAllText(Path.Combine(Source(), "EvoMute.Infrastructure", "Languages", code + ".json")))!;
 
     [Fact]
     public void Every_control_without_a_text_of_its_own_has_an_accessible_name()

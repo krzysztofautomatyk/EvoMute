@@ -106,6 +106,33 @@ public sealed class TrayViewModelTests
     }
 
     [Fact]
+    public void A_browser_call_is_asked_about_even_without_notifications_and_a_click_answers()
+    {
+        using var h = new Harness(new AppSettings { ShowNotifications = false });
+        var shown = new List<string>();
+        h.Tray.Notify += shown.Add;
+
+        h.Controller.SuspectBrowserCall("chrome");
+
+        Assert.Equal([Strings.Format("BrowserCall.Question", "chrome")], shown);
+        Assert.False(h.Tray.NotificationIsWarning);
+        h.Tray.NotificationClicked();
+        Assert.Equal(["call"], h.Controller.Calls);
+    }
+
+    [Fact]
+    public void The_menu_offers_to_say_it_is_a_call_only_while_a_browser_records()
+    {
+        using var h = new Harness();
+        bool Offered() => h.Tray.BuildMenu().Any(e => e.Text == Strings.Get("BrowserCall.Menu"));
+        Assert.False(Offered());
+
+        h.Controller.Report(s => s with { Browser = "msedge" });
+
+        Assert.True(Offered());
+    }
+
+    [Fact]
     public void A_diagnostic_report_is_saved_only_after_consent()
     {
         using var h = new Harness();

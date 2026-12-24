@@ -33,7 +33,7 @@
       "evomute.audio.windows": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.2.0, )"
+          "EvoMute.Core": "[2.5.0, )"
         }
       },
       "evomute.core": {
@@ -42,7 +42,7 @@
       "evomute.vad": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.2.0, )",
+          "EvoMute.Core": "[2.5.0, )",
           "Microsoft.ML.OnnxRuntime": "[1.32.0, )"
         }
       },

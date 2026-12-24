@@ -198,7 +198,7 @@
       "evomute.audio.windows": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.2.0, )"
+          "EvoMute.Core": "[2.5.0, )"
         }
       },
       "evomute.core": {
@@ -207,9 +207,9 @@
       "evomute.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Audio.Windows": "[2.2.0, )",
-          "EvoMute.Core": "[2.2.0, )",
-          "EvoMute.Vad": "[2.2.0, )",
+          "EvoMute.Audio.Windows": "[2.5.0, )",
+          "EvoMute.Core": "[2.5.0, )",
+          "EvoMute.Vad": "[2.5.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Microsoft.Extensions.Logging": "[11.0.1, )"
         }
@@ -217,20 +217,20 @@
       "evomute.updates": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.2.0, )"
+          "EvoMute.Core": "[2.5.0, )"
         }
       },
       "evomute.updates.velopack": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Updates": "[2.2.0, )",
+          "EvoMute.Updates": "[2.5.0, )",
           "Velopack": "[1.2.161, )"
         }
       },
       "evomute.vad": {
         "type": "Project",
         "dependencies": {
-          "EvoMute.Core": "[2.2.0, )",
+          "EvoMute.Core": "[2.5.0, )",
           "Microsoft.ML.OnnxRuntime": "[1.32.0, )"
         }
       },
@@ -238,8 +238,8 @@
         "type": "Project",
         "dependencies": {
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "EvoMute.Infrastructure": "[2.2.0, )",
-          "EvoMute.Updates.Velopack": "[2.2.0, )",
+          "EvoMute.Infrastructure": "[2.5.0, )",
+          "EvoMute.Updates.Velopack": "[2.5.0, )",
           "WPF-UI": "[4.3.0, )"
         }
       },

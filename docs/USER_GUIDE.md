@@ -23,6 +23,36 @@
 With "Do nothing during calls" switched on, nothing is muted during a call in Teams, Zoom, Discord and similar programs, in either
 mode. Discord used for game voice chat counts too.
 
+## First start
+
+EvoMute asks three things: which microphone, what happens with its sound (it stays in memory; nothing is recorded), and when to
+mute: whenever you speak, or only while another program, such as dictation, uses the microphone. You can change all of it later.
+
+## Calls in a browser
+
+When a browser records, EvoMute cannot know whether it is a call or dictation, so it asks. Click the message (or *This is a
+call: do not mute* in the tray menu) and it does not mute while the browser records. Turn the question off under
+*Automation*.
+
+## Fit to my voice
+
+*Advanced settings*, then *Automation > Fit to my voice*: speak normally for 5 seconds. Sounds clearly quieter than your voice
+are ignored from then on.
+
+## Advanced settings
+
+*Applications*, *Profiles*, *Keyboard shortcuts*, *Diagnostics* and the sliders appear after you turn on *Advanced settings* at the
+bottom of the window.
+
+## Loudspeakers
+
+EvoMute is meant for headphones. If it mutes four times right after giving the sound back, it takes that for the loudspeakers
+feeding the microphone, stops automatic muting for two minutes and says so.
+
+## Keyboard shortcuts
+
+Ctrl+Alt with A, C, E, L, N, O, S, X or Z cannot be a shortcut: on many keyboards these type letters with AltGr.
+
 ## The meters do not move
 
 Below the microphone name, Overview gives the reason: EvoMute is off or paused, a call is going on, or the headset trigger is

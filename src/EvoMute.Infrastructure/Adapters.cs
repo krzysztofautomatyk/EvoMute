@@ -14,6 +14,15 @@ public interface IEvoMuteController
 
     CoordinatorStatus Status { get; }
 
+    /// <summary>The sound was muted while this browser records. Raised on the worker thread.</summary>
+    event Action<string>? BrowserCallSuspected;
+
+    /// <summary>The answer "yes, this is a call".</summary>
+    void TreatBrowserAsCall();
+
+    /// <summary>A minimum level that fits the user's voice, or null without enough speech.</summary>
+    Task<int?> CalibrateAsync(TimeSpan duration);
+
     /// <summary>Listen even if no other application does, so that the microphone can be tried out.</summary>
     bool KeepListening { get; set; }
 
@@ -54,7 +63,17 @@ internal sealed class CoordinatorController(ApplicationCoordinator coordinator) 
         remove => coordinator.ProfileRequested -= value;
     }
 
+    public event Action<string>? BrowserCallSuspected
+    {
+        add => coordinator.BrowserCallSuspected += value;
+        remove => coordinator.BrowserCallSuspected -= value;
+    }
+
     public CoordinatorStatus Status => coordinator.Status;
+
+    public void TreatBrowserAsCall() => coordinator.TreatBrowserAsCall();
+
+    public Task<int?> CalibrateAsync(TimeSpan duration) => coordinator.CalibrateAsync(duration);
 
     public bool KeepListening
     {

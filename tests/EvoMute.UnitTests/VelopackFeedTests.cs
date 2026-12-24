@@ -21,12 +21,12 @@ public sealed class VelopackFeedTests : IDisposable
 
     private string Packages => Directory.CreateDirectory(Path.Combine(_root, "packages")).FullName;
 
-    private VelopackBackend Create() => new(
-        new UpdateLocations("", Feed),
+    private VelopackBackend Create(string publicKey = "") => new(
+        new UpdateLocations("", Feed, publicKey),
         Path.Combine(_root, "rollback"),
         new TestVelopackLocator("EvoMuteTest", "2.0.0", Packages));
 
-    private string Publish(string version, string id = "EvoMuteTest", string? channel = null)
+    private string Publish(string version, string id = "EvoMuteTest", string? channel = null, ECDsa? signer = null, string? notes = null)
     {
         Directory.CreateDirectory(Feed);
         var name = $"{id}-{version}-full.nupkg";
@@ -41,6 +41,12 @@ public sealed class VelopackFeedTests : IDisposable
         }
 
         var bytes = File.ReadAllBytes(path);
+        if (signer is not null)
+        {
+            notes = ReleaseSignature.Sign(signer, notes, ReleaseSignature.Message(
+                id, version, Convert.ToHexString(SHA256.HashData(bytes)), bytes.LongLength, channel ?? _channel));
+        }
+
         File.WriteAllText(Path.Combine(Feed, $"releases.{channel ?? _channel}.json"), JsonSerializer.Serialize(new
         {
             Assets = new[]
@@ -49,7 +55,7 @@ public sealed class VelopackFeedTests : IDisposable
                 {
                     PackageId = id, Version = version, Type = "Full", FileName = name,
                     SHA1 = Convert.ToHexString(SHA1.HashData(bytes)), SHA256 = Convert.ToHexString(SHA256.HashData(bytes)),
-                    Size = bytes.LongLength,
+                    Size = bytes.LongLength, NotesMarkdown = notes,
                 },
             },
         }));
@@ -134,6 +140,48 @@ public sealed class VelopackFeedTests : IDisposable
         newer.KeepCurrentForRollback();
         Assert.Equal("2.0.0", newer.PreviousVersion?.ToString());
         Assert.Equal(2, Directory.GetFiles(Path.Combine(_root, "rollback")).Length);
+    }
+
+    [Fact]
+    public async Task With_a_key_only_a_release_signed_with_it_is_taken()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        using var owner = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var key = Convert.ToBase64String(owner.ExportSubjectPublicKeyInfo());
+
+        Publish("2.0.1", notes: "Fixes.");
+        var unsigned = await Assert.ThrowsAsync<UpdateException>(() => Create(key).CheckAsync(UpdateChannel.Stable, cancel));
+        Assert.Equal(UpdateError.Untrusted, unsigned.Error);
+
+        File.Delete(Path.Combine(Feed, "EvoMuteTest-2.0.1-full.nupkg"));
+        Publish("2.0.1", signer: stranger, notes: "Fixes.");
+        var foreign = await Assert.ThrowsAsync<UpdateException>(() => Create(key).CheckAsync(UpdateChannel.Stable, cancel));
+        Assert.Equal(UpdateError.Untrusted, foreign.Error);
+
+        File.Delete(Path.Combine(Feed, "EvoMuteTest-2.0.1-full.nupkg"));
+        Publish("2.0.1", signer: owner, notes: "Fixes.");
+        var backend = Create(key);
+        var release = await backend.CheckAsync(UpdateChannel.Stable, cancel);
+        Assert.Equal("Fixes.", release!.Notes);
+        await backend.DownloadAsync(release, _ => { }, cancel);
+        await backend.VerifyAsync(release, cancel);
+    }
+
+    [Fact]
+    public void A_signature_holds_only_for_the_package_it_was_made_for()
+    {
+        using var owner = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var key = Convert.ToBase64String(owner.ExportSubjectPublicKeyInfo());
+        byte[] For(string version, string hash, string channel) => ReleaseSignature.Message("EvoMuteApp", version, hash, 10, channel);
+        var notes = ReleaseSignature.Sign(owner, "Text", For("2.0.1", "AB", "win-x64-stable"));
+
+        Assert.True(ReleaseSignature.Verify(key, notes, For("2.0.1", "ab", "win-x64-stable"))); // the case of the hash does not count
+        Assert.False(ReleaseSignature.Verify(key, notes, For("2.0.2", "AB", "win-x64-stable")));
+        Assert.False(ReleaseSignature.Verify(key, notes, For("2.0.1", "AC", "win-x64-stable")));
+        Assert.False(ReleaseSignature.Verify(key, notes, For("2.0.1", "AB", "win-arm64-stable")));
+        Assert.False(ReleaseSignature.Verify("not a key", notes, For("2.0.1", "AB", "win-x64-stable")));
+        Assert.Equal("Text", ReleaseSignature.Strip(notes));
     }
 
     [Fact]

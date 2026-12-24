@@ -8,5 +8,5 @@
 Texts that are missing, empty or have other placeholders than the original appear in English and are named in the log. A file with
 the code `pl` or `en` replaces the built-in language; use it to correct a text.
 
-To build a language in, add the file to `src/EvoMute.App/Languages` and its code to `Strings.BuiltIn`. The installer has its own
-texts in `installer/EvoMute.iss`. Right-to-left languages are not supported yet.
+To build a language in, add the file to `src/EvoMute.Infrastructure/Languages` and its code to `Strings.BuiltIn`.
+Right-to-left languages are not supported yet.

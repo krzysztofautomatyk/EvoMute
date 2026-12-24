@@ -22,7 +22,9 @@ $env:EVOMUTE_DATA_DIR = "$env:TEMP\evomute-dev"; $env:EVOMUTE_INSTANCE = "EvoMut
 | `pwsh scripts/pack-velopack.ps1 -Version 2.0.0-beta.2 -Channel beta` | one Velopack package in `artifacts/velopack` |
 | `pwsh scripts/verify-release.ps1 -Directory artifacts/release` | checks feeds, packages and checksums |
 | `pwsh scripts/bench-app.ps1 -Exe <exe>` | start time, idle CPU and memory, without touching audio |
-| `pwsh scripts/install-test.ps1` | install test of the classic WinForms application (needs Inno Setup 6) |
+| `pwsh scripts/smoke-test.ps1 -Zip <portable zip>` | starts the packaged program, switched off, and checks its log |
+| `pwsh scripts/winget-manifest.ps1 -Version <version>` | the winget manifest of a published release in `artifacts/winget` |
+| `pwsh scripts/sign-release.ps1 -Tag v<version> -Key <key.pem>` | signs the draft release, see RELEASE.md |
 
 ## Running the workflows on your own computer
 

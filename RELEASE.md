@@ -1,6 +1,7 @@
 # Releasing (for the owner of the repository)
 
-**None of this has been run on GitHub yet.** The first release is also the first test of the workflows.
+The tag check against the release branch, the packaged-program test and `-ForOneRelease` with one-job runners are newer than the
+last published release and have **not run on GitHub yet**.
 
 ## Once, before the first release
 
@@ -13,6 +14,9 @@ The release address needs no configuration: the workflow builds it from the repo
 
 ## Publish a version
 
+Releases are built on your own computer (`pwsh scripts/setup-runner.ps1 -ForOneRelease`, start it before pushing the tag). The
+tagged commit must be on `main`, or on the branch named by the repository variable `RELEASE_BRANCH`.
+
 1. Set `<Version>` in `Directory.Build.props`, for example `2.0.0-beta.2`. It is the only place.
 2. Add a section `## <version>` to `CHANGELOG.md`; it becomes the release notes, also inside the program.
 3. Commit, then tag and push:
@@ -23,8 +27,30 @@ The release address needs no configuration: the workflow builds it from the repo
    ```
 
 4. The `Release` workflow builds, tests and creates a **draft** release. Download its installer and try it.
-5. Press **Publish release**. Only now can programs see it; feed and packages appear together.
+5. With a signing key (see below), sign the draft first: `pwsh scripts/sign-release.ps1 -Tag v2.0.0-beta.2 -Key <key.pem>`.
+   Then press **Publish release**. Only now can programs see it; feed and packages appear together.
 6. The `Verify published release` workflow downloads it and asks Velopack to find the new version.
+
+## Signing releases
+
+A signature shows that a release comes from the holder of your key, not only from the GitHub account. It is separate from
+Authenticode: Windows still warns about unsigned files.
+
+Once:
+
+1. `dotnet run --project tools/EvoMute.Sign -- new-key <path outside the repository>.pem` and type a password of at least 12
+   characters. Keep the file and the password somewhere safe and backed up; do not put either on GitHub.
+2. Put the printed public key into `EvoMuteUpdatePublicKey` in `Directory.Build.props`.
+
+From then on every release has to be signed (step 5 above) before it is published: programs built with the key refuse an
+unsigned one. A lost key means that installed programs cannot be updated any more; users would have to install by hand.
+Copies that are already installed without a key take signed releases as before.
+
+## winget
+
+After publishing: `pwsh scripts/winget-manifest.ps1 -Version <version>` writes the manifest from the installers in
+`artifacts/release` (or those fetched with `gh release download`). Check it with `winget validate` and send it to
+`microsoft/winget-pkgs` yourself.
 
 ## Beta and stable
 

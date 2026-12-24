@@ -12,8 +12,10 @@ komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzani
 
 ▶ **[Zobacz minutową animację](assets/video/evomute-pl.mp4)**: jaki problem rozwiązuje EvoMute (animacja poglądowa, wersja robocza).
 
-> **Stan: 2.2.0, wydanie bez testów na prawdziwym sprzęcie.** Testy automatyczne przechodzą, ale nowa aplikacja **nie została sprawdzona na
-> prawdziwym sprzęcie** (wyciszanie, słuchawki, gry, rozmowy). Zobacz [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
+> **Stan: 2.5.0.** Testy automatyczne przechodzą. Słuchawki, gry, rozmowy, uśpienie i długa praca **nie zostały sprawdzone na
+> prawdziwym sprzęcie**. Zobacz [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md). Zmiany: [CHANGELOG.md](CHANGELOG.md).
+
+**[⬇ Pobierz dla Windows](../../releases/latest)** (wybierz `EvoMute-<version>-Setup-win-x64.exe`)
 
 **Z myślą o słuchawkach i dyktowaniu.** Przy głośnikach głosy w muzyce mogą uruchamiać wyciszanie.
 
@@ -46,18 +48,27 @@ Windows 11 x64. Wersje dla Windows 10 22H2 i ARM64 są budowane, ale **nieprzete
    `Get-FileHash <plik>` z `SHA256SUMS.txt`, potem **Więcej informacji > Uruchom mimo to**.
 3. Jeśli masz wcześniejszy EvoMute z pliku `-setup.exe`, najpierw go odinstaluj.
 
-**Pierwsze uruchomienie:** w *Dźwięk i urządzenia* wybierz mikrofon, włącz *Wyciszaj dźwięk automatycznie*, puść muzykę i coś powiedz.
+**Pierwsze uruchomienie:** EvoMute pyta, którego mikrofonu użyć, mówi, co dzieje się z jego dźwiękiem, i pyta, czy wyciszać
+zawsze, gdy mówisz, czy tylko podczas dyktowania. Potem puść muzykę i coś powiedz.
+
+## Dlaczego nie ustawienie Windows?
+
+Windows sam potrafi ściszyć inne dźwięki (*Ustawienia dźwięku > Więcej ustawień dźwięku > Komunikacja*). Działa to przez cały
+czas, gdy pracuje program, który Windows uznaje za rozmowę, a nie wtedy, gdy mówisz, i program do dyktowania nie musi się do
+nich zaliczać. EvoMute słucha Twojego głosu (albo pilnuje mikrofonu słuchawek), przywraca dokładnie to, co zmienił, i ma
+reguły dla poszczególnych programów.
 
 ## Aplikacje, profile i gry
 
+*Aplikacje*, *Profile*, *Skróty klawiszowe* i *Diagnostyka* pojawiają się po włączeniu *Ustawień zaawansowanych* na dole okna.
 W *Aplikacje* widać programy z dźwiękiem; możesz dodać nazwę, plik lub wzorzec, np. `gra*`. Jest wyszukiwanie, filtr,
 sortowanie, zaznaczanie wielu i przywracanie domyślnych. Reguły należą do aktywnego profilu. Program z jednym strumieniem
 dźwięku nie rozdzieli muzyki i czatu głosowego.
 
 * **Gry:** przypisz do profilu Gry programy, które mają go włączać.
 * **StarCraft** i inne gry z czatem: reguła `StarCraft*` z działaniem *Wstrzymaj EvoMute, dopóki działa*. Niesprawdzone z grą.
-* **Teams, Zoom, Discord:** *Nie wyciszaj podczas rozmów* jest domyślnie włączone. Rozmowy w przeglądarce program nie rozpozna;
-  wyłącz go skrótem `Ctrl+Alt+M`.
+* **Teams, Zoom, Discord:** *Nie wyciszaj podczas rozmów* jest domyślnie włączone. Gdy nagrywa przeglądarka, EvoMute pyta, czy
+  to rozmowa; po potwierdzeniu nie wycisza, dopóki przeglądarka nagrywa.
 * **Spotify:** *Ścisz do poziomu* ścisza tylko Spotify.
 
 ## Skróty i zasobnik
@@ -75,7 +86,8 @@ omija problem.
 
 Zainstalowana kopia może sprawdzać [GitHub Releases](../../releases): powiadamiaj (domyślnie), pobieraj, instaluj w bezczynności,
 tylko na żądanie albo wyłączone; kanał stabilny lub beta. Przed instalacją dźwięk jest przywracany. *Przywróć poprzednią wersję*
-cofa aktualizację, a wersja, która się nie uruchamia, jest cofana sama. Aktualizacji z GitHuba jeszcze nie próbowano.
+cofa aktualizację, a wersja, która się nie uruchamia, jest cofana sama. Zainstalowana kopia sama zaktualizowała się z GitHuba
+z 2.4.1 do 2.4.2 (jeden komputer).
 
 ## Prywatność, pomoc, licencja
 

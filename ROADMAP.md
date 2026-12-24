@@ -7,7 +7,7 @@ Order, not dates.
 * Hardware validation of the new application ([MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md)): muting, recovery, calls, games,
   headsets, 24 hours, ARM64 and Windows 10.
 * First run of the GitHub workflows and a real update from GitHub Releases.
-* Remove the classic WinForms application once the new one is proven to do everything it does, and name the program `EvoMute.exe`.
+* Name the program file `EvoMute.exe` (it is `EvoMute.Wpf.exe`); installed copies and autostart entries have to follow.
 
 ## Later
 

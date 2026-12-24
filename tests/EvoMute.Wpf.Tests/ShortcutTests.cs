@@ -18,7 +18,9 @@ public sealed class ShortcutTests
     [InlineData("Ctrl+C", false)]
     [InlineData("Ctrl+V", false)]
     [InlineData("Ctrl+S", false)]
-    [InlineData("Ctrl+Alt+C", true)]
+    [InlineData("Ctrl+Alt+C", false)] // AltGr+C types a Polish letter
+    [InlineData("Ctrl+Alt+Shift+L", false)]
+    [InlineData("Ctrl+Alt+K", true)]
     [InlineData("Ctrl+Shift+C", true)]
     [InlineData("Ctrl+Alt+M", true)]
     public void Keys_that_windows_or_every_program_need_are_refused(string text, bool accepted) =>

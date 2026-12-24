@@ -50,6 +50,9 @@ public static class AppHost
             return 0;
         }
 
+        // Before anything that could fail: what a process that died left muted comes back first.
+        RestoreLeftovers();
+
         if (ui.Starting())
         {
             return 0;
@@ -67,6 +70,29 @@ public static class AppHost
         MigrateFromVoiceMute();
         RunApplication(instance, args, ui);
         return 0;
+    }
+
+    /// <summary>
+    /// On a thread of its own: a hung audio service must not keep the program, which was perhaps started to recover from
+    /// exactly that, from reaching its watchdog. The coordinator tries again, and says so if it cannot.
+    /// </summary>
+    private static void RestoreLeftovers()
+    {
+        var restore = new Thread(() =>
+        {
+            try
+            {
+                Watchdog.RestoreFromJournal(ownerProcessId: null);
+            }
+            catch (Exception e)
+            {
+                using var logging = new FileLoggerProvider(AppPaths.Logs);
+                logging.CreateLogger("EvoMute").LogError(e, "The audio left behind could not be restored yet");
+            }
+        })
+        { IsBackground = true, Name = "EvoMute start recovery" };
+        restore.Start();
+        restore.Join(TimeSpan.FromSeconds(10));
     }
 
     private static void MigrateFromVoiceMute()
@@ -107,10 +133,18 @@ public static class AppHost
         Strings.Use(settings.Current.Language);
         logger.LogInformation("{Settings}; excluded: {Excluded}; call programs: {Calls}",
             settings.Current, string.Join(", ", settings.Current.ExcludedApplications), string.Join(", ", settings.Current.CallApplications));
-        var devices = services.GetRequiredService<IAudioDeviceManager>();
-        logger.LogInformation(
-            "Microphones: {Microphones}; outputs: {Outputs}",
-            string.Join(", ", devices.GetMicrophones()), string.Join(", ", devices.GetOutputs()));
+        try
+        {
+            var devices = services.GetRequiredService<IAudioDeviceManager>();
+            logger.LogInformation(
+                "Microphones: {Microphones}; outputs: {Outputs}",
+                string.Join(", ", devices.GetMicrophones()), string.Join(", ", devices.GetOutputs()));
+        }
+        catch (Exception e)
+        {
+            // Only for the log: a device that is just connecting must not stop the start.
+            logger.LogWarning(e, "The audio devices could not be listed");
+        }
 
         using var watchdog = new Watchdog(services.GetRequiredService<ILogger<Watchdog>>());
         watchdog.Start();
@@ -122,7 +156,11 @@ public static class AppHost
             settings.RecordFirstRun();
         }
 
-        ui.Run(services, instance, showSettings);
+        using (HangRecovery.Watch(services.GetRequiredService<ApplicationCoordinator>(), () => watchdog.IsRunning, logger))
+        {
+            ui.Run(services, instance, showSettings);
+        }
+
         services.GetRequiredService<ApplicationCoordinator>().Dispose();
         logger.LogInformation("Stopped");
     }
@@ -158,6 +196,8 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
     private int _restarts;
     private volatile bool _disposed;
 
+    public bool IsRunning => _process is { HasExited: false };
+
     public static int Run(int processId)
     {
         using var running = SingleInstance.MarkWatchdogRunning();
@@ -170,6 +210,12 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
         catch (ArgumentException)
         {
             // Already gone.
+        }
+
+        // The new process restores the journal first thing and has a watchdog of its own.
+        if (HangRecovery.TakeRestartRequest(AppPaths.DataDirectory, processId) && HangRecovery.Restart())
+        {
+            return 0;
         }
 
         using var outputs = new AudioSessionManager();

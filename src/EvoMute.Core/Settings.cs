@@ -56,6 +56,15 @@ public sealed partial record AppSettings
     /// <summary>Do nothing while one of <see cref="CallApplications"/> records, or the other person would be muted too.</summary>
     public bool PauseDuringCalls { get; init; } = true;
     public IReadOnlyList<string> CallApplications { get; init; } = KnownApplications.Calls;
+
+    /// <summary>Ask whether it is a call when a browser records and the sound is muted.</summary>
+    public bool AskAboutBrowserCalls { get; init; } = true;
+
+    /// <summary>Show the pages and sliders that most people never need.</summary>
+    public bool ShowAdvanced { get; init; }
+
+    /// <summary>The three questions of the first start still wait for an answer.</summary>
+    public bool OnboardingPending { get; init; }
     public IReadOnlyList<ApplicationRule> Rules { get; init; } = [];
 
     /// <summary>The names with an <see cref="RulePolicy.Exclude"/> rule. Setting it replaces those rules.</summary>
@@ -285,6 +294,7 @@ public sealed class SettingsService
     {
         if (IsFirstRun && !File.Exists(_path))
         {
+            Current = Current with { OnboardingPending = true };
             Save();
         }
     }

@@ -1,3 +1,4 @@
+using EvoMute.Desktop.ViewModels;
 using EvoMute.App;
 using EvoMute.Core;
 
@@ -80,7 +81,8 @@ public sealed class SettingsViewModelTests
         Assert.False(model.ShowTuning);
         Assert.False(model.ShowFade);
 
-        model.ToggleAdvancedCommand.Execute(null);
+        model.IsAdvanced = true;
+        Assert.True(h.Settings.Current.ShowAdvanced); // remembered
         Assert.True(model.ShowTuning);
         Assert.True(model.ShowFade);
 
@@ -88,6 +90,81 @@ public sealed class SettingsViewModelTests
         Assert.False(model.ShowTuning);
         Assert.Equal(Strings.Get("Trigger.HeadsetHelp"), model.TriggerHelp);
         Assert.Equal(MuteTrigger.HeadsetCallMode, h.Settings.Current.Trigger);
+    }
+
+    [Fact]
+    public void Advanced_pages_show_with_the_switch_or_while_opened()
+    {
+        using var h = new Harness();
+        using var settings = h.OpenSettings();
+        var model = new MainViewModel(null!, settings, null!, null!, null!); // only the side bar is looked at
+        model.Watch();
+        Assert.False(model.ShowApplicationsPage);
+        Assert.False(model.ShowDiagnosticsPage);
+
+        model.Show(Section.Applications);
+        Assert.True(model.ShowApplicationsPage);
+        Assert.False(model.ShowProfilesPage);
+
+        model.Show(Section.Overview);
+        model.Settings.IsAdvanced = true;
+        Assert.True(model.ShowProfilesPage);
+        Assert.True(model.ShowShortcutsPage);
+    }
+
+    [Fact]
+    public void Calibration_sets_the_level_it_heard_and_says_so()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+
+        h.Controller.Calibration = -40;
+        model.CalibrateCommand.Execute(null);
+        h.Debouncer.Elapse();
+
+        Assert.Equal(-40, h.Settings.Current.MinimumLevelDb);
+        Assert.Equal(Strings.Format("Calibrate.Done", -40), model.CalibrationText);
+
+        h.Controller.Calibration = null;
+        model.CalibrateCommand.Execute(null);
+        Assert.Equal(Strings.Get("Calibrate.NoSpeech"), model.CalibrationText);
+        Assert.Equal(-40, model.MinimumLevel);
+    }
+
+    [Fact]
+    public void Keys_that_cannot_be_a_shortcut_are_said_to_be_so()
+    {
+        using var h = new Harness();
+        using var model = h.OpenSettings();
+        var row = model.Shortcuts.Single(r => r.Action == ShortcutAction.Toggle);
+
+        model.RejectShortcut(ShortcutAction.Toggle);
+        model.Refresh();
+        Assert.Equal(Strings.Get("Shortcut.Invalid"), row.Problem);
+
+        model.SetShortcut(ShortcutAction.Toggle, "Ctrl+Alt+K");
+        model.Refresh();
+        Assert.NotEqual(Strings.Get("Shortcut.Invalid"), row.Problem);
+    }
+
+    [Fact]
+    public void The_first_start_questions_show_until_the_last_one_is_answered()
+    {
+        using var h = new Harness(new AppSettings { OnboardingPending = true });
+        using var model = h.OpenSettings();
+        Assert.True(model.OnboardingAtMicrophone);
+
+        model.OnboardingNextCommand.Execute(null);
+        model.OnboardingNextCommand.Execute(null);
+        Assert.True(model.OnboardingAtChoice);
+        Assert.True(h.Settings.Current.OnboardingPending); // a window closed now asks again
+
+        model.AlwaysListen = true;
+        model.OnboardingNextCommand.Execute(null);
+
+        Assert.False(model.IsOnboarding);
+        Assert.False(h.Settings.Current.OnboardingPending);
+        Assert.False(h.Settings.Current.OnlyWhenMicrophoneInUse);
     }
 
     [Fact]

@@ -1,17 +1,22 @@
-# Release readiness, EvoMute 2.2.0
+# Release readiness, EvoMute
 
-2026-12-23, commit `3b1685a`. Basis: `FINAL_AUDIT.md`. GO only where the area was verified.
+2026-12-25, version 2.5.0. GO only where the area was verified. The table for
+2.2.0 that was here is in the history of this file.
 
-| Decision | GO | Status | Reason | Needed for GO |
-|---|---|---|---|---|
-| Source Code | **NO** | FAIL | Builds without warnings, 327 tests pass, but audio can stay muted after a crash (D2) and Reset destroys profiles and rules (D3) | Fix D2 and D3; then D6, D7 |
-| Repository (public) | **NO** | FAIL | Self-hosted runner, personal data in Actions logs, sales and internal files, incomplete notices, undocumented test recording, right to publish not confirmed | S2, S3, R1, R3, owner decisions, enable vulnerability reporting |
-| Windows Package | **NO** | FAIL | Checksums verify and the portable build starts, but licence texts are missing from the shipped notices, SBOM version is wrong, files are unsigned; `Setup.exe` was not run in this audit | R1, R2, install and uninstall from Explorer, signing decision |
-| Local Auto-Update | **NO** | PENDING MANUAL VALIDATION | Coordinator tests pass; the installed-package cycle is documented by an earlier session with 2.0.0 test builds and was not repeated | Repeat `scripts/try-update.ps1` with the release build; fix S4-S6 |
-| GitHub Auto-Update | **NO** | FAIL | Private repository, no token: 404 (D1) | A feed the user can read without credentials, then a real update from one version to the next |
-| Prerelease | **NO** | FAIL | Only people with repository access can download; updates fail for all; notices incomplete | D1 or updates switched off, R1, D2, D3 |
-| Stable Release | **NO** | FAIL | All of the above, and no hardware validation | Every other row GO |
-| Hardware Qualification | **NO** | PENDING MANUAL VALIDATION | No 2.x build muted a real output in a recorded test | `MANUAL_TEST_PLAN.md`, `TEST_PLAN.md` |
+| Area | Verified | Not verified or open |
+|---|---|---|
+| Source code | Release build without warnings; unit and view model tests (counts in `TEST_REPORT.md`); audit items D2, D3, D6, D7 fixed since 2.4.0 (`CHANGELOG.md`) | - |
+| Package | x64 package builds, its portable zip starts and stops cleanly (`scripts/smoke-test.ps1`); notices carry the licence texts; SBOM has the version (R1, R2) | files are not Authenticode signed; `Setup.exe` not run by hand for this state; ARM64 never run |
+| Updates | an installed copy updated itself from GitHub, 2.4.1 to 2.4.2, on one computer | release signature: no key exists yet, so updates are accepted unsigned (D4) |
+| Audio on hardware | the automated hardware tests, crash test and latency with replayed speech, on one output (see `TEST_REPORT.md`) | microphone, Bluetooth headsets, games, calls, sleep, sign-out, 24 hours |
+| Repository | public; a runner is registered only for a release | origin of `tests/EvoMute.IntegrationTests/Data/silero-test.wav` is not documented (R3) |
 
-The GitHub release 2.2.0 is published as stable and "Latest" although this table gives Stable Release NO. Changing it is the
-owner's decision; nothing on GitHub was changed by this audit.
+**Verdict:** fine as a free, unsigned release for people who accept the SmartScreen warning. Not yet something to call
+validated on hardware: the last row but one decides that.
+
+## What only the owner can do
+
+1. Create the signing key and put the public key into `Directory.Build.props` (`RELEASE.md`, "Signing releases").
+2. Merge the release branch into `main`, or set the repository variable `RELEASE_BRANCH`, before the next tag.
+3. Run `MANUAL_TEST_PLAN.md` with a microphone, a Bluetooth headset, sleep and a long run.
+4. Decide about an Authenticode certificate and about publishing to winget.

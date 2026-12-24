@@ -12,8 +12,10 @@ memory: no recording, no account, no telemetry. The only use of the network is l
 
 ▶ **[Watch the 1-minute animation](assets/video/evomute-en.mp4)**: the problem and how EvoMute solves it (an illustration, draft version).
 
-> **Status: 2.2.0, a release without tests on real hardware.** Automated tests pass, but the new application has **not been validated on real
-> hardware** (muting, headsets, games, calls). See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md).
+> **Status: 2.5.0.** Automated tests pass. Headsets, games, calls, sleep and long runs have **not been validated on real
+> hardware**. See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+
+**[⬇ Download for Windows](../../releases/latest)** (take `EvoMute-<version>-Setup-win-x64.exe`)
 
 **Made for headphones and dictation.** With loudspeakers, voices in the music can trigger it.
 
@@ -46,11 +48,19 @@ Windows 11 x64. Windows 10 22H2 and ARM64 are built but **not tested**. No .NET 
    `Get-FileHash <file>` with `SHA256SUMS.txt`, then **More info > Run anyway**.
 3. If you have an earlier EvoMute installed from a `-setup.exe` file, uninstall it first.
 
-**First run:** choose your microphone under *Audio and devices*, turn on *Mute audio automatically*, play music and say something.
+**First run:** EvoMute asks which microphone to use, says what happens with its sound, and asks whether to mute whenever you
+speak or only while you dictate. Then play music and say something.
+
+## Why not the Windows setting?
+
+Windows can lower other sounds itself (*Sound settings > More sound settings > Communications*). It acts while a program that
+Windows counts as a call is running, not when you speak, and dictation programs need not count as one. EvoMute listens for your
+voice (or watches for the headset microphone), restores exactly what it changed, and has rules for each program.
 
 ## Applications
 
-Open *Applications*. Programs with sound are listed; you can also add a name, a file or a pattern such as `game*`. Search, filter,
+*Applications*, *Profiles*, *Keyboard shortcuts* and *Diagnostics* appear after you turn on *Advanced settings* at the bottom
+of the window. Open *Applications*. Programs with sound are listed; you can also add a name, a file or a pattern such as `game*`. Search, filter,
 sort, select several and give them one policy, or reset them. Rules belong to the active profile.
 
 A program with a single sound stream cannot keep its music and its voice chat apart.
@@ -60,8 +70,8 @@ A program with a single sound stream cannot keep its music and its voice chat ap
 * **Gaming:** give the Gaming profile the programs that should activate it.
 * **StarCraft** and other games with voice chat: a rule `StarCraft*` with *Suspend EvoMute while it runs* leaves everything alone
   during the game. Not yet verified with the real game.
-* **Teams, Zoom, Discord:** *Do nothing during calls* is on by default. A call in a browser cannot be recognised; turn EvoMute off
-  with `Ctrl+Alt+M`.
+* **Teams, Zoom, Discord:** *Do nothing during calls* is on by default. When a browser records, EvoMute asks whether it is a
+  call; answer yes and it does not mute while the browser records.
 * **Spotify:** *Lower to a level* quiets only Spotify while you speak.
 
 ## Shortcuts and tray
@@ -84,8 +94,8 @@ separate microphone avoids the switch.
 
 Installed copies can check [GitHub Releases](../../releases) (*Updates*): notify (default), download, install when idle, only on
 request, or off; stable or beta channel. Audio is restored before anything is installed. *Restore previous version* goes back, and a
-version that does not start is undone by itself. See [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md). Updating from GitHub has
-not been tried yet.
+version that does not start is undone by itself. See [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md). An installed copy has updated itself from GitHub from 2.4.1 to 2.4.2
+(one computer).
 
 ## Privacy and limits
 

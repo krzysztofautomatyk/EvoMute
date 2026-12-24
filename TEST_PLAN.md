@@ -9,8 +9,8 @@ Results are in [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 | Integration, audio | the same without the filter | an audio output that is not muted |
 | Detector comparison | `EvoMute.Bench vad` | installed Windows voices |
 | Latency | `EvoMute.Bench latency`, about 5 min | an audio output; it is muted repeatedly |
-| Crash | `pwsh scripts/crash-test.ps1 -App <EvoMute.exe>` | an audio output |
-| Installation | `pwsh scripts/install-test.ps1`, after `scripts/publish.ps1` | nothing; uses a separate name |
+| Crash | `pwsh scripts/crash-test.ps1 -App <EvoMute.Wpf.exe>` | an audio output |
+| Packaged program | `pwsh scripts/smoke-test.ps1 -Zip <portable zip>`, after `scripts/publish.ps1` | nothing; uses a separate name and stays switched off |
 | Endurance | start EvoMute, then `pwsh scripts/soak-test.ps1 -Hours 24` | a microphone; no sleep |
 
 ## Mandatory scenarios

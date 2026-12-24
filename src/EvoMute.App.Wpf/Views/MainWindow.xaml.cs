@@ -25,6 +25,7 @@ public partial class MainWindow : FluentWindow
         _settings = model.Settings;
         InitializeComponent();
         DataContext = model;
+        model.Watch();
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 16);
         _settings.PropertyChanged += OnSettingsChanged;
         _meter.Tick += (_, _) => Poll();

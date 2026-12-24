@@ -1,18 +1,40 @@
 # Changelog
 
-## Unreleased
+## 2.5.0
 
-### Fixed
+### Added
 
-- The first start happens once. Until a setting was changed there was no settings file, so every start counted as the
-  first one: the window opened at every sign-in, and its level meter opened the microphone, which switches a Bluetooth
-  headset from music to call mode.
+- When a browser records, EvoMute asks whether it is a call. Answer yes (the message or the tray menu) and it does not mute
+  while the browser records. The question can be turned off.
+- "Fit to my voice" listens for 5 seconds and sets the level below which sounds are ignored.
+- The first start asks three things: which microphone, what happens with its sound, and when to mute.
+- A button to the Windows microphone settings when access is denied.
+- With loudspeakers, four mutes right after each other stop automatic muting for two minutes, and the program says why.
+- With "Windows default" chosen, EvoMute follows the microphone that the recording program uses.
+- Releases can be signed. A build that carries a public key installs only releases signed with it; no key exists yet, so
+  nothing changes for now.
 
 ### Changed
 
+- Applications, profiles, shortcuts and diagnostics show only with "Advanced settings" turned on.
+- Ctrl+Alt with A, C, E, L, N, O, S, X or Z is no longer accepted as a shortcut: these type letters with AltGr. A shortcut
+  saved with such keys has to be set again. Keys that cannot be a shortcut are now said to be so.
+- Clearer texts for the states and the on/off switch.
+- A few seconds after the window closes its memory is given back to Windows. Measured on one computer: working set 6 to
+  19 MB instead of 190 MB, private memory about 70 MB instead of 97 MB.
+- The classic WinForms application and its Inno Setup installer were removed.
 - In the tray the program no longer loads Windows Presentation Foundation and the themes; the first window does. Measured
   on one computer, minimised start, no microphone connected: working set 91 MB instead of 119 MB, private memory 31 MB
-  instead of 43 MB. After a window was opened once the memory stays at about 172 MB, as before.
+  instead of 43 MB.
+
+### Fixed
+
+- Audio left muted by an earlier run is restored before anything else at start.
+- A failure while starting no longer leaves automatic muting switched off.
+- When the program stops responding for 20 seconds, the audio is restored and the program starts again.
+- The first start happens once. Until a setting was changed there was no settings file, so every start counted as the
+  first one: the window opened at every sign-in, and its level meter opened the microphone, which switches a Bluetooth
+  headset from music to call mode.
 
 ## 2.4.2
 

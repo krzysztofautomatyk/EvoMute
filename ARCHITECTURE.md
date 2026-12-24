@@ -106,9 +106,9 @@ profile the running programs ask for; the coordinator raises `ProfileRequested` 
 
 1. Normal exit, disable, suspend, log-off and handled exceptions restore directly.
 2. The unhandled exception handler restores from the journal.
-3. The watchdog (`EvoMute.exe --watchdog <pid>`) waits on the main process handle and restores when it ends for any reason.
+3. The watchdog (`EvoMute.Wpf.exe --watchdog <pid>`) waits on the main process handle and restores when it ends for any reason.
    It acts only on a journal written by that process.
-4. The next start recovers what is left. `EvoMute.exe --restore` does the same by hand.
+4. The next start recovers what is left. `EvoMute.Wpf.exe --restore` does the same by hand.
 
 Not covered: both processes killed together, power loss or a system crash. Audio then stays muted until EvoMute starts again or
 the user unmutes in Windows.

@@ -7,7 +7,7 @@
 param([double]$Hours = 24, [int]$IntervalSeconds = 30, [string]$Csv = 'soak.csv')
 $ErrorActionPreference = 'Stop'
 # The main process is the one with a parent other than EvoMute itself.
-$all = Get-CimInstance Win32_Process -Filter "Name='EvoMute.exe'"
+$all = Get-CimInstance Win32_Process -Filter "Name='EvoMute.Wpf.exe'"
 $main = $all | Where-Object CommandLine -notmatch '--watchdog' | Select-Object -First 1
 if (!$main) { throw 'EvoMute is not running.' }
 $process = Get-Process -Id $main.ProcessId

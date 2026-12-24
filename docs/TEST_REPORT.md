@@ -1,3 +1,30 @@
+# Test report, version 2.5.0
+
+2026-12-24, Windows 11 Pro 10.0.22631, x64, .NET SDK 11.0.100, the release commit of 2.5.0 (after `f2d5bca`).
+
+| Test | Status | Result |
+|---|---|---|
+| `dotnet build EvoMute.slnx -c Release` | PASS | 0 warnings, 0 errors |
+| `dotnet format EvoMute.slnx --verify-no-changes` | PASS | - |
+| Unit tests | PASS | 289 of 289 |
+| WPF view model tests | PASS | 110 of 110 |
+| Integration tests without hardware | PASS | 6 of 6; `MediaPlaybackTests` left out, it would have paused the players in use |
+| Tests with `Category=Hardware` | PASS | 5 passed, 1 skipped (no headset); output: television over HDMI |
+| Independent read-only review of the changes | PASS after fixes | seven defects and five smaller points found and fixed; three have new unit tests |
+| Portable x64 package: start switched off, `--exit` (`scripts/smoke-test.ps1`) | PASS | no error in the log; the same test fails when `onnxruntime.dll` is removed |
+| winget manifest (`winget validate`) | PASS | made from a locally built installer, not submitted |
+| ARM64 publish | PASS | the program and `onnxruntime.dll` are ARM64 binaries |
+| ARM64 at run time | NOT VERIFIED | - |
+| Window in Polish: the three first-start questions, advanced switch, Automation page | PASS | captured and looked at; no microphone connected |
+| Memory, window open, then closed for 10 to 40 s | PASS | working set 190 MB, then 6 to 19 MB; private 97 MB, then about 70 MB; one computer |
+| Update of an installed copy from GitHub, 2.4.1 to 2.4.2 | PASS | recorded as installed in its `update.json`; one computer |
+| Crash test (`scripts/crash-test.ps1`) | PASS | 12 of 12: three modes, restored by the watchdog and at the next start; output: television over HDMI |
+| Latency (`EvoMute.Bench latency 5`) | PASS | replayed speech, 8 utterances: onset to muted p50 122 ms, p95 180 ms; end to unmuted p50 1251 ms (release 1200 ms); without opening the microphone |
+| Browser question, calibration, microphone following, loudspeaker break with real devices | NOT VERIFIED | simulated devices only |
+| Restart after a hang, with a real hang | NOT VERIFIED | simulated only |
+| Release signing with the owner's key; `setup-runner.ps1 -ForOneRelease`; the changed workflows | NOT VERIFIED | signing was tried with a throwaway key |
+| Bluetooth headsets, calls, games, sleep, sign-out, 24 hours, Windows 10 | NOT VERIFIED | - |
+
 # Test report, version 2.2.0, final audit
 
 2026-12-23, Windows 11 Pro 10.0.22631, x64, .NET SDK 11.0.100, commit `3b1685a`. Verdicts are in `FINAL_AUDIT.md`.
