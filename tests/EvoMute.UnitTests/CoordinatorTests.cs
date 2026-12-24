@@ -891,6 +891,15 @@ public sealed partial class SettingsAndUiTests : IDisposable
         Assert.True(File.Exists(SettingsPath + ".bad"));
     }
 
+    [Theory]
+    [InlineData(null, "EvoMute")]
+    [InlineData("", "EvoMute")]
+    [InlineData("evomute", "EvoMute")]
+    [InlineData("EVOMUTE", "EvoMute")]
+    [InlineData("EvoMuteTest", "EvoMuteTest")]
+    public void The_instance_name_of_the_installed_program_ignores_case(string? custom, string expected) =>
+        Assert.Equal(expected, AppPaths.NameOfInstance(custom));
+
     [Fact]
     public void An_unreadable_list_entry_costs_only_that_entry()
     {

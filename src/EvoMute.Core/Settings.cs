@@ -202,11 +202,17 @@ public static class AtomicFile
 public static class AppPaths
 {
     /// <summary>EVOMUTE_INSTANCE lets a test copy run next to the installed one without sharing its autostart entry.</summary>
-    public static string InstanceName { get; } =
-        Environment.GetEnvironmentVariable("EVOMUTE_INSTANCE") is { Length: > 0 } custom ? custom : "EvoMute";
+    public static string InstanceName { get; } = NameOfInstance(Environment.GetEnvironmentVariable("EVOMUTE_INSTANCE"));
 
     /// <summary>Running under another name, beside a real installation.</summary>
     public static bool IsTestCopy => InstanceName != "EvoMute";
+
+    /// <summary>
+    /// Registry value names ignore case, so "evomute" is the installed program's autostart entry and has to be its
+    /// instance too; a separate copy under that name would delete the entry.
+    /// </summary>
+    public static string NameOfInstance(string? custom) =>
+        string.IsNullOrEmpty(custom) || custom.Equals("EvoMute", StringComparison.OrdinalIgnoreCase) ? "EvoMute" : custom;
 
     /// <summary>EVOMUTE_DATA_DIR redirects all files, e.g. for tests.</summary>
     public static string DataDirectory { get; } =
