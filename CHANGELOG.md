@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.2
+
+### Fixed
+
+- A test copy (`EvoMuteTest`) no longer starts with Windows. A forgotten one ran next to the installed program after every
+  sign-in and muted a second time. Uninstall an existing one in the Windows settings.
+
 ## 2.4.1
 
 No changes in the program. This version was published to check that updating from 2.4.0 works.
