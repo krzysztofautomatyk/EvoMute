@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The first start happens once. Until a setting was changed there was no settings file, so every start counted as the
+  first one: the window opened at every sign-in, and its level meter opened the microphone, which switches a Bluetooth
+  headset from music to call mode.
+
+### Changed
+
+- In the tray the program no longer loads Windows Presentation Foundation and the themes; the first window does. Measured
+  on one computer, minimised start, no microphone connected: working set 91 MB instead of 119 MB, private memory 31 MB
+  instead of 43 MB. After a window was opened once the memory stays at about 172 MB, as before.
+
 ## 2.4.2
 
 ### Fixed

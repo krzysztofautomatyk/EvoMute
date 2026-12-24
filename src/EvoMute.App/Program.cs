@@ -102,6 +102,11 @@ internal static class Program
         using var context = services.GetRequiredService<TrayIconController>();
         instance.Listen(context.ShowSettingsFromAnyThread, context.ExitFromAnyThread);
         services.GetRequiredService<ApplicationCoordinator>().Start();
+        if (!LegacyMigration.IsPending(AppPaths.LegacyDataDirectory, AppPaths.DataDirectory))
+        {
+            settings.RecordFirstRun();
+        }
+
         if (settings.IsFirstRun || args.Contains("--settings")
             || (!settings.Current.StartMinimized && !args.Contains(StartupManager.MinimizedArgument)))
         {

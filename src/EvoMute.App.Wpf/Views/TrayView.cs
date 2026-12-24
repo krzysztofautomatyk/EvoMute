@@ -1,10 +1,23 @@
 using EvoMute.App;
+using EvoMute.Core;
 using System.Drawing;
 using System.Windows.Forms;
 using EvoMute.Infrastructure;
 using EvoMute.Desktop.ViewModels;
 
 namespace EvoMute.Desktop.Views;
+
+/// <summary>
+/// Theme of the tray menu, which comes from Windows Forms and is there long before a window. High Contrast of Windows goes
+/// before the chosen theme, as in <see cref="Appearance"/>.
+/// </summary>
+internal static class TrayAppearance
+{
+    public static void Apply(AppSettings settings) => System.Windows.Forms.Application.SetColorMode(
+        SystemInformation.HighContrast || settings.Theme == AppTheme.System ? SystemColorMode.System
+        : settings.Theme == AppTheme.Dark ? SystemColorMode.Dark
+        : SystemColorMode.Classic);
+}
 
 /// <summary>Draws what <see cref="TrayViewModel"/> says.</summary>
 internal sealed class TrayView : IDisposable

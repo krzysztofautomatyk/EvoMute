@@ -1,13 +1,20 @@
 using EvoMute.Updates;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Win32;
+using Wpf.Ui.Markup;
 using EvoMute.Core;
 using EvoMute.Infrastructure;
 using EvoMute.Desktop.ViewModels;
 
 namespace EvoMute.Desktop.Views;
 
-/// <summary>At most one main window; it is built when opened and released when closed.</summary>
+/// <summary>
+/// At most one main window; it is built when opened and released when closed. Windows Presentation Foundation and the
+/// themes are loaded by the first window: in the tray the program does without them, which saves memory and start time.
+/// Whatever names their types therefore stays in methods that run only once a window was asked for.
+/// </summary>
 internal sealed class SettingsWindows : IDisposable
 {
     private readonly IServiceProvider _services;
@@ -15,6 +22,7 @@ internal sealed class SettingsWindows : IDisposable
     private readonly IUiDispatcher _ui;
     private readonly SettingsService _settings;
     private (AppTheme Theme, string Accent) _appearance;
+    private bool _loaded;
     private MainViewModel? _model;
     private MainWindow? _window;
 
@@ -25,15 +33,16 @@ internal sealed class SettingsWindows : IDisposable
         _ui = ui;
         _settings = services.GetRequiredService<SettingsService>();
         _appearance = (_settings.Current.Theme, _settings.Current.AccentColor);
-        Appearance.Apply(_settings.Current);
+        TrayAppearance.Apply(_settings.Current);
         _settings.Changed += OnSettingsChanged;
-        SystemParameters.StaticPropertyChanged += OnSystemChanged;
+        SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
     }
 
     public void Show(Section? section = null)
     {
         if (_window is null)
         {
+            Load();
             Localizer.Instance.Refresh();
             var dialogs = _services.GetRequiredService<IDialogs>();
             var model = new MainViewModel(
@@ -84,12 +93,63 @@ internal sealed class SettingsWindows : IDisposable
         _window.Activate();
     }
 
-    public void Close() => _window?.Close();
+    public void Close()
+    {
+        if (_window is not null)
+        {
+            CloseWindow();
+        }
+    }
 
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
-        SystemParameters.StaticPropertyChanged -= OnSystemChanged;
+        SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        if (_loaded)
+        {
+            Unload();
+        }
+    }
+
+    /// <summary>
+    /// The application object carries the themes of all windows. It never runs its own message loop, so only an
+    /// explicit shutdown may end it: with the default, closing the window would be the end of all later windows.
+    /// </summary>
+    private void Load()
+    {
+        if (_loaded)
+        {
+            return;
+        }
+
+        var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ThemesDictionary());
+        app.Resources.MergedDictionaries.Add(new ControlsDictionary());
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/EvoMute.Wpf;component/Themes/Styles.xaml"),
+        });
+        SystemParameters.StaticPropertyChanged += OnSystemChanged;
+        _loaded = true;
+        Appearance.Apply(_settings.Current);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Unload() => SystemParameters.StaticPropertyChanged -= OnSystemChanged;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void CloseWindow() => _window?.Close();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ApplyToWindows(AppSettings settings) => Appearance.Apply(settings);
+
+    private void Apply(AppSettings settings)
+    {
+        TrayAppearance.Apply(settings);
+        if (_loaded)
+        {
+            ApplyToWindows(settings);
+        }
     }
 
     private void OnSettingsChanged(AppSettings settings)
@@ -97,7 +157,16 @@ internal sealed class SettingsWindows : IDisposable
         if (_appearance != (settings.Theme, settings.AccentColor))
         {
             _appearance = (settings.Theme, settings.AccentColor);
-            Appearance.Apply(settings);
+            Apply(settings);
+        }
+    }
+
+    // High Contrast switched while there is no window to hear of it. Raised on a thread of its own.
+    private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == UserPreferenceCategory.Accessibility)
+        {
+            _ui.Post(() => TrayAppearance.Apply(_settings.Current));
         }
     }
 
@@ -105,7 +174,7 @@ internal sealed class SettingsWindows : IDisposable
     {
         if (e.PropertyName == nameof(SystemParameters.HighContrast))
         {
-            Appearance.Apply(_settings.Current);
+            Apply(_settings.Current);
         }
     }
 }

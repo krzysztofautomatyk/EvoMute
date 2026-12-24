@@ -273,6 +273,24 @@ public sealed class SettingsService
         }
 
         Current = change(Current).Normalize();
+        Save();
+        Changed?.Invoke(Current);
+    }
+
+    /// <summary>
+    /// Writes the defaults of a first start. Without the file every start would be a first one, with its window and
+    /// its open microphone, until the user changes a setting. <see cref="IsFirstRun"/> stays true for this run.
+    /// </summary>
+    public void RecordFirstRun()
+    {
+        if (IsFirstRun && !File.Exists(_path))
+        {
+            Save();
+        }
+    }
+
+    private void Save()
+    {
         try
         {
             if (_unread)
@@ -288,8 +306,6 @@ public sealed class SettingsService
             SaveFailed = true;
             _logger.LogError(e, "Settings could not be saved; the change applies to this run only");
         }
-
-        Changed?.Invoke(Current);
     }
 
     private AppSettings Load()

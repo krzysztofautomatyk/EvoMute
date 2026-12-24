@@ -4,7 +4,10 @@ using EvoMute.Core;
 
 namespace EvoMute.Desktop.Views;
 
-/// <summary>Theme and accent of all windows. High Contrast of Windows goes before the chosen theme.</summary>
+/// <summary>
+/// Theme and accent of all windows. High Contrast of Windows goes before the chosen theme. Needs the application object
+/// that the first window creates; the tray menu has <see cref="TrayAppearance"/>.
+/// </summary>
 internal static class Appearance
 {
     private static readonly HashSet<Window> Watched = [];
@@ -35,11 +38,6 @@ internal static class Appearance
         {
             ApplicationAccentColorManager.ApplySystemAccent();
         }
-
-        // The tray menu comes from Windows Forms.
-        System.Windows.Forms.Application.SetColorMode(followSystem ? System.Windows.Forms.SystemColorMode.System
-            : settings.Theme == AppTheme.Dark ? System.Windows.Forms.SystemColorMode.Dark
-            : System.Windows.Forms.SystemColorMode.Classic);
     }
 
     // The watcher would undo a chosen theme, so it only runs while the system is followed.

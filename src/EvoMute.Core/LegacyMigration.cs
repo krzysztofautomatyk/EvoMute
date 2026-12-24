@@ -11,13 +11,20 @@ public static class LegacyMigration
     private const string Marker = "migrated-from-voicemute";
     private const string Journal = "recovery.json";
 
+    /// <summary>
+    /// Data of VoiceMute is waiting to be taken over. After <see cref="Run"/> this means that it failed; own settings
+    /// written now would end the attempts.
+    /// </summary>
+    public static bool IsPending(string? legacyDirectory, string dataDirectory) =>
+        Directory.Exists(legacyDirectory)
+        && !File.Exists(Path.Combine(dataDirectory, Marker))
+        && !File.Exists(Path.Combine(dataDirectory, "settings.json"));
+
     /// <returns>True when data was taken over now.</returns>
     public static bool Run(string legacyDirectory, string dataDirectory, ILogger logger)
     {
         var marker = Path.Combine(dataDirectory, Marker);
-        if (!Directory.Exists(legacyDirectory)
-            || File.Exists(marker)
-            || File.Exists(Path.Combine(dataDirectory, "settings.json")))
+        if (!IsPending(legacyDirectory, dataDirectory))
         {
             return false;
         }

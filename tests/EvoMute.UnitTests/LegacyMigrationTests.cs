@@ -66,11 +66,39 @@ public sealed class LegacyMigrationTests : IDisposable
     }
 
     [Fact]
+    public void A_failed_takeover_stays_pending_until_it_succeeds()
+    {
+        Write(Old, "settings.json", "{}");
+        Assert.True(Pending());
+        using (File.Open(Path.Combine(Old, "settings.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.False(Migrate());
+        }
+
+        Assert.True(Pending()); // settings written now would end the attempts
+        Assert.True(Migrate());
+        Assert.False(Pending());
+    }
+
+    [Fact]
+    public void Nothing_is_pending_without_an_earlier_installation_or_beside_own_settings()
+    {
+        Assert.False(Pending());
+        Assert.False(LegacyMigration.IsPending(null, New)); // a test copy
+
+        Write(Old, "settings.json", "old");
+        Write(New, "settings.json", "new");
+        Assert.False(Pending());
+    }
+
+    [Fact]
     public void Nothing_happens_without_an_earlier_installation()
     {
         Assert.False(Migrate());
         Assert.False(Directory.Exists(New));
     }
+
+    private bool Pending() => LegacyMigration.IsPending(Old, New);
 
     private bool Migrate() => LegacyMigration.Run(Old, New, NullLogger.Instance);
 

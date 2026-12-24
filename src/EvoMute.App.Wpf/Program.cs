@@ -2,8 +2,6 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Wpf.Ui.Appearance;
-using Wpf.Ui.Markup;
 using EvoMute.Core;
 using EvoMute.Infrastructure;
 using EvoMute.Updates;
@@ -58,14 +56,11 @@ internal static class Program
         public void Run(IServiceProvider services, SingleInstance instance, bool showSettings)
         {
             var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("EvoMute");
-            var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.Resources.MergedDictionaries.Add(new ThemesDictionary());
-            app.Resources.MergedDictionaries.Add(new ControlsDictionary());
-            app.Resources.MergedDictionaries.Add(new ResourceDictionary
-            {
-                Source = new Uri("pack://application:,,,/EvoMute.Wpf;component/Themes/Styles.xaml"),
-            });
-            app.DispatcherUnhandledException += (_, e) =>
+
+            // The tray needs a message loop and nothing else of Windows Presentation Foundation. The application object
+            // and its themes are loaded by the first window (SettingsWindows): most starts never open one.
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            dispatcher.UnhandledException += (_, e) =>
             {
                 logger.LogError(e.Exception, "Unhandled UI exception");
                 e.Handled = true;
@@ -97,7 +92,7 @@ internal static class Program
                 windows.Close();
                 icon.Hide();
                 coordinator.Dispose(); // restores audio before the message loop ends
-                app.Shutdown();
+                dispatcher.BeginInvokeShutdown(DispatcherPriority.Normal);
             };
             instance.Listen(() => ui.Post(() => windows.Show()), () => ui.Post(icon.Exit));
             services.GetRequiredService<UpdateHost>().Shutdown = icon.Exit;
@@ -126,7 +121,7 @@ internal static class Program
             };
             timer.Start();
 
-            app.Run();
+            Dispatcher.Run();
 
             if (Verifying && coordinator.Status.State != EvoMuteState.Error)
             {

@@ -117,6 +117,11 @@ public static class AppHost
 
         var showSettings = settings.IsFirstRun || args.Contains("--settings")
             || (!settings.Current.StartMinimized && !args.Contains(StartupManager.MinimizedArgument));
+        if (!LegacyMigration.IsPending(AppPaths.LegacyDataDirectory, AppPaths.DataDirectory))
+        {
+            settings.RecordFirstRun();
+        }
+
         ui.Run(services, instance, showSettings);
         services.GetRequiredService<ApplicationCoordinator>().Dispose();
         logger.LogInformation("Stopped");

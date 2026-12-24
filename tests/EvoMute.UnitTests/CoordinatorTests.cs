@@ -849,6 +849,36 @@ public sealed partial class SettingsAndUiTests : IDisposable
     }
 
     [Fact]
+    public void The_first_start_is_recorded_and_does_not_come_back()
+    {
+        var first = Load();
+        Assert.True(first.IsFirstRun);
+        Assert.False(File.Exists(SettingsPath)); // reading alone writes nothing
+
+        first.RecordFirstRun();
+
+        Assert.True(first.IsFirstRun); // the welcome text stays for this run
+        Assert.False(first.SaveFailed);
+        var second = Load();
+        Assert.False(second.IsFirstRun);
+        Assert.Equal(first.Current.SettingsVersion, second.Current.SettingsVersion);
+        Assert.Equal(first.Current.OnlyWhenMicrophoneInUse, second.Current.OnlyWhenMicrophoneInUse);
+    }
+
+    [Fact]
+    public void Recording_the_first_start_leaves_existing_settings_alone()
+    {
+        const string Own = """{ "speechReleaseMs": 3000 }""";
+        File.WriteAllText(SettingsPath, Own);
+
+        var settings = Load();
+        settings.RecordFirstRun();
+
+        Assert.False(settings.IsFirstRun);
+        Assert.Equal(Own, File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
     public void Partial_and_out_of_range_files_are_completed()
     {
         File.WriteAllText(SettingsPath, """{ "voiceSensitivity": 7, "speechReleaseMs": -1, "excludedApplications": null }""");
