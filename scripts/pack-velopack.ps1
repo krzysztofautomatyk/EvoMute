@@ -34,7 +34,7 @@ else {
     if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 
     $project = Join-Path $root 'src/EvoMute.App.Wpf'
-    dotnet restore $project --locked-mode -r "win-$Arch"
+    dotnet restore $project --locked-mode
     if ($LASTEXITCODE) { throw 'restore failed' }
 
     $properties = @("-p:Version=$Version", '-p:ContinuousIntegrationBuild=true')

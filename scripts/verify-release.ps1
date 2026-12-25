@@ -89,6 +89,6 @@ foreach ($sbom in $sboms) {
 $textArtifacts = @($notices, $notesFile) + ($sboms.FullName) + ($feeds.FullName)
 foreach ($artifact in $textArtifacts) {
     $content = [IO.File]::ReadAllText($artifact, [Text.UTF8Encoding]::new($false))
-    if ($content -match 'Â©|â€|Ĺ‚') { throw "UTF-8 mojibake detected in $(Split-Path $artifact -Leaf)" }
+    if ($content -match '\u00c2\u00a9|\u00e2\u20ac|\u0139\u201a') { throw "UTF-8 mojibake detected in $(Split-Path $artifact -Leaf)" }
 }
 'ok: UTF-8 encoding clean'
