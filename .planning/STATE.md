@@ -1,6 +1,6 @@
 # EvoMute 3.0 - project state (2026-12-25)
 
-Plan: `.planning/v3/PLAN.md`. Branch `modernization/evomute-3`, local commits only, nothing pushed or released. Version 3.0.0.
+Plan: `.planning/v3/PLAN.md`. Branch `modernization/evomute-3`, nothing released. Version 3.0.0. Another session pushed `HEAD:main` from this checkout by mistake (2026-12-25 01:39), so `origin/main` holds the first two 3.0 commits (795230a, 18b6292) and 054fb59, an unfinished state whose CI failed; the later ones are local. The owner decides about main; do not rewrite it.
 
 | Phase | State |
 |---|---|
@@ -8,7 +8,7 @@ Plan: `.planning/v3/PLAN.md`. Branch `modernization/evomute-3`, local commits on
 | 8 Quality | done in software; hardware BLOCKED (no microphone, no Bluetooth) |
 | 9 Audit and delivery | done: `docs/V3_AUDIT.md`, `V3_REQUIREMENTS.md`, `V3_VISUAL_REPORT.md`, `STORE_READINESS.md`, `TEST_REPORT.md` |
 
-Next, all for the owner: `MANUAL_TEST_PLAN.md` with a microphone and a headset; signing key; decide on a beta; OD-03 (profile "AI dictation").
+Next, all for the owner: what happens to `origin/main`; `MANUAL_TEST_PLAN.md` with a microphone and a headset; signing key; decide on a beta; OD-03 (profile "AI dictation").
 
 Resume: read this, the plan and `docs/RELEASE_READINESS.md`; run the tests; do not push without consent.
 
