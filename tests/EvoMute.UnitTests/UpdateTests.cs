@@ -226,13 +226,26 @@ public sealed class UpdateCoordinatorTests : IDisposable
         Assert.True(updates.ShouldNotify);
 
         updates.SkipVersion();
-        await Create().CheckAsync(manual: false);
-        Assert.False(Create().ShouldNotify);
-        var again = Create();
-        await again.CheckAsync(manual: false);
-        Assert.Equal(UpdatePhase.UpToDate, again.State.Phase);
-        await again.CheckAsync(manual: true);
-        Assert.Equal(UpdatePhase.Available, again.State.Phase);
+        var skippedCheck = Create();
+        await skippedCheck.CheckAsync(manual: false);
+        Assert.False(skippedCheck.ShouldNotify);
+        Assert.Equal(UpdatePhase.UpToDate, skippedCheck.State.Phase);
+        await skippedCheck.CheckAsync(manual: true);
+        Assert.Equal(UpdatePhase.Available, skippedCheck.State.Phase);
+    }
+
+    [Fact]
+    public async Task Unsigned_backend_never_auto_installs_when_idle()
+    {
+        _backend.Latest = "2.0.1";
+        _backend.VerifiesPublisher = false;
+        _preferences = _preferences with { Mode = UpdateMode.InstallWhenIdle };
+        var updates = Create();
+
+        await updates.TickAsync();
+
+        Assert.Equal(UpdatePhase.ReadyToInstall, updates.State.Phase);
+        Assert.Empty(_host.Calls);
     }
 
     [Fact]
@@ -419,6 +432,7 @@ public sealed class UpdateCoordinatorTests : IDisposable
     {
         public List<string> Calls { get; } = [];
         public bool IsSupported { get; set; } = true;
+        public bool VerifiesPublisher { get; set; } = true;
         public SemVersion CurrentVersion => SemVersion.Parse("2.0.0");
         public SemVersion? Previous { get; set; }
         public SemVersion? PreviousVersion => Previous;

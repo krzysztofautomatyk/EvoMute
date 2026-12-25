@@ -134,6 +134,11 @@ public sealed class EvoMuteStateMachine
     /// <summary>Ends one hold; audio returns when no other is left.</summary>
     public MuteCommand ReleaseHold(MuteReason reason)
     {
+        if (reason == MuteReason.Speech)
+        {
+            throw new ArgumentOutOfRangeException(nameof(reason), reason, "Speech cannot hold a mute.");
+        }
+
         if (!IsHeld)
         {
             return MuteCommand.None;

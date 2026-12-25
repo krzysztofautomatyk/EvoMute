@@ -107,6 +107,8 @@ public sealed class CoordinatorTests : IDisposable
         _headphones.Connected = false; // now the output is missing too, and that may change at any moment
         WaitUntil(() => _coordinator.Status is { RestorePending: true, WaitsForApplication: false }, "the missing output");
         _headphones.Connected = true;
+        _devices.Raise();
+        WaitUntil(() => _coordinator.Status is { RestorePending: true, WaitsForApplication: true }, "only the closed application again");
     }
 
     [Fact]
@@ -147,10 +149,16 @@ public sealed class CoordinatorTests : IDisposable
         coordinator.Start();
         Assert.True(running.Reached.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
 
-        coordinator.Dispose();
-        Assert.Equal((true, false), (coordinator.IsStuck, coordinator.HasStopped));
+        try
+        {
+            coordinator.Dispose();
+            Assert.Equal((true, false), (coordinator.IsStuck, coordinator.HasStopped));
+        }
+        finally
+        {
+            running.Go.Set();
+        }
 
-        running.Go.Set();
         WaitUntil(() => coordinator.HasStopped, "the worker to end");
         Assert.False(coordinator.IsStuck);
     }
@@ -195,6 +203,7 @@ public sealed class CoordinatorTests : IDisposable
         WaitUntil(() => !_headphones.Muted, "the sound");
         Assert.Equal(0.5f, _headphones.Volume);
         Speak(10);
+        Settle();
         Assert.False(_headphones.Muted);
 
         // A browser that lets go for a moment stays in the call.
@@ -247,6 +256,7 @@ public sealed class CoordinatorTests : IDisposable
         WaitUntil(() => _coordinator.Status.Problem == StatusProblem.SpeakerLoop, "the break");
         WaitUntil(() => !_headphones.Muted, "the sound");
         Speak(10);
+        Settle();
         Assert.False(_headphones.Muted);
     }
 
@@ -1134,6 +1144,10 @@ public sealed class CoordinatorTests : IDisposable
     }
 }
 
+[CollectionDefinition("StaticStrings", DisableParallelization = true)]
+public sealed class StaticStringsCollection;
+
+[Collection("StaticStrings")]
 public sealed partial class SettingsAndUiTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("evomute").FullName;
@@ -1417,6 +1431,6 @@ public sealed partial class SettingsAndUiTests : IDisposable
         Assert.Empty(offenders);
     }
 
-    [GeneratedRegex(@"System\.Net|HttpClient|WebRequest|\bSocket\b|https?://")]
+    [GeneratedRegex(@"System\.Net|HttpClient|WebRequest|WebClient|TcpClient|UdpClient|WebSocket|\bDns\b|winhttp|wininet|ws2_32|\bSocket\b|https?://", RegexOptions.IgnoreCase)]
     private static partial Regex NetworkApi();
 }

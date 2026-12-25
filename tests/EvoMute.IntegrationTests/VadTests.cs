@@ -79,6 +79,30 @@ public sealed class VadTests : IDisposable
     public void Wrong_frame_size_is_rejected() => Assert.Throws<ArgumentException>(() => _detector.Process(new float[100]));
 
     [Fact]
+    public void Non_finite_and_clipped_frames_never_poison_detector()
+    {
+        var poison = new float[AudioFormat.FrameSamples];
+        poison[0] = float.NaN;
+        poison[1] = float.PositiveInfinity;
+        poison[2] = float.NegativeInfinity;
+        var p1 = _detector.Process(poison);
+        Assert.True(float.IsFinite(p1) && p1 is >= 0f and <= 1f, $"poison prob={p1}");
+
+        var clipped = Enumerable.Repeat(2.5f, AudioFormat.FrameSamples).ToArray();
+        var p2 = _detector.Process(clipped);
+        Assert.True(float.IsFinite(p2) && p2 is >= 0f and <= 1f, $"clipped prob={p2}");
+
+        var dc = Enumerable.Repeat(0.5f, AudioFormat.FrameSamples).ToArray();
+        var p3 = _detector.Process(dc);
+        Assert.True(float.IsFinite(p3) && p3 is >= 0f and <= 1f, $"dc prob={p3}");
+
+        // Detector must still recognize real speech immediately after corrupt frames.
+        var speech = Probabilities(Recording()[..(AudioFormat.SampleRate * 5)]);
+        Assert.All(speech, p => Assert.True(float.IsFinite(p) && p is >= 0f and <= 1f));
+        Assert.Contains(speech, p => p > 0.5f);
+    }
+
+    [Fact]
     public void Long_run_does_not_leak()
     {
         var frame = new float[AudioFormat.FrameSamples];

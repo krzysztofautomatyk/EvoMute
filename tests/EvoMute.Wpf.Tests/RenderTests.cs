@@ -21,7 +21,7 @@ public sealed class RenderTests
         void Keep(MainWindow window, string name)
         {
             var picture = Ui.Render(window);
-            Assert.True(picture.PixelWidth > 0);
+            AssertNonBlank(picture, name);
             if (Folder is not null)
             {
                 Ui.Save(picture, Path.Combine(Folder, $"{theme}-{language}", name + ".png"));
@@ -91,7 +91,7 @@ public sealed class RenderTests
                     }
 
                     var picture = Ui.Render(window, scale);
-                    Assert.True(picture.PixelWidth > 0);
+                    AssertNonBlank(picture, $"{name}-{section}");
                     if (Folder is not null)
                     {
                         Ui.Save(picture, Path.Combine(Folder, name, $"{(int)section + 1:00}-{section}.png"));
@@ -104,5 +104,28 @@ public sealed class RenderTests
         Pages("narrow", new AppSettings { Theme = AppTheme.Light }, 640, 700, 1, false);
         Pages("contrast", new AppSettings { Theme = AppTheme.Dark }, 1076, 920, 1, true);
         Pages("orange", new AppSettings { Theme = AppTheme.Dark, AccentColor = "#C94F12" }, 1076, 920, 1, false);
+    }
+
+    private static void AssertNonBlank(System.Windows.Media.Imaging.BitmapSource picture, string name)
+    {
+        Assert.True(picture.PixelWidth > 0 && picture.PixelHeight > 0, $"{name}: empty dimensions");
+        var plain = new System.Windows.Media.Imaging.FormatConvertedBitmap(picture, System.Windows.Media.PixelFormats.Bgr32, null, 0);
+        var stride = plain.PixelWidth * 4;
+        var bytes = new byte[plain.PixelHeight * stride];
+        plain.CopyPixels(bytes, stride, 0);
+        var firstB = bytes[0];
+        var firstG = bytes[1];
+        var firstR = bytes[2];
+        var varied = false;
+        for (var i = 4; i < bytes.Length; i += 64)
+        {
+            if (bytes[i] != firstB || bytes[i + 1] != firstG || bytes[i + 2] != firstR)
+            {
+                varied = true;
+                break;
+            }
+        }
+
+        Assert.True(varied, $"{name}: rendered image is solid blank");
     }
 }
