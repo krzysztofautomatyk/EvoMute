@@ -6,7 +6,9 @@ namespace EvoMute.Infrastructure;
 /// <summary>Releases the audio before sleep, sign-out and a user switch, and continues afterwards.</summary>
 public sealed class SystemEventsBridge : IDisposable
 {
+    private readonly Lock _gate = new();
     private readonly IEvoMuteController _controller;
+    private CancellationTokenSource? _sessionEndResume;
 
     public SystemEventsBridge(IEvoMuteController controller)
     {
@@ -21,6 +23,23 @@ public sealed class SystemEventsBridge : IDisposable
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.SessionEnding -= OnSessionEnding;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
+        CancelSessionEndResume();
+    }
+
+    private void CancelSessionEndResume()
+    {
+        CancellationTokenSource? previous;
+        lock (_gate)
+        {
+            previous = _sessionEndResume;
+            _sessionEndResume = null;
+        }
+
+        if (previous is not null)
+        {
+            previous.Cancel();
+            previous.Dispose();
+        }
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -42,18 +61,35 @@ public sealed class SystemEventsBridge : IDisposable
         _controller.Suspend(SuspendReason.SessionEnding);
 
         // Windows does not report a cancelled sign-out. If this process is still here, continue listening.
-        _ = Task.Delay(TimeSpan.FromSeconds(60)).ContinueWith(_ => _controller.Resume(SuspendReason.SessionEnding), TaskScheduler.Default);
+        CancellationTokenSource? previous;
+        var current = new CancellationTokenSource();
+        lock (_gate)
+        {
+            previous = _sessionEndResume;
+            _sessionEndResume = current;
+        }
+
+        if (previous is not null)
+        {
+            previous.Cancel();
+            previous.Dispose();
+        }
+
+        var token = current.Token;
+        _ = Task.Delay(TimeSpan.FromSeconds(60), token)
+            .ContinueWith(_ => _controller.Resume(SuspendReason.SessionEnding), token,
+                TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
     }
 
-    // The mute flag of an output is shared by all users, so a switched-out session must not hold it.
+    // The mute flag of an output is shared by all users, so a switched-out or locked session must not hold it.
     private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
     {
         switch (e.Reason)
         {
-            case SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect:
+            case SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect or SessionSwitchReason.SessionLock:
                 _controller.Suspend(SuspendReason.SwitchedAway);
                 break;
-            case SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect:
+            case SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect or SessionSwitchReason.SessionUnlock:
                 _controller.Resume(SuspendReason.SwitchedAway);
                 break;
         }

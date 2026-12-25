@@ -62,7 +62,32 @@ static void Sign(string directory, string keyPath)
         foreach (var asset in document["Assets"]!.AsArray())
         {
             // Never sign a hash that nobody compared with the file.
-            var package = Path.Combine(directory, (string)asset!["FileName"]!);
+            var fileName = (string)asset!["FileName"]!;
+            if (string.IsNullOrWhiteSpace(fileName)
+                || !fileName.Equals(Path.GetFileName(fileName), StringComparison.Ordinal)
+                || fileName.Contains("..", StringComparison.Ordinal))
+            {
+                throw new InvalidDataException($"Unsafe file name in {Path.GetFileName(feed)}: {fileName}");
+            }
+
+            var root = Path.GetFullPath(directory);
+            if (!root.EndsWith(Path.DirectorySeparatorChar))
+            {
+                root += Path.DirectorySeparatorChar;
+            }
+
+            var package = Path.GetFullPath(Path.Combine(root, fileName));
+            if (!package.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"File escapes release directory: {fileName}");
+            }
+
+            var expectedSize = (long)asset["Size"]!;
+            if (new FileInfo(package).Length != expectedSize)
+            {
+                throw new InvalidDataException($"{fileName} size does not match {Path.GetFileName(feed)}");
+            }
+
             var hash = Hash(package);
             if (!hash.Equals((string)asset["SHA256"]!, StringComparison.OrdinalIgnoreCase))
             {
@@ -139,7 +164,7 @@ static string Password(string prompt)
         {
             password.Length = Math.Max(0, password.Length - 1);
         }
-        else
+        else if (key.KeyChar != '\0')
         {
             password.Append(key.KeyChar);
         }

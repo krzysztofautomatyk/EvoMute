@@ -45,11 +45,20 @@ public static class LegacyMigration
             var journal = Path.Combine(legacyDirectory, Journal);
             if (File.Exists(journal))
             {
-                File.Move(journal, Path.Combine(dataDirectory, Journal), overwrite: false);
+                var destination = Path.Combine(dataDirectory, Journal);
+                if (!File.Exists(destination))
+                {
+                    File.Move(journal, destination, overwrite: false);
+                }
+                else
+                {
+                    logger.LogWarning("A recovery journal already exists; moving the legacy journal to recovery.legacy.json");
+                    File.Move(journal, Path.Combine(dataDirectory, "recovery.legacy.json"), overwrite: true);
+                }
             }
 
             Copy("settings.json"); // last: its presence means the migration is complete
-            File.WriteAllText(marker, "");
+            AtomicFile.Write(marker, []);
             logger.LogInformation("Data of VoiceMute was taken over");
             return true;
         }
@@ -64,7 +73,7 @@ public static class LegacyMigration
             var source = Path.Combine(legacyDirectory, name);
             if (File.Exists(source))
             {
-                File.Copy(source, Path.Combine(dataDirectory, name), overwrite: true);
+                AtomicFile.Write(Path.Combine(dataDirectory, name), File.ReadAllBytes(source));
             }
         }
     }

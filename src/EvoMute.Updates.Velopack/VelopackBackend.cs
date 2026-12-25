@@ -35,6 +35,8 @@ public sealed class VelopackBackend : IUpdateBackend
     public bool IsSupported => _locator is { CurrentlyInstalledVersion: not null, IsPortable: false }
         && (_locations.TestFeed is { Length: > 0 } || _locations.Repository.Length > 0);
 
+    public bool VerifiesPublisher => _locations.PublicKey.Length > 0 || _locations.TestFeed is { Length: > 0 };
+
     public SemVersion CurrentVersion => _locator.CurrentlyInstalledVersion is { } installed
         ? SemVersion.Parse(installed.ToNormalizedString())
         : default;
@@ -98,7 +100,7 @@ public sealed class VelopackBackend : IUpdateBackend
         var (_, found) = Found(release);
         var target = found.TargetFullRelease;
         RequireSignature(target);
-        var path = Path.Combine(_locator.PackagesDir!, target.FileName);
+        var path = SafePackagePath(_locator.PackagesDir!, target.FileName);
         await using var file = File.OpenRead(path);
         var hash = await SHA256.HashDataAsync(file, cancel).ConfigureAwait(false);
         if (file.Length != target.Size || !Convert.ToHexString(hash).Equals(target.SHA256, StringComparison.OrdinalIgnoreCase))
@@ -120,14 +122,17 @@ public sealed class VelopackBackend : IUpdateBackend
         }
 
         Directory.CreateDirectory(_rollbackFolder);
-        var kept = Path.Combine(_rollbackFolder, current.FileName);
-        File.Copy(Path.Combine(_locator.PackagesDir!, current.FileName), kept, overwrite: true);
+        var source = SafePackagePath(_locator.PackagesDir!, current.FileName);
+        var kept = SafePackagePath(_rollbackFolder, current.FileName);
+        File.Copy(source, kept, overwrite: true);
         // This one and the newest older one; the rest goes.
         var older = KeptPackage()?.Path;
         foreach (var other in Directory.GetFiles(_rollbackFolder, "*.nupkg").Where(f => f != kept && f != older))
         {
             File.Delete(other);
         }
+
+        SaveRollbackHashes();
     }
 
     public void ApplyAfterExit(UpdateRelease release)
@@ -139,9 +144,76 @@ public sealed class VelopackBackend : IUpdateBackend
     public void RollBackAfterExit()
     {
         var kept = KeptPackage() ?? throw new FileNotFoundException("No previous version is kept");
-        File.Copy(kept.Path, Path.Combine(_locator.PackagesDir!, Path.GetFileName(kept.Path)), overwrite: true);
-        var asset = VelopackAsset.FromNupkgNoChecksum(Path.Combine(_locator.PackagesDir!, Path.GetFileName(kept.Path)));
+        VerifyRollbackHash(kept.Path);
+        var destination = SafePackagePath(_locator.PackagesDir!, Path.GetFileName(kept.Path));
+        File.Copy(kept.Path, destination, overwrite: true);
+        var asset = VelopackAsset.FromNupkgNoChecksum(destination);
         Manager(null, UpdateChannel.Stable).WaitExitThenApplyUpdates(asset, silent: true, restart: true);
+    }
+
+    private string RollbackHashFile =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_rollbackFolder))!, "rollback.sha256");
+
+    private void SaveRollbackHashes()
+    {
+        var lines = new List<string>();
+        foreach (var file in Directory.GetFiles(_rollbackFolder, "*.nupkg").Order())
+        {
+            using var stream = File.OpenRead(file);
+            var hash = Convert.ToHexString(SHA256.HashData(stream));
+            lines.Add($"{hash}  {Path.GetFileName(file)}");
+        }
+
+        AtomicFile.Write(RollbackHashFile, System.Text.Encoding.UTF8.GetBytes(string.Join('\n', lines)));
+    }
+
+    private void VerifyRollbackHash(string path)
+    {
+        if (!File.Exists(RollbackHashFile))
+        {
+            return;
+        }
+
+        var fileName = Path.GetFileName(path);
+        var expected = File.ReadAllLines(RollbackHashFile)
+            .Select(line => line.Split("  ", 2))
+            .FirstOrDefault(parts => parts.Length == 2 && parts[1].Equals(fileName, StringComparison.OrdinalIgnoreCase))?[0];
+        if (expected is null)
+        {
+            return;
+        }
+
+        using var stream = File.OpenRead(path);
+        var actual = Convert.ToHexString(SHA256.HashData(stream));
+        if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException($"Rollback package {fileName} failed integrity verification");
+        }
+    }
+
+    private static string SafePackagePath(string directory, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)
+            || !fileName.Equals(Path.GetFileName(fileName), StringComparison.Ordinal)
+            || !fileName.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)
+            || fileName.Contains("..", StringComparison.Ordinal))
+        {
+            throw new UpdateException(UpdateError.Corrupt);
+        }
+
+        var root = Path.GetFullPath(directory);
+        if (!root.EndsWith(Path.DirectorySeparatorChar))
+        {
+            root += Path.DirectorySeparatorChar;
+        }
+
+        var full = Path.GetFullPath(Path.Combine(root, fileName));
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UpdateException(UpdateError.Corrupt);
+        }
+
+        return full;
     }
 
     /// <summary>A network failure under its name, or null when the exception is none.</summary>
@@ -183,9 +255,21 @@ public sealed class VelopackBackend : IUpdateBackend
     {
         // No deltas: the package Velopack rebuilds from them cannot be compared with the hash of the release.
         var options = new UpdateOptions { ExplicitChannel = channel, MaximumDeltasBeforeFallback = -1 };
-        IUpdateSource source = _locations.TestFeed is { Length: > 0 } feed
-            ? IsLocalWeb(feed) ? new SimpleWebSource(feed) : new SimpleFileSource(new DirectoryInfo(feed))
-            : new GithubSource(_locations.Repository, null, kind == UpdateChannel.Beta);
+        IUpdateSource source;
+        if (_locations.TestFeed is { Length: > 0 } feed)
+        {
+            source = IsLocalWeb(feed) ? new SimpleWebSource(feed) : new SimpleFileSource(new DirectoryInfo(feed));
+        }
+        else
+        {
+            if (!Uri.TryCreate(_locations.Repository, UriKind.Absolute, out var repo) || repo.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new UpdateException(UpdateError.Untrusted);
+            }
+
+            source = new GithubSource(_locations.Repository, null, kind == UpdateChannel.Beta);
+        }
+
         return new UpdateManager(source, options, _locator);
     }
 
@@ -197,11 +281,23 @@ public sealed class VelopackBackend : IUpdateBackend
             return null;
         }
 
-        return Directory.GetFiles(_rollbackFolder, "*.nupkg")
-            .Select(path => (Path: path, Version: SemVersion.Parse(VelopackAsset.FromNupkgNoChecksum(path).Version.ToNormalizedString())))
-            .Where(p => p.Version.CompareTo(CurrentVersion) < 0)
-            .OrderByDescending(p => p.Version)
-            .Select(p => ((string, SemVersion)?)p)
-            .FirstOrDefault();
+        var valid = new List<(string Path, SemVersion Version)>();
+        foreach (var path in Directory.GetFiles(_rollbackFolder, "*.nupkg"))
+        {
+            try
+            {
+                var version = SemVersion.Parse(VelopackAsset.FromNupkgNoChecksum(path).Version.ToNormalizedString());
+                if (version.CompareTo(CurrentVersion) < 0)
+                {
+                    valid.Add((path, version));
+                }
+            }
+            catch
+            {
+                // Skip unreadable or corrupt rollback archives instead of crashing startup or UI.
+            }
+        }
+
+        return valid.OrderByDescending(p => p.Version).Select(p => ((string, SemVersion)?)p).FirstOrDefault();
     }
 }

@@ -12,22 +12,66 @@ internal static partial class DiagnosticReport
 {
     public static void Save(string path, CoordinatorStatus status, IAudioDeviceManager devices)
     {
-        using var stream = File.Create(path);
-        using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
-        Add("report.txt", Describe(status, devices));
-        foreach (var file in new[] { AppPaths.Settings }.Concat(
-            Directory.Exists(AppPaths.Logs) ? Directory.EnumerateFiles(AppPaths.Logs, "evomute*.log").Order() : []))
+        var temp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            if (File.Exists(file))
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
             {
-                Add(Path.GetFileName(file), File.ReadAllText(file));
+                Add(zip, "report.txt", Describe(status, devices));
+                var updateState = Path.Combine(AppPaths.DataDirectory, "update.json");
+                foreach (var file in new[] { AppPaths.Settings, updateState }.Concat(
+                    Directory.Exists(AppPaths.Logs) ? Directory.EnumerateFiles(AppPaths.Logs, "evomute*.log").Order() : []))
+                {
+                    if (TryReadShared(file) is { } content)
+                    {
+                        Add(zip, Path.GetFileName(file), content);
+                    }
+                }
             }
+
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(temp))
+                {
+                    File.Delete(temp);
+                }
+            }
+            catch
+            {
+                // Best-effort temp cleanup.
+            }
+
+            throw;
         }
 
-        void Add(string name, string text)
+        static void Add(ZipArchive zip, string name, string text)
         {
             using var writer = new StreamWriter(zip.CreateEntry(name).Open(), Encoding.UTF8);
             writer.Write(Redact(text, Environment.UserName, Environment.MachineName));
+        }
+
+        static string? TryReadShared(string file)
+        {
+            try
+            {
+                if (!File.Exists(file))
+                {
+                    return null;
+                }
+
+                using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(input, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                return reader.ReadToEnd();
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
     }
 
@@ -35,18 +79,27 @@ internal static partial class DiagnosticReport
         $"EvoMute {Application.ProductVersion}, {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}, "
         + $"{RuntimeInformation.FrameworkDescription}, language {System.Globalization.CultureInfo.CurrentUICulture.Name}";
 
-    /// <summary>Removes the user and computer name wherever they occur and shortens device identifiers.</summary>
+    /// <summary>Removes the user, domain and computer name wherever they occur and shortens device identifiers.</summary>
     public static string Redact(string text, string userName, string machineName)
     {
         text = ProfilePath().Replace(text, "$1<user>");
         // JSON writes letters such as "ł" as an escape, so both forms are looked for.
         static string Json(string name) => System.Text.Json.JsonEncodedText.Encode(name).ToString();
+        var domain = Environment.UserDomainName;
         foreach (var (name, label) in new[]
-            { (userName, "<user>"), (Json(userName), "<user>"), (machineName, "<computer>"), (Json(machineName), "<computer>") })
+            {
+                (userName, "<user>"), (Json(userName), "<user>"),
+                (machineName, "<computer>"), (Json(machineName), "<computer>"),
+                (domain.Equals("WORKGROUP", StringComparison.OrdinalIgnoreCase) || domain.Equals(machineName, StringComparison.OrdinalIgnoreCase) ? "" : domain, "<domain>"),
+            })
         {
             if (name.Length > 2)
             {
                 text = Regex.Replace(text, Regex.Escape(name), label, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            }
+            else if (name.Length > 0)
+            {
+                text = Regex.Replace(text, $@"([\\/]){Regex.Escape(name)}(?=[\\/""\s]|$)", $"$1{label}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             }
         }
 
@@ -55,23 +108,53 @@ internal static partial class DiagnosticReport
 
     private static string Describe(CoordinatorStatus status, IAudioDeviceManager devices)
     {
-        using var process = Process.GetCurrentProcess();
         var text = new StringBuilder()
-            .AppendLine(SystemSummary())
-            .AppendLine($"Created {DateTimeOffset.Now:O}, running since {process.StartTime:O}")
-            .AppendLine($"Private memory {process.PrivateMemorySize64 / 1048576} MB, processor time {process.TotalProcessorTime}")
-            .AppendLine($"State {status.State}, problem {status.Problem}, reason {status.Reason}, trigger {status.Trigger}, recovery journal {File.Exists(AppPaths.Journal)}")
-            .AppendLine($"Headset profile {devices.GetHeadsetProfile()}, recording: [{string.Join(", ", devices.GetMicrophoneUsers())}], call {status.InCall}")
-            .AppendLine().AppendLine("Microphones");
-        foreach (var device in devices.GetMicrophones())
+            .AppendLine(SystemSummary());
+        try
         {
-            text.AppendLine($"  {device}");
+            using var process = Process.GetCurrentProcess();
+            text.AppendLine($"Created {DateTimeOffset.Now:O}, running since {process.StartTime:O}")
+                .AppendLine($"Private memory {process.PrivateMemorySize64 / 1048576} MB, processor time {process.TotalProcessorTime}");
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            text.AppendLine($"Created {DateTimeOffset.Now:O}");
+        }
+
+        text.AppendLine($"State {status.State}, problem {status.Problem}, reason {status.Reason}, trigger {status.Trigger}, recovery journal {File.Exists(AppPaths.Journal)}");
+        try
+        {
+            text.AppendLine($"Headset profile {devices.GetHeadsetProfile()}, recording: [{string.Join(", ", devices.GetMicrophoneUsers())}], call {status.InCall}");
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            text.AppendLine($"Headset profile unavailable ({e.GetType().Name}), call {status.InCall}");
+        }
+
+        text.AppendLine().AppendLine("Microphones");
+        try
+        {
+            foreach (var device in devices.GetMicrophones())
+            {
+                text.AppendLine($"  {device}");
+            }
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            text.AppendLine($"  (unavailable: {e.GetType().Name})");
         }
 
         text.AppendLine("Outputs");
-        foreach (var device in devices.GetOutputs())
+        try
         {
-            text.AppendLine($"  {device}");
+            foreach (var device in devices.GetOutputs())
+            {
+                text.AppendLine($"  {device}");
+            }
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            text.AppendLine($"  (unavailable: {e.GetType().Name})");
         }
 
         text.AppendLine("Recent mutes");
@@ -83,7 +166,7 @@ internal static partial class DiagnosticReport
         return text.ToString();
     }
 
-    [GeneratedRegex(@"([A-Za-z]:\\{1,2}Users\\{1,2})[^\\\r\n""]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/))[^\\/\r\n""]+", RegexOptions.IgnoreCase)]
     private static partial Regex ProfilePath();
 
     [GeneratedRegex(@"\{[0-9a-fA-F]{8}-[0-9a-fA-F-]{19}([0-9a-fA-F]{8})\}")]

@@ -20,7 +20,7 @@ internal sealed class WindowsDialogs : IDialogs
     public string? ChooseOpenFile(string filter)
     {
         var dialog = new OpenFileDialog { Filter = filter };
-        return dialog.ShowDialog() == true ? dialog.FileName : null;
+        return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
     }
 
     public string? ChooseSaveFile(string fileName, string filter = "ZIP|*.zip")
@@ -31,27 +31,61 @@ internal sealed class WindowsDialogs : IDialogs
             Filter = filter,
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         };
-        return dialog.ShowDialog() == true ? dialog.FileName : null;
+        return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
     }
 
     public string? ChooseProgram()
     {
         var dialog = new OpenFileDialog { Filter = "EXE|*.exe" };
-        return dialog.ShowDialog() == true ? dialog.FileName : null;
+        return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
     }
 
-    public void OpenFolder(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+    public void OpenFolder(string path)
+    {
+        if (!Path.IsPathRooted(path) || !Directory.Exists(path))
+        {
+            return;
+        }
+
+        TryStart(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
 
     // Only addresses the program itself knows; anything else would start whatever it names.
     public void OpenLink(string address)
     {
         if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
         {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            TryStart(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }
     }
 
-    public void RevealFile(string path) => Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+    public void RevealFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Contains('"'))
+        {
+            return;
+        }
+
+        var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        var fullPath = Path.GetFullPath(path);
+        TryStart(new ProcessStartInfo(explorer, $"/select,\"{fullPath}\"") { UseShellExecute = false });
+    }
+
+    private static void TryStart(ProcessStartInfo startInfo)
+    {
+        try
+        {
+            Process.Start(startInfo)?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // Missing handler or restricted shell; do not crash the UI.
+        }
+    }
+
+    private static Window? ActiveWindow() =>
+        System.Windows.Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible)
+        ?? System.Windows.Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsVisible);
 
     // The styles are there only while the main window is: the tray menu asks with the message box of Windows.
     private static bool Show(string text, DialogKind kind, string? action = null)
@@ -84,7 +118,7 @@ internal sealed class DispatcherUi(Dispatcher dispatcher) : IUiDispatcher
     }
 }
 
-internal sealed class TimerDebouncer : IDebouncer
+internal sealed class TimerDebouncer : IDebouncer, IDisposable
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private Action? _action;
@@ -103,6 +137,8 @@ internal sealed class TimerDebouncer : IDebouncer
     }
 
     public void Cancel() => _timer.Stop();
+
+    public void Dispose() => _timer.Stop();
 }
 
 internal sealed class WindowsHotkey : IGlobalHotkey, IDisposable

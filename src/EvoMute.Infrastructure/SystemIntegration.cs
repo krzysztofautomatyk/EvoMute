@@ -31,12 +31,20 @@ internal sealed class StartupManager(ILogger<StartupManager> logger)
     {
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             if (!enabled)
             {
-                key.DeleteValue(ValueName, throwOnMissingValue: false);
+                using var existing = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+                existing?.DeleteValue(ValueName, throwOnMissingValue: false);
+                return;
             }
-            else if (key.GetValue(ValueName) as string != Command)
+
+            if (string.IsNullOrEmpty(Environment.ProcessPath))
+            {
+                return;
+            }
+
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (key.GetValue(ValueName) as string != Command)
             {
                 key.SetValue(ValueName, Command);
             }
@@ -86,7 +94,9 @@ internal readonly record struct Hotkey(uint Modifiers, Keys Key)
         if ((modifiers & ~Shift) == 0
             || name.Length == 0
             || !char.IsAsciiLetter(name[0])
+            || !name.All(char.IsAsciiLetterOrDigit)
             || !Enum.TryParse<Keys>(name, true, out var key)
+            || !Enum.IsDefined(key)
             || key is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.None
             || (key & Keys.Modifiers) != 0
             || IsNeededElsewhere(modifiers, key))
@@ -162,7 +172,7 @@ internal sealed partial class HotkeyWindow : NativeWindow, IDisposable
     private const uint NoRepeat = 0x4000;
     private readonly List<int> _registered = [];
 
-    public HotkeyWindow() => CreateHandle(new CreateParams());
+    public HotkeyWindow() => CreateHandle(new CreateParams { Parent = new IntPtr(-3) /* HWND_MESSAGE */ });
 
     public event Action<ShortcutAction>? Pressed;
 
@@ -197,7 +207,11 @@ internal sealed partial class HotkeyWindow : NativeWindow, IDisposable
     {
         if (m.Msg == WmHotkey)
         {
-            Pressed?.Invoke((ShortcutAction)((int)m.WParam - 1));
+            var index = (int)m.WParam - 1;
+            if (Enum.IsDefined((ShortcutAction)index))
+            {
+                Pressed?.Invoke((ShortcutAction)index);
+            }
         }
 
         base.WndProc(ref m);
@@ -209,11 +223,13 @@ internal sealed partial class HotkeyWindow : NativeWindow, IDisposable
         _registered.Clear();
     }
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UnregisterHotKey(IntPtr window, int id);
 }
@@ -225,11 +241,27 @@ internal sealed class FileLoggerProvider(string directory) : ILoggerProvider
     private const int OldFiles = 4;
     private readonly Lock _gate = new();
     private readonly string _path = Path.Combine(directory, "evomute.log");
+    private FileStream? _stream;
+    private StreamWriter? _writer;
+    private long _bytesWritten;
 
     public ILogger CreateLogger(string categoryName) => new FileLogger(this, categoryName.Split('.')[^1]);
 
     public void Dispose()
     {
+        lock (_gate)
+        {
+            CloseStream();
+        }
+    }
+
+    private void CloseStream()
+    {
+        _writer?.Dispose();
+        _writer = null;
+        _stream?.Dispose();
+        _stream = null;
+        _bytesWritten = 0;
     }
 
     private string Numbered(int number) => Path.Combine(directory, $"evomute.{number}.log");
@@ -240,9 +272,17 @@ internal sealed class FileLoggerProvider(string directory) : ILoggerProvider
         {
             try
             {
-                Directory.CreateDirectory(directory);
-                if (File.Exists(_path) && new FileInfo(_path).Length > MaxBytes)
+                if (_writer is null)
                 {
+                    Directory.CreateDirectory(directory);
+                    _stream = new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    _bytesWritten = _stream.Length;
+                    _writer = new StreamWriter(_stream, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+                }
+
+                if (_bytesWritten > MaxBytes)
+                {
+                    CloseStream();
                     for (var i = OldFiles - 1; i >= 1; i--)
                     {
                         if (File.Exists(Numbered(i)))
@@ -251,13 +291,22 @@ internal sealed class FileLoggerProvider(string directory) : ILoggerProvider
                         }
                     }
 
-                    File.Move(_path, Numbered(1), overwrite: true);
+                    if (File.Exists(_path))
+                    {
+                        File.Move(_path, Numbered(1), overwrite: true);
+                    }
+
+                    _stream = new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    _bytesWritten = _stream.Length;
+                    _writer = new StreamWriter(_stream, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
                 }
 
-                File.AppendAllText(_path, line + Environment.NewLine);
+                _writer.WriteLine(line);
+                _bytesWritten += System.Text.Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                CloseStream();
                 // Logging must never disturb audio handling.
             }
         }

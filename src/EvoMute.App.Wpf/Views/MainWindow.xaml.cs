@@ -228,5 +228,6 @@ public partial class MainWindow : Window
     }
 
     [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int GetSystemMetrics(int index);
 }

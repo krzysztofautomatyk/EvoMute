@@ -12,9 +12,10 @@ internal static class ProgramIcons
     /// <returns>The icon of a running program of that name, or null.</returns>
     public static byte[]? Extract(string application)
     {
-        foreach (var process in Process.GetProcessesByName(application))
+        var processes = Process.GetProcessesByName(application);
+        try
         {
-            using (process)
+            foreach (var process in processes)
             {
                 try
                 {
@@ -35,17 +36,25 @@ internal static class ProgramIcons
                     // Elevated or just ended; another process of the name may do.
                 }
             }
-        }
 
-        return null;
+            return null;
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                process.Dispose();
+            }
+        }
     }
 
     /// <returns>The description in the file of a running program of that name, or null.</returns>
     public static string? Describe(string application)
     {
-        foreach (var process in Process.GetProcessesByName(application))
+        var processes = Process.GetProcessesByName(application);
+        try
         {
-            using (process)
+            foreach (var process in processes)
             {
                 try
                 {
@@ -59,18 +68,38 @@ internal static class ProgramIcons
                     // As for the icon.
                 }
             }
-        }
 
-        return null;
+            return null;
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                process.Dispose();
+            }
+        }
     }
+
+    private const int MaxDimension = 4096;
+    private const long MaxPixels = 16_777_216;
 
     /// <returns>A small PNG of the picture, or null when the bytes are no picture.</returns>
     public static byte[]? ToPng(byte[] picture)
     {
         try
         {
-            var decoder = BitmapDecoder.Create(
-                new MemoryStream(picture), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            using var headerStream = new MemoryStream(picture);
+            var header = BitmapDecoder.Create(headerStream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+            if (header.Frames.Count == 0
+                || header.Frames.Any(f => f.PixelWidth <= 0 || f.PixelHeight <= 0
+                    || f.PixelWidth > MaxDimension || f.PixelHeight > MaxDimension
+                    || (long)f.PixelWidth * f.PixelHeight > MaxPixels))
+            {
+                return null;
+            }
+
+            using var input = new MemoryStream(picture);
+            var decoder = BitmapDecoder.Create(input, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             // An ICO holds several sizes: the largest that is not above ours, else the smallest.
             var frame = decoder.Frames.OrderBy(f => f.PixelWidth > Size).ThenByDescending(f => f.PixelWidth <= Size ? f.PixelWidth : -f.PixelWidth).First();
             BitmapSource source = frame.PixelWidth > Size || frame.PixelHeight > Size

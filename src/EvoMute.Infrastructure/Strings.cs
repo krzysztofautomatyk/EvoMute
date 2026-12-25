@@ -15,16 +15,39 @@ internal static partial class Strings
 {
     public const string TemplateName = "template.json";
 
+    private const long MaxLanguageBytes = 2 * 1024 * 1024;
     private static readonly Language English = ReadEmbedded("en");
     private static readonly Language[] BuiltIn = [English, ReadEmbedded("pl")];
-    private static Language _current = English;
+    private static volatile Language _current = English;
+    private static volatile IReadOnlyList<Language> _available = BuiltIn;
 
-    public static IReadOnlyList<Language> Available { get; private set; } = BuiltIn;
+    public static IReadOnlyList<Language> Available => _available;
 
     public static string UserFolder => Path.Combine(AppPaths.DataDirectory, "languages");
 
     /// <summary>The code of the language in use, such as "pl".</summary>
     public static string CurrentCode => _current.Code;
+
+    /// <summary>Culture matching the selected UI language (for decimal separators, dates, etc.).</summary>
+    public static CultureInfo CurrentCulture
+    {
+        get
+        {
+            try
+            {
+                return _current.Code switch
+                {
+                    "pl" => CultureInfo.GetCultureInfo("pl-PL"),
+                    "en" => CultureInfo.GetCultureInfo("en-US"),
+                    var code => CultureInfo.GetCultureInfo(code),
+                };
+            }
+            catch (CultureNotFoundException)
+            {
+                return CultureInfo.CurrentCulture;
+            }
+        }
+    }
 
     public static IEnumerable<string> Keys => English.Texts.Keys;
 
@@ -44,6 +67,12 @@ internal static partial class Strings
 
                 try
                 {
+                    if (new FileInfo(file).Length > MaxLanguageBytes)
+                    {
+                        problems.Add($"{Path.GetFileName(file)}: file exceeds 2 MB limit");
+                        continue;
+                    }
+
                     var language = Parse(File.ReadAllBytes(file), problems, Path.GetFileName(file));
                     languages[language.Code] = language;
                 }
@@ -54,7 +83,7 @@ internal static partial class Strings
             }
         }
 
-        Available = [.. languages.Values.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase)];
+        _available = [.. languages.Values.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase)];
         return problems;
     }
 
@@ -62,21 +91,22 @@ internal static partial class Strings
     public static void Use(string code)
     {
         var culture = CultureInfo.CurrentUICulture;
-        _current = (code == "auto" ? null : Find(code)) ?? Find(culture.Name) ?? Find(culture.TwoLetterISOLanguageName) ?? English;
+        _current = (code.Equals("auto", StringComparison.OrdinalIgnoreCase) ? null : Find(code))
+            ?? Find(culture.Name) ?? Find(culture.TwoLetterISOLanguageName) ?? English;
 
         static Language? Find(string code) => Available.FirstOrDefault(l => l.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
     }
 
     public static string Get(string key) => _current.Texts.TryGetValue(key, out var text) ? text : English.Texts[key];
 
-    public static string Format(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, Get(key), values);
+    public static string Format(string key, params object[] values) => string.Format(CurrentCulture, Get(key), values);
 
     public static void WriteTemplate()
     {
-        Directory.CreateDirectory(UserFolder);
         using var source = Open("en");
-        using var target = File.Create(Path.Combine(UserFolder, TemplateName));
-        source.CopyTo(target);
+        using var buffer = new MemoryStream();
+        source.CopyTo(buffer);
+        AtomicFile.Write(Path.Combine(UserFolder, TemplateName), buffer.ToArray());
     }
 
     private static Stream Open(string code) =>
@@ -87,7 +117,7 @@ internal static partial class Strings
     {
         using var stream = Open(code);
         var texts = JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
-        return new Language(texts["_code"], texts["_name"], texts.Where(t => t.Key[0] != '_').ToDictionary());
+        return new Language(texts["_code"], texts["_name"], texts.Where(t => !t.Key.StartsWith('_')).ToDictionary());
     }
 
     private static Language Parse(byte[] json, List<string> problems, string file)

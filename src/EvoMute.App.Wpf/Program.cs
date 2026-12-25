@@ -63,8 +63,19 @@ internal static class Program
             dispatcher.UnhandledException += (_, e) =>
             {
                 logger.LogError(e.Exception, "Unhandled UI exception");
+                if (Verifying || e.Exception is OutOfMemoryException or AccessViolationException)
+                {
+                    return; // let UpdateStartup.Guard roll back a broken version or exit on fatal memory faults
+                }
+
                 e.Handled = true;
             };
+            EventHandler<UnobservedTaskExceptionEventArgs> onUnobserved = (_, e) =>
+            {
+                logger.LogError(e.Exception, "Unobserved task exception");
+                e.SetObserved();
+            };
+            TaskScheduler.UnobservedTaskException += onUnobserved;
 
             var updateStore = services.GetRequiredService<UpdateStore>();
             var updates = services.GetRequiredService<UpdateCoordinator>();
@@ -107,21 +118,37 @@ internal static class Program
             // Asks nothing of the network unless the mode says so and a check is due.
             var seconds = 0;
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            tray.ExitRequested += () => timer.Stop();
             timer.Tick += async (_, _) =>
             {
-                seconds += 15;
-                if (_start == StartAction.Verify && seconds >= 15 && coordinator.Status.State != EvoMuteState.Error)
+                try
                 {
-                    _start = StartAction.Normal;
-                    UpdateStartup.ConfirmHealthy(updateStore, DateTimeOffset.UtcNow);
-                    logger.LogInformation("Version {Version} passed the check after updating", updates.CurrentVersion);
-                }
+                    seconds += 15;
+                    if (_start == StartAction.Verify && seconds >= 15 && coordinator.Status.State != EvoMuteState.Error)
+                    {
+                        _start = StartAction.Normal;
+                        UpdateStartup.ConfirmHealthy(updateStore, DateTimeOffset.UtcNow);
+                        logger.LogInformation("Version {Version} passed the check after updating", updates.CurrentVersion);
+                    }
 
-                await updates.TickAsync();
+                    await updates.TickAsync();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Update tick failed");
+                }
             };
             timer.Start();
 
-            Dispatcher.Run();
+            try
+            {
+                Dispatcher.Run();
+            }
+            finally
+            {
+                timer.Stop();
+                TaskScheduler.UnobservedTaskException -= onUnobserved;
+            }
 
             if (Verifying && coordinator.Status.State != EvoMuteState.Error)
             {

@@ -31,7 +31,13 @@ public static partial class ReleaseSignature
         try
         {
             using var key = ECDsa.Create();
-            key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
+            var rawKey = Convert.FromBase64String(publicKey);
+            key.ImportSubjectPublicKeyInfo(rawKey, out var bytesRead);
+            if (bytesRead != rawKey.Length || key.KeySize != 256)
+            {
+                return false;
+            }
+
             return key.VerifyData(message, Convert.FromBase64String(comment.Groups[1].Value), HashAlgorithmName.SHA256);
         }
         catch (Exception e) when (e is FormatException or CryptographicException)

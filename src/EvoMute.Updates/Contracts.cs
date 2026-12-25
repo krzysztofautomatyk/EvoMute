@@ -10,6 +10,9 @@ public interface IUpdateBackend
     /// <summary>False for a copy that was not installed, such as a portable or a development one.</summary>
     bool IsSupported { get; }
 
+    /// <summary>True when this backend verifies release signatures before trusting a package.</summary>
+    bool VerifiesPublisher => true;
+
     SemVersion CurrentVersion { get; }
 
     /// <summary>The version that <see cref="RollBackAfterExit"/> would bring back, or null.</summary>

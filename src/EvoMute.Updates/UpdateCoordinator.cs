@@ -70,7 +70,7 @@ public sealed class UpdateCoordinator(
             await DownloadAsync().ConfigureAwait(false);
         }
 
-        if (mode == UpdateMode.InstallWhenIdle && State.Phase == UpdatePhase.ReadyToInstall && host.IsIdle)
+        if (mode == UpdateMode.InstallWhenIdle && State.Phase == UpdatePhase.ReadyToInstall && host.IsIdle && backend.VerifiesPublisher)
         {
             await InstallAsync().ConfigureAwait(false);
         }
@@ -164,19 +164,10 @@ public sealed class UpdateCoordinator(
             return;
         }
 
-        try
-        {
-            // Again: the file has been lying on disk since it was downloaded.
-            await backend.VerifyAsync(release, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception e)
-        {
-            _downloaded = false;
-            Fail(e, "verify", State);
-            return;
-        }
-
-        await ReplaceAsync(release.Version, () => backend.ApplyAfterExit(release)).ConfigureAwait(false);
+        await ReplaceAsync(
+            release.Version,
+            () => backend.ApplyAfterExit(release),
+            () => backend.VerifyAsync(release, CancellationToken.None)).ConfigureAwait(false);
     });
 
     /// <summary>Back to the version before the last update, on the user's request.</summary>
@@ -203,7 +194,7 @@ public sealed class UpdateCoordinator(
         Publish(State);
     }
 
-    private async Task ReplaceAsync(SemVersion target, Action start)
+    private async Task ReplaceAsync(SemVersion target, Action start, Func<Task>? verifyBeforeApply = null)
     {
         var before = State.Phase;
         Publish(State with { Phase = UpdatePhase.WaitingForSafeAudio, Error = UpdateError.None });
@@ -217,6 +208,22 @@ public sealed class UpdateCoordinator(
                 host.Cancel();
                 Publish(State with { Phase = UpdatePhase.RecoveryRequired });
                 return;
+            }
+
+            if (verifyBeforeApply is not null)
+            {
+                try
+                {
+                    // Re-verify immediately before applying (after PrepareAsync) to shrink the TOCTOU window.
+                    await verifyBeforeApply().ConfigureAwait(false);
+                }
+                catch (Exception e)
+                {
+                    _downloaded = false;
+                    host.Cancel();
+                    Fail(e, "verify", State);
+                    return;
+                }
             }
 
             Publish(State with { Phase = UpdatePhase.Installing });

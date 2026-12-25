@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using EvoMute.App;
 using EvoMute.Core;
@@ -26,18 +27,39 @@ internal static class HangRecovery
     {
         var monitor = new StallMonitor(() => coordinator.Heartbeat, Limit, () => Recover(watched(), logger));
         var busy = 0;
-        return new System.Threading.Timer(
+        var stopped = false;
+        var timer = new System.Threading.Timer(
             _ =>
             {
                 // A stopped coordinator is silent for good, e.g. while an open dialog still holds up the exit. One that hangs
                 // while it stops is ended by EndStuck, which does not start the program again.
-                if (!Debugger.IsAttached && !coordinator.HasStopped && !coordinator.IsStuck && Interlocked.Exchange(ref busy, 1) == 0)
+                if (!Volatile.Read(ref stopped) && !Debugger.IsAttached && !coordinator.HasStopped && !coordinator.IsStuck
+                    && Interlocked.Exchange(ref busy, 1) == 0)
                 {
-                    monitor.Check();
-                    Interlocked.Exchange(ref busy, 0);
+                    try
+                    {
+                        if (!Volatile.Read(ref stopped))
+                        {
+                            monitor.Check();
+                        }
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref busy, 0);
+                    }
                 }
             },
             null, CheckInterval, CheckInterval);
+        return new StoppableTimer(() => Volatile.Write(ref stopped, true), timer);
+    }
+
+    private sealed class StoppableTimer(Action stop, System.Threading.Timer timer) : IDisposable
+    {
+        public void Dispose()
+        {
+            stop();
+            timer.Dispose();
+        }
     }
 
     /// <summary>The user left while the audio thread hangs: the watchdog restores, and nothing starts again.</summary>
@@ -97,7 +119,7 @@ internal static class HangRecovery
     }
 
     public static void RequestRestart(string directory, int processId) =>
-        File.WriteAllText(RequestFile(directory), processId.ToString(CultureInfo.InvariantCulture));
+        AtomicFile.Write(RequestFile(directory), Encoding.UTF8.GetBytes(processId.ToString(CultureInfo.InvariantCulture)));
 
     /// <summary>True once, when this process asked to be replaced and no replacement happened just before.</summary>
     public static bool TakeRestartRequest(string directory, int processId)
@@ -113,12 +135,13 @@ internal static class HangRecovery
             var asked = File.ReadAllText(request).Trim() == processId.ToString(CultureInfo.InvariantCulture);
             File.Delete(request);
             var last = Path.Combine(directory, "restart.last");
-            if (!asked || (File.Exists(last) && DateTime.UtcNow - File.GetLastWriteTimeUtc(last) < RestartPause))
+            var elapsed = File.Exists(last) ? DateTime.UtcNow - File.GetLastWriteTimeUtc(last) : TimeSpan.MaxValue;
+            if (!asked || (elapsed >= TimeSpan.Zero && elapsed < RestartPause))
             {
                 return false;
             }
 
-            File.WriteAllText(last, "");
+            AtomicFile.Write(last, []);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -132,9 +155,14 @@ internal static class HangRecovery
     /// <returns>False when nothing was started; the caller looks after the audio then.</returns>
     public static bool Restart()
     {
+        if (string.IsNullOrEmpty(Environment.ProcessPath))
+        {
+            return false;
+        }
+
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [StartupManager.MinimizedArgument])
+            using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath, [StartupManager.MinimizedArgument])
             {
                 UseShellExecute = false,
             });

@@ -10,8 +10,6 @@
     <RootNamespace>EvoMute.Desktop</RootNamespace>
     <ApplicationIcon>EvoMute.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
-    <TieredPGO>false</TieredPGO>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>

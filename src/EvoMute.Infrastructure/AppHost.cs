@@ -31,8 +31,10 @@ public static class AppHost
     {
         switch (args.FirstOrDefault())
         {
-            case Watchdog.Argument when args.Length == 2 && int.TryParse(args[1], out var pid):
-                return Watchdog.Run(pid);
+            case Watchdog.Argument:
+                return args.Length == 2 && int.TryParse(args[1], out var pid) && pid > 0 && pid != Environment.ProcessId
+                    ? Watchdog.Run(pid)
+                    : 2;
             case "--restore":
                 return Watchdog.RestoreFromJournal(ownerProcessId: null) ? 0 : 1;
             case "--exit":
@@ -86,8 +88,15 @@ public static class AppHost
             }
             catch (Exception e)
             {
-                using var logging = new FileLoggerProvider(AppPaths.Logs);
-                logging.CreateLogger("EvoMute").LogError(e, "The audio left behind could not be restored yet");
+                try
+                {
+                    using var logging = new FileLoggerProvider(AppPaths.Logs);
+                    logging.CreateLogger("EvoMute").LogError(e, "The audio left behind could not be restored yet");
+                }
+                catch
+                {
+                    // Logging failure must never crash the recovery thread.
+                }
             }
         })
         { IsBackground = true, Name = "EvoMute start recovery" };
@@ -118,10 +127,37 @@ public static class AppHost
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("EvoMute");
         logger.LogInformation("Starting: {System}", DiagnosticReport.SystemSummary());
 
+        using var watchdog = new Watchdog(services.GetRequiredService<ILogger<Watchdog>>());
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            logger.LogCritical(e.ExceptionObject as Exception, "Fatal error; restoring audio");
-            Watchdog.RestoreFromJournal(Environment.ProcessId);
+            try
+            {
+                logger.LogCritical(e.ExceptionObject as Exception, "Fatal error; restoring audio");
+            }
+            catch
+            {
+                // Logging must never block recovery.
+            }
+
+            if (watchdog.IsRunning)
+            {
+                return; // let the watchdog restore cleanly after process exit
+            }
+
+            var restore = new Thread(() =>
+            {
+                try
+                {
+                    Watchdog.RestoreFromJournal(Environment.ProcessId, TimeSpan.FromSeconds(3));
+                }
+                catch
+                {
+                    // Journal stays for next start.
+                }
+            })
+            { IsBackground = true, Name = "EvoMute crash recovery" };
+            restore.Start();
+            restore.Join(TimeSpan.FromSeconds(5));
         };
 
         var settings = services.GetRequiredService<SettingsService>();
@@ -146,7 +182,6 @@ public static class AppHost
             logger.LogWarning(e, "The audio devices could not be listed");
         }
 
-        using var watchdog = new Watchdog(services.GetRequiredService<ILogger<Watchdog>>());
         watchdog.Start();
 
         var showSettings = settings.IsFirstRun || args.Contains("--settings")
@@ -199,11 +234,28 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
     public const string Argument = "--watchdog";
     private const int MaxRestarts = 5;
 
+    private readonly Lock _gate = new();
     private Process? _process;
     private int _restarts;
-    private volatile bool _disposed;
+    private bool _disposed;
 
-    public bool IsRunning => _process is { HasExited: false };
+    public bool IsRunning
+    {
+        get
+        {
+            lock (_gate)
+            {
+                try
+                {
+                    return !_disposed && _process is { HasExited: false };
+                }
+                catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException)
+                {
+                    return false;
+                }
+            }
+        }
+    }
 
     public static int Run(int processId)
     {
@@ -225,27 +277,44 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
             return 0;
         }
 
+        var exitedByRequest = false;
         using var outputs = new AudioSessionManager();
-        Controller(outputs).RecoverUntilDone(processId, exit.WaitOne, attempt => SingleInstance.HoldRecovery(() =>
-        {
-            // A new instance takes the journal over, and has a watchdog of its own.
-            if (SingleInstance.IsRunning())
+        Controller(outputs).RecoverUntilDone(
+            processId,
+            delay =>
             {
+                if (exit.WaitOne(delay))
+                {
+                    exitedByRequest = true;
+                    return true;
+                }
+
                 return false;
-            }
-
-            attempt();
-            return true;
-        }));
-        SingleInstance.HoldRecovery(() =>
-        {
-            if (!SingleInstance.IsRunning())
+            },
+            attempt => SingleInstance.HoldRecovery(() =>
             {
-                ResumeMedia();
-            }
+                // A new instance takes the journal over, and has a watchdog of its own.
+                if (SingleInstance.IsRunning())
+                {
+                    return false;
+                }
 
-            return true;
-        });
+                attempt();
+                return true;
+            }));
+        if (!exitedByRequest)
+        {
+            SingleInstance.HoldRecovery(() =>
+            {
+                if (!SingleInstance.IsRunning())
+                {
+                    ResumeMedia();
+                }
+
+                return true;
+            });
+        }
+
         return 0;
     }
 
@@ -272,19 +341,38 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
 
     public void Start()
     {
+        if (string.IsNullOrEmpty(Environment.ProcessPath))
+        {
+            logger.LogError("Watchdog could not be started: process path is unknown");
+            return;
+        }
+
+        Process? previous;
         try
         {
             var process = new Process
             {
-                StartInfo = new ProcessStartInfo(Environment.ProcessPath!, [Argument, Environment.ProcessId.ToString()])
+                StartInfo = new ProcessStartInfo(Environment.ProcessPath, [Argument, Environment.ProcessId.ToString()])
                 {
                     UseShellExecute = false,
                 },
                 EnableRaisingEvents = true,
             };
             process.Exited += (_, _) => Restart();
-            process.Start();
-            _process = process;
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    process.Dispose();
+                    return;
+                }
+
+                previous = _process;
+                _process = process;
+                process.Start();
+            }
+
+            previous?.Dispose();
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -295,18 +383,32 @@ internal sealed class Watchdog(ILogger<Watchdog> logger) : IDisposable
     public void Dispose()
     {
         // The watchdog ends by itself right after this process.
-        _disposed = true;
-        _process?.Dispose();
+        Process? process;
+        lock (_gate)
+        {
+            _disposed = true;
+            process = _process;
+            _process = null;
+        }
+
+        process?.Dispose();
     }
 
     private void Restart()
     {
-        if (_disposed || ++_restarts > MaxRestarts)
+        int delayMs;
+        lock (_gate)
         {
-            return;
+            if (_disposed || ++_restarts > MaxRestarts)
+            {
+                return;
+            }
+
+            delayMs = Math.Min(1000, 200 * _restarts);
         }
 
         logger.LogWarning("Watchdog ended unexpectedly; starting it again");
+        Thread.Sleep(delayMs);
         Start();
     }
 }
@@ -319,6 +421,8 @@ public sealed class SingleInstance : IDisposable
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _show = new(false, EventResetMode.AutoReset, Prefix + "ShowSettings");
     private readonly EventWaitHandle _exit = new(false, EventResetMode.AutoReset, Prefix + "Exit");
+    private RegisteredWaitHandle? _showWait;
+    private RegisteredWaitHandle? _exitWait;
 
     public SingleInstance()
     {
@@ -341,29 +445,41 @@ public sealed class SingleInstance : IDisposable
     /// </returns>
     public static bool HoldRecovery(Func<bool> work, TimeSpan? patience = null)
     {
-        using var mutex = new Mutex(false, Prefix + "Recovery");
-        bool owned;
+        Mutex mutex;
         try
         {
-            owned = mutex.WaitOne(patience ?? TimeSpan.FromSeconds(10));
+            mutex = new Mutex(false, Prefix + "Recovery");
         }
-        catch (AbandonedMutexException)
-        {
-            owned = true;
-        }
-
-        if (!owned)
+        catch (UnauthorizedAccessException)
         {
             return true;
         }
 
-        try
+        using (mutex)
         {
-            return work();
-        }
-        finally
-        {
-            mutex.ReleaseMutex();
+            bool owned;
+            try
+            {
+                owned = mutex.WaitOne(patience ?? TimeSpan.FromSeconds(10));
+            }
+            catch (AbandonedMutexException)
+            {
+                owned = true;
+            }
+
+            if (!owned)
+            {
+                return true;
+            }
+
+            try
+            {
+                return work();
+            }
+            finally
+            {
+                mutex.ReleaseMutex();
+            }
         }
     }
 
@@ -401,12 +517,26 @@ public sealed class SingleInstance : IDisposable
 
     public void Listen(Action showSettings, Action exit)
     {
-        ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => showSettings(), null, Timeout.Infinite, false);
-        ThreadPool.RegisterWaitForSingleObject(_exit, (_, _) => exit(), null, Timeout.Infinite, false);
+        _showWait = ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => showSettings(), null, Timeout.Infinite, false);
+        _exitWait = ThreadPool.RegisterWaitForSingleObject(_exit, (_, _) => exit(), null, Timeout.Infinite, false);
     }
 
     public void Dispose()
     {
+        _showWait?.Unregister(null);
+        _exitWait?.Unregister(null);
+        if (IsFirst)
+        {
+            try
+            {
+                _mutex.ReleaseMutex();
+            }
+            catch (ApplicationException)
+            {
+                // Disposed from a thread other than the creator.
+            }
+        }
+
         _mutex.Dispose();
         _show.Dispose();
         _exit.Dispose();
@@ -414,17 +544,33 @@ public sealed class SingleInstance : IDisposable
 
     private static bool Exists(string name)
     {
-        var exists = Mutex.TryOpenExisting(Prefix + name, out var mutex);
-        mutex?.Dispose();
-        return exists;
+        try
+        {
+            var exists = Mutex.TryOpenExisting(Prefix + name, out var mutex);
+            mutex?.Dispose();
+            return exists;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     private static void Signal(string name)
     {
-        if (EventWaitHandle.TryOpenExisting(Prefix + name, out var handle))
+        try
         {
-            handle.Set();
-            handle.Dispose();
+            if (EventWaitHandle.TryOpenExisting(Prefix + name, out var handle))
+            {
+                using (handle)
+                {
+                    handle.Set();
+                }
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Cannot signal an elevated instance.
         }
     }
 }

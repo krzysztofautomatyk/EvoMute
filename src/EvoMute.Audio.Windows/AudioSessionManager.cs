@@ -123,18 +123,20 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
             Marshal.ReleaseComObject(device);
         }
 
+        IAudioSessionManager2? winner;
+        bool won;
         lock (_gate)
         {
-            if (!_disposed && _managers.TryAdd(endpointId, created))
-            {
-                return created;
-            }
-
-            _managers.TryGetValue(endpointId, out var winner);
-            // Release duplicate outside the lock below.
-            UnregisterAndRelease(created);
-            return winner;
+            won = !_disposed && _managers.TryAdd(endpointId, created);
+            winner = won ? created : (_managers.TryGetValue(endpointId, out var existing) ? existing : null);
         }
+
+        if (!won)
+        {
+            UnregisterAndRelease(created);
+        }
+
+        return winner;
     }
 
     private void ReleaseManager(string endpointId)

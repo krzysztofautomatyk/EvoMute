@@ -73,7 +73,7 @@ internal static class Updating
             var before = Path.Combine(AppPaths.DataDirectory, SettingsBeforeUpdate);
             if (File.Exists(before))
             {
-                File.Copy(before, AppPaths.Settings, overwrite: true);
+                AtomicFile.Write(AppPaths.Settings, File.ReadAllBytes(before));
             }
 
             Backend().RollBackAfterExit();
@@ -90,7 +90,11 @@ internal static class Updating
     {
         logger.LogCritical(error, "The new version failed; restoring audio and starting it again");
         Watchdog.RestoreFromJournal(Environment.ProcessId);
-        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, args) { UseShellExecute = false })?.Dispose();
+        if (!string.IsNullOrEmpty(Environment.ProcessPath))
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath, args) { UseShellExecute = false })?.Dispose();
+        }
+
         return true;
     });
 
@@ -116,9 +120,11 @@ internal static class Updating
             p.GetRequiredService<IUpdateBackend>(),
             p.GetRequiredService<IUpdateHost>(),
             p.GetRequiredService<UpdateStore>(),
-            () => p.GetRequiredService<SettingsService>().Current is var s
-                ? new UpdatePreferences(s.UpdateMode, s.UpdateChannel)
-                : default!,
+            () =>
+            {
+                var s = p.GetRequiredService<SettingsService>().Current;
+                return new UpdatePreferences(s.UpdateMode, s.UpdateChannel);
+            },
             p.GetRequiredService<ILoggerFactory>().CreateLogger("Updates")));
 
     /// <summary>This build refuses releases without the signature of the publisher.</summary>
@@ -147,7 +153,7 @@ internal sealed class UpdateHost(ApplicationCoordinator coordinator, IUiDispatch
         {
             if (File.Exists(AppPaths.Settings))
             {
-                File.Copy(AppPaths.Settings, Path.Combine(AppPaths.DataDirectory, Updating.SettingsBeforeUpdate), overwrite: true);
+                AtomicFile.Write(Path.Combine(AppPaths.DataDirectory, Updating.SettingsBeforeUpdate), File.ReadAllBytes(AppPaths.Settings));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
