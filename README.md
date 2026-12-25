@@ -12,7 +12,7 @@ memory: no recording, no account, no telemetry. The only use of the network is l
 
 ▶ **[Watch the 1-minute animation](assets/video/evomute-en.mp4)**: the problem and how EvoMute solves it (an illustration, draft version).
 
-> **Status: 2.5.0.** Automated tests pass. Headsets, games, calls, sleep and long runs have **not been validated on real
+> **Status: 3.0.0, not released yet.** Automated tests pass. Headsets, games, calls, sleep and long runs have **not been validated on real
 > hardware**. See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 **[⬇ Download for Windows](../../releases/latest)** (take `EvoMute-<version>-Setup-win-x64.exe`)
@@ -21,8 +21,8 @@ memory: no recording, no account, no telemetry. The only use of the network is l
 
 | | |
 |---|---|
-| ![Profiles](assets/screenshots/profiles.png) | ![Automation](assets/screenshots/automation.png) |
-| ![Keyboard shortcuts](assets/screenshots/shortcuts.png) | |
+| ![Overview](assets/screenshots/overview.png) | ![Automation](assets/screenshots/automation.png) |
+| ![Profiles](assets/screenshots/profiles.png) | ![Keyboard shortcuts](assets/screenshots/shortcuts.png) |
 
 ## Features
 
@@ -48,8 +48,8 @@ Windows 11 x64. Windows 10 22H2 and ARM64 are built but **not tested**. No .NET 
    `Get-FileHash <file>` with `SHA256SUMS.txt`, then **More info > Run anyway**.
 3. If you have an earlier EvoMute installed from a `-setup.exe` file, uninstall it first.
 
-**First run:** EvoMute asks which microphone to use, says what happens with its sound, and asks whether to mute whenever you
-speak or only while you dictate. Then play music and say something.
+**First run:** EvoMute asks when to mute and which devices to use, and lets you test it. You can skip this and run it again from
+*Settings*.
 
 ## Why not the Windows setting?
 
@@ -59,8 +59,7 @@ voice (or watches for the headset microphone), restores exactly what it changed,
 
 ## Applications
 
-*Applications*, *Profiles*, *Keyboard shortcuts* and *Diagnostics* appear after you turn on *Advanced settings* at the bottom
-of the window. Open *Applications*. Programs with sound are listed; you can also add a name, a file or a pattern such as `game*`. Search, filter,
+Open *Applications*. Programs with sound are listed; you can also add a name, a file or a pattern such as `game*`. Search, filter,
 sort, select several and give them one policy, or reset them. Rules belong to the active profile.
 
 A program with a single sound stream cannot keep its music and its voice chat apart.

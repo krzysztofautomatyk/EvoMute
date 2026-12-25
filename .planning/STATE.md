@@ -1,3 +1,19 @@
+# EvoMute 3.0 - project state (2026-12-25)
+
+Plan: `.planning/v3/PLAN.md`. Branch `modernization/evomute-3`, local commits only, nothing pushed or released. Version 3.0.0.
+
+| Phase | State |
+|---|---|
+| 1 Design system, 2 Shell, 3 Overview, 4 Applications and profiles, 5 Automation and devices, 6 Settings pages, 7 First start | done |
+| 8 Quality | done in software; hardware BLOCKED (no microphone, no Bluetooth) |
+| 9 Audit and delivery | done: `docs/V3_AUDIT.md`, `V3_REQUIREMENTS.md`, `V3_VISUAL_REPORT.md`, `STORE_READINESS.md`, `TEST_REPORT.md` |
+
+Next, all for the owner: `MANUAL_TEST_PLAN.md` with a microphone and a headset; signing key; decide on a beta; OD-03 (profile "AI dictation").
+
+Resume: read this, the plan and `docs/RELEASE_READINESS.md`; run the tests; do not push without consent.
+
+---
+
 # EvoMute 2.0 - project state (2026-12-23)
 
 Specification: `.planning/SPEC.md` (local, not committed). Branch: `modernization/evomute-2`. Baseline tag: `v1.4.0-baseline`.

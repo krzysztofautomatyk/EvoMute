@@ -132,6 +132,7 @@ internal static class Ui
         var thread = new Thread(() =>
         {
             var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            Controls.Waveform.Moves = () => true;
             Appearance.Load(app);
             Appearance.Apply(new AppSettings { Theme = AppTheme.Dark }, false, true, SystemAccent);
             dispatcher = Dispatcher.CurrentDispatcher;

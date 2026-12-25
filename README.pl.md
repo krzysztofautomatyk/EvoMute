@@ -12,7 +12,7 @@ komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzani
 
 ▶ **[Zobacz minutową animację](assets/video/evomute-pl.mp4)**: jaki problem rozwiązuje EvoMute (animacja poglądowa, wersja robocza).
 
-> **Stan: 2.5.0.** Testy automatyczne przechodzą. Słuchawki, gry, rozmowy, uśpienie i długa praca **nie zostały sprawdzone na
+> **Stan: 3.0.0, jeszcze niewydana.** Testy automatyczne przechodzą. Słuchawki, gry, rozmowy, uśpienie i długa praca **nie zostały sprawdzone na
 > prawdziwym sprzęcie**. Zobacz [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md). Zmiany: [CHANGELOG.md](CHANGELOG.md).
 
 **[⬇ Pobierz dla Windows](../../releases/latest)** (wybierz `EvoMute-<version>-Setup-win-x64.exe`)
@@ -48,8 +48,8 @@ Windows 11 x64. Wersje dla Windows 10 22H2 i ARM64 są budowane, ale **nieprzete
    `Get-FileHash <plik>` z `SHA256SUMS.txt`, potem **Więcej informacji > Uruchom mimo to**.
 3. Jeśli masz wcześniejszy EvoMute z pliku `-setup.exe`, najpierw go odinstaluj.
 
-**Pierwsze uruchomienie:** EvoMute pyta, którego mikrofonu użyć, mówi, co dzieje się z jego dźwiękiem, i pyta, czy wyciszać
-zawsze, gdy mówisz, czy tylko podczas dyktowania. Potem puść muzykę i coś powiedz.
+**Pierwsze uruchomienie:** EvoMute pyta, kiedy wyciszać i których urządzeń użyć, i pozwala to sprawdzić. Można to pominąć
+i uruchomić ponownie z *Ustawień*.
 
 ## Dlaczego nie ustawienie Windows?
 
@@ -60,7 +60,6 @@ reguły dla poszczególnych programów.
 
 ## Aplikacje, profile i gry
 
-*Aplikacje*, *Profile*, *Skróty klawiszowe* i *Diagnostyka* pojawiają się po włączeniu *Ustawień zaawansowanych* na dole okna.
 W *Aplikacje* widać programy z dźwiękiem; możesz dodać nazwę, plik lub wzorzec, np. `gra*`. Jest wyszukiwanie, filtr,
 sortowanie, zaznaczanie wielu i przywracanie domyślnych. Reguły należą do aktywnego profilu. Program z jednym strumieniem
 dźwięku nie rozdzieli muzyki i czatu głosowego.

@@ -15,6 +15,8 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
         Model.CaptureShortcuts(true);
     }
 
+    private void OnHotkeyClicked(object sender, MouseButtonEventArgs e) => Record(sender, true);
+
     private static void Record(object box, bool on)
     {
         if (((System.Windows.FrameworkElement)box).DataContext is EvoMute.Desktop.ViewModels.ShortcutRow row)
@@ -54,6 +56,13 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
         }
 
         e.Handled = true;
+        if (((System.Windows.FrameworkElement)sender).DataContext is EvoMute.Desktop.ViewModels.ShortcutRow { Recording: false } idle)
+        {
+            // After Esc or a new shortcut the box still has the focus; Enter or Space records again, other keys do nothing.
+            idle.Recording = key is Key.Enter or Key.Space;
+            return;
+        }
+
         var action = (ShortcutAction)((System.Windows.FrameworkElement)sender).Tag;
         if (key is Key.Back or Key.Delete)
         {

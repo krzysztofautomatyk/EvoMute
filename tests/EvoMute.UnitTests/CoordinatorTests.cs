@@ -109,6 +109,27 @@ public sealed class CoordinatorTests : IDisposable
         _headphones.Connected = true;
     }
 
+    [Fact]
+    public void The_running_program_adopts_what_an_earlier_one_left_on_a_missing_device()
+    {
+        var path = Path.Combine(_directory, "left.json");
+        var journal = new RecoveryJournal(path, NullLogger<RecoveryJournal>.Instance);
+        var dock = _outputs.Add("dock", 0.5f);
+        new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance).Mute(new MuteOptions("dock", MuteMode.CompleteSilence, 0, []));
+        dock.Connected = false;
+        var earlier = $"\"ownerProcessId\": {Environment.ProcessId + 1}";
+        File.WriteAllText(path, File.ReadAllText(path).Replace($"\"ownerProcessId\": {Environment.ProcessId}", earlier));
+
+        using var coordinator = new ApplicationCoordinator(
+            new FakeCapture(), _devices, _outputs, new FakeDetector(), new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance),
+            _settings, NullLogger<ApplicationCoordinator>.Instance);
+        coordinator.Start();
+
+        WaitUntil(() => coordinator.Status.State == EvoMuteState.Listening, "the start");
+        Assert.DoesNotContain(earlier, File.ReadAllText(path));
+        Assert.Contains($"\"ownerProcessId\": {Environment.ProcessId}", File.ReadAllText(path));
+    }
+
     // Leaving the program while Windows does not answer: whoever owns the process has to know, or it would never end.
     [Fact]
     public void A_worker_that_hangs_at_the_end_is_known_to_be_stuck()

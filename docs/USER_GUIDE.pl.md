@@ -4,16 +4,17 @@
 
 ## Co i kiedy się dzieje
 
-O tym decyduje **Automatyka > Wyzwalanie > „Wyciszaj, gdy”**. Ta sama strona pokazuje kroki dla Twoich bieżących ustawień.
+O tym decyduje **Tryb działania** na Przeglądzie albo **Automatyka > Wyzwalanie**. „Jak działa automatyka” na stronie Automatyka
+pokazuje kroki dla Twoich bieżących ustawień.
 
-### „mówię (wykrywanie mowy)”
+### „Gdy mówię”
 
 1. EvoMute słucha mikrofonu: tylko gdy inny program go używa (np. dyktowanie) albo cały czas, zależnie od ustawienia
-   „Nasłuchuj tylko, gdy inny program używa mikrofonu”. Przy otwartym oknie EvoMute słucha zawsze.
+   „Nasłuchuj tylko podczas używania mikrofonu”. Przy otwartym oknie EvoMute słucha zawsze.
 2. Gdy zaczniesz mówić, dźwięk zostaje wyciszony lub ściszony.
-3. Gdy zamilkniesz na czas „Przywróć po przerwie” (domyślnie 1200 ms), dźwięk wraca.
+3. Gdy zamilkniesz na czas „Czas powrotu dźwięku” (domyślnie 1200 ms), dźwięk wraca.
 
-### „mikrofon słuchawek jest używany”
+### „Gdy używam mikrofonu Bluetooth”
 
 1. EvoMute **nie słucha** mikrofonu. Dlatego na stronie Przegląd nie ma wtedy poziomu mikrofonu ani wykrywania mowy.
 2. Gdy inny program otworzy mikrofon **słuchawek Bluetooth**, dźwięk zostaje wyciszony. Mikrofon przewodowy lub w laptopie
@@ -25,8 +26,8 @@ jest wyciszane. Discord do czatu głosowego w grze też się tu liczy.
 
 ## Pierwsze uruchomienie
 
-EvoMute pyta o trzy rzeczy: który mikrofon, co dzieje się z jego dźwiękiem (zostaje w pamięci, nic nie jest nagrywane) i kiedy
-wyciszać: zawsze, gdy mówisz, czy tylko gdy inny program, np. do dyktowania, używa mikrofonu. Wszystko można potem zmienić.
+Cztery kroki: kiedy wyciszać, urządzenia, test, gotowe. *Pomiń konfigurację* zostawia to, co już wybrano. *Ustawienia > Uruchom
+konfigurację ponownie* przywraca kroki; nic się nie zmienia, dopóki sam tego nie zmienisz.
 
 ## Rozmowy w przeglądarce
 
@@ -36,13 +37,13 @@ w *Automatyce*.
 
 ## Dopasowanie do głosu
 
-*Ustawienia zaawansowane*, potem *Automatyka > Dopasuj do mojego głosu*: mów normalnie przez 5 sekund. Dźwięki wyraźnie
+*Automatyka > Ustawienia zaawansowane > Dopasuj do mojego głosu*: mów normalnie przez 5 sekund. Dźwięki wyraźnie
 cichsze od Twojego głosu będą pomijane.
 
 ## Ustawienia zaawansowane
 
-*Aplikacje*, *Profile*, *Skróty klawiszowe*, *Diagnostyka* i suwaki pojawiają się po włączeniu *Ustawień zaawansowanych* na dole
-okna.
+Na końcu stron *Automatyka* i *Urządzenia* jest karta *Ustawienia zaawansowane* z suwakami, których większość osób nie potrzebuje.
+*Skróty klawiszowe*, *Diagnostyka*, *Aktualizacje* i *O programie* są na dole *Ustawień*.
 
 ## Głośniki
 
@@ -51,14 +52,15 @@ trafiają do mikrofonu, na dwie minuty przestaje wyciszać sam i mówi o tym.
 
 ## Skróty klawiszowe
 
+*Ustawienia > Skróty klawiszowe*: wybierz wiersz i naciśnij klawisze. Backspace lub *Usuń* kasuje skrót, Esc niczego nie zmienia.
 Ctrl+Alt z A, C, E, L, N, O, S, X lub Z nie może być skrótem: na wielu klawiaturach tak wpisuje się litery z AltGr.
 
 ## Nie widzę, żeby paski się ruszały
 
-Pod nazwą mikrofonu Przegląd podaje powód: EvoMute jest wyłączone lub wstrzymane, trwa rozmowa albo wybrany jest wyzwalacz
-„mikrofon słuchawek jest używany”.
+Wiersz pod kropkami mówi, że EvoMute nie nasłuchuje; powód podaje *Ustawienia > Diagnostyka > Silnik audio*: EvoMute jest wyłączone
+lub wstrzymane, trwa rozmowa albo wyzwala mikrofon Bluetooth.
 
-## Tryby wyciszania (Dźwięk i urządzenia > Tryb)
+## Tryby wyciszania (Urządzenia > Tryb wyciszenia)
 
 | Tryb | Co robi |
 |---|---|
@@ -77,7 +79,7 @@ aktualizacje są wspólne dla wszystkich profili.
 * Wbudowane profile (Domyślny, Gry, Praca, Spotkania, Transmisja) nie mają własnych reguł. Dopóki któregoś nie użyjesz, ma
   ustawienia Domyślnego. Nie można ich usunąć ani przemianować.
 * **Aktywuj** przełącza profil teraz. **Używaj po uruchomieniu** wybiera profil na start.
-* **Programy włączające ten profil** to nazwy programów po przecinku, np. `StarCraft*, obs64` (`*` zastępuje dowolny ciąg).
+* **Programy aktywujące profil** to nazwy programów po przecinku, np. `StarCraft*, obs64` (`*` zastępuje dowolny ciąg).
   Gdy taki program działa, profil włącza się sam; po zamknięciu wraca poprzedni. Jeśli w tym czasie wybierzesz inny profil
   ręcznie, Twój wybór zostaje. Pole zapisuje się po kliknięciu poza nim.
 

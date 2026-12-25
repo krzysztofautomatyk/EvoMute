@@ -181,3 +181,25 @@ player does, so only a playing one is paused and only a paused one resumed. Pric
 be told apart and is resumed. The same holds for one paused by the user within two seconds after a restore: a player told to
 play still reports "paused" for that long. A paused player that Windows no longer lists is dropped from `paused.txt`: it was
 most likely closed, and an id kept for later would start music the user paused after opening it again.
+
+## D21. The 3.0 look is a layer of our own on WPF-UI
+
+The design pack V2 (MASTER.webp, then VISUAL-CONTRACT.md, then the mockups) decides. Colours come from one place, `Palette.cs`, as
+`Evo.*` brushes, and a test holds every pair to WCAG AA, also for accents the user picks. `ApplicationThemeManager` of WPF-UI is not
+used, because it replaces the background of open windows. Departures from the pictures, on purpose: the corners of the window are
+those of Windows (a transparent window would lose snapping); tray icons differ in shape, not only in colour; one line below the level
+says whether EvoMute listens; the sound card has "Mute now"; pages inside Settings have a way back.
+
+## D22. No sample rules, no "AI dictation" profile
+
+The contract forbids introducing sample data as defaults without the owner's consent. The mockups that show them are pictures.
+
+## D23. What waits for a closed application does not hide the state
+
+Such a change can wait for days. The status tells it apart (`WaitsForApplication`), the overview keeps its normal state and only the
+sound card mentions it. Everything else that is not restored stays the first thing the window says.
+
+## D24. A stuck audio call at exit ends the process
+
+Releasing the services would wait for the same call for ever, the watchdog would wait for the process, and a new start would only ask
+the old one for its window. So the process ends itself after five seconds and the watchdog restores.

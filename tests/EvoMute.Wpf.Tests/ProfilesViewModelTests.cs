@@ -51,6 +51,24 @@ public sealed class ProfilesViewModelTests
     }
 
     [Fact]
+    public void A_name_typed_for_one_profile_does_not_go_to_another()
+    {
+        using var h = new Harness();
+        var model = Open(h);
+        foreach (var name in new[] { "One", "Two" })
+        {
+            model.NewName = name;
+            model.AddCommand.Execute(null);
+        }
+
+        Select(model, "One");
+        model.OtherName = "Other";
+        Select(model, "Two");
+
+        Assert.False(model.RenameCommand.CanExecute(null));
+    }
+
+    [Fact]
     public void Programs_are_assigned_to_the_selected_profile()
     {
         using var h = new Harness();

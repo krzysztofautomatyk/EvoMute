@@ -16,7 +16,7 @@
                                     <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{l:Text Shortcuts.Clear}" Tag="{Binding Action}" Click="OnClear"
                                             AutomationProperties.Name="{Binding ClearName}" Visibility="{Binding HasKeys, Converter={StaticResource Visible}}" />
                                     <TextBox Tag="{Binding Action}" IsReadOnly="True" IsReadOnlyCaretVisible="False" Text="{Binding Shown, Mode=OneWay}" Cursor="Hand" Padding="0" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold"
-                                             PreviewKeyDown="OnHotkeyKeyDown" GotKeyboardFocus="OnHotkeyFocused" LostKeyboardFocus="OnHotkeyLeft"
+                                             PreviewKeyDown="OnHotkeyKeyDown" PreviewMouseLeftButtonDown="OnHotkeyClicked" GotKeyboardFocus="OnHotkeyFocused" LostKeyboardFocus="OnHotkeyLeft"
                                              AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{l:Text HotkeyHelp}">
                                         <TextBox.Template>
                                             <ControlTemplate TargetType="TextBox">

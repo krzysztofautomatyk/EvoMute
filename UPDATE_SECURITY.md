@@ -38,5 +38,8 @@ the service or on a token, never in the repository. `scripts/pack-velopack.ps1` 
 | Damaged or cut-off download | detected and deleted |
 | Changed file on disk before install | detected |
 | Attacker between the user and GitHub | HTTPS |
-| Stolen GitHub account or malicious workflow change | refused by builds that carry the public key, once there is one |
+| Stolen GitHub account, after a release was signed | refused by builds that carry the public key, once there is one |
+| Package exchanged in the draft **before** the owner signs it | **not detected**: `sign-release.ps1` signs what the draft holds. Compare the hashes with a build of your own first |
+| An older signed release offered as new, or new ones held back | not detected; there is no downgrade below the installed version |
+| The package kept for the way back, changed on disk | not checked; needs the rights of the same user |
 | Malware already running as the user | out of scope; it can change the program directly |

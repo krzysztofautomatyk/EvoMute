@@ -15,6 +15,11 @@
 
 The emergency shortcut `Ctrl+Alt+Shift+R` restores while the program runs.
 
+## A device or program was disconnected or closed while muted
+
+Windows remembers its mute. EvoMute undoes it when the device or program is back, for up to 30 days. After that, or if EvoMute was
+uninstalled in the meantime, unmute it yourself (3. above). **Before you uninstall**, connect such devices and start EvoMute once.
+
 ## The program does not start after an update
 
 Start it twice more. After two failed starts it goes back to the previous version by itself. If it cannot, install the previous

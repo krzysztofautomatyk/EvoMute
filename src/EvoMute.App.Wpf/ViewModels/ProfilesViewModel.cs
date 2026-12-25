@@ -64,6 +64,15 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RenameCommand))]
     public partial string OtherName { get; set; } = "";
 
+    // A name typed for one profile must not go to another.
+    partial void OnSelectedChanged(ProfileRow? oldValue, ProfileRow? newValue)
+    {
+        if (oldValue?.Name != newValue?.Name && !_loading)
+        {
+            OtherName = "";
+        }
+    }
+
     private bool HasNewName => !string.IsNullOrWhiteSpace(NewName);
 
     private bool CanRename => HasCustomSelection && !string.IsNullOrWhiteSpace(OtherName);

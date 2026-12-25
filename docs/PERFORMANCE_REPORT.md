@@ -1,3 +1,17 @@
+# Performance report, EvoMute 3.0.0
+
+2026-12-25, one computer, Release builds of 2.5.0 and 3.0.0, automatic muting off, `scripts/bench-app.ps1` in turns.
+
+| Measure | 2.5.0 | 3.0.0 |
+|---|---|---|
+| Start to window, medians of 3 runs of 3 starts | 1513, 2431, 3696 ms | 1468, 1478, 1917 ms |
+| Private memory in the tray, program and watchdog | 30.6 to 30.9 and 7.8 MB | 30.8 to 32.3 and 7.8 MB |
+| Working set in the tray | 91.5 to 91.7 MB | 91.8 to 93.2 MB |
+| CPU in the tray, both at the same time, 4 x 30 s | 31 to 62 ms | 62 to 109 ms (at most 0.4 % of one core) |
+
+The computer was in use, so start times and CPU vary by more than the versions differ. Single runs showed up to 1047 ms of CPU in 40 s for
+3.0.0 and 219 ms for 2.5.0; it did not repeat when both ran side by side. CPU while the overview shows a live level: NOT MEASURED.
+
 # Performance report, EvoMute 2.2.0
 
 2026-12-23, Windows 11 Pro 10.0.22631, x64, .NET SDK 11.0.100. Measured during the final audit on the published

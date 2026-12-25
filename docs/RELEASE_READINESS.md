@@ -1,5 +1,19 @@
 # Release readiness, EvoMute
 
+## 3.0.0, 2026-12-25
+
+| Area | Decision | Why |
+|---|---|---|
+| Code, interface, languages, accessibility in software | GO | `V3_REQUIREMENTS.md`, `V3_VISUAL_REPORT.md`, `V3_AUDIT.md`: no open critical or high defect in the program |
+| Beta release on GitHub | GO, after the owner's word | packages build and start, an update through the new page works; unsigned as before |
+| Stable release | **NO-GO** until | speech with a microphone, a Bluetooth headset, a call and sleep were tried (`MANUAL_TEST_PLAN.md` A1, A5, R4, H1-H7) |
+| Microsoft Store | **NO-GO** | `STORE_READINESS.md` |
+
+Open and known: releases carry no signature of the publisher, so a stolen GitHub account could ship any program (`UPDATE_SECURITY.md`).
+Creating the key is the owner's step, best before 3.0.0 is stable.
+
+## 2.5.0
+
 2026-12-25, version 2.5.0. GO only where the area was verified. The table for
 2.2.0 that was here is in the history of this file.
 

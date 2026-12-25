@@ -1,3 +1,31 @@
+# Test report, version 3.0.0
+
+2026-12-25, Windows 11 Pro 10.0.22631, x64, .NET SDK 11.0.100, branch `modernization/evomute-3`. One computer; output: television over HDMI;
+**no microphone and no Bluetooth headset connected.**
+
+| Test | Status | Result |
+|---|---|---|
+| Before any change (2.5.0) | PASS | 289 unit, 110 WPF, 7 integration |
+| `dotnet build EvoMute.slnx -c Release` | PASS | 0 warnings, 0 errors |
+| `dotnet format whitespace --verify-no-changes` | PASS | - |
+| Unit tests | PASS | 294 of 294 |
+| WPF tests: view models, real window outside the screen, approved pictures | PASS | 189 of 189 |
+| Integration tests with hardware | PASS | 12 passed, 1 skipped (no Bluetooth output) |
+| Crash test (`scripts/crash-test.ps1`) | PASS | 12 of 12; volume 0.500 before and after |
+| Real buttons against the real output (`scripts/ui-audio-test.ps1`) | PASS | 9 of 9: test, mute, restore, pause, killed process, leaving while muted |
+| Every page of the running program, 2 themes, 2 languages (`scripts/capture-ui.ps1`) | PASS | 40 captures, a sample looked at |
+| Scaling 100, 125, 150, 200 %, windows down to 640 x 420 | PASS | drawn at these scales; the display itself was not switched |
+| Update of an installed test copy, 2.0.0 (this code) to 3.0.0, through the new page | PASS | health check passed, settings kept; test copy removed |
+| Settings written by the released 2.5.0 read by 3.0.0 | PASS | profile, rules, accent and times unchanged |
+| Portable x64 package (`scripts/smoke-test.ps1`), packages x64 and ARM64 (`scripts/publish.ps1`) | PASS | checksums, SBOM and notices verified by the script |
+| Speech with a real microphone, Bluetooth headsets, calls, sleep, 24 hours | BLOCKED | no such device connected; `MANUAL_TEST_PLAN.md` |
+| Narrator, a real contrast theme, a display at another scale, Windows 10, ARM64 at run time | NOT RUN | - |
+| Study of the first start with 10 people | BLOCKED | needs the owner |
+
+Findings on the way: WPF draws nothing while the display sleeps, so captures were empty once; the script now keeps it on and refuses
+empty pictures. The crash test failed once because it ran without an instance name beside the installed copy, which left the volume at
+0.1 for some minutes; it was set back to 0.5 by hand and the script now sets its own name.
+
 # Test report, version 2.5.0
 
 2026-12-24, Windows 11 Pro 10.0.22631, x64, .NET SDK 11.0.100, the release commit of 2.5.0 (after `f2d5bca`).

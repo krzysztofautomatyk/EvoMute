@@ -1,5 +1,33 @@
 # Changelog
 
+## 3.0.0
+
+### Added
+
+- A new interface: dark, light and contrast themes, new icons and logo, and an overview that says in words what the automation
+  does, what it waits for and what helps when something is wrong.
+- The operating mode can be chosen on the overview: while dictating, whenever you speak, or while a Bluetooth microphone is used.
+- The first start asks when to mute and which devices to use, lets you test it, and can be skipped or run again from Settings.
+- Applications show the name their maker gave them; the filter "Protected"; a hint when the list is empty.
+- The event history shows cause and duration and can be filtered.
+- "About" opens the guide, the privacy policy, the list of changes and the form for problems in your browser.
+- Windows' "Text size" is followed, and small windows keep every page within reach.
+
+### Changed
+
+- All pages are always there. Shortcuts, diagnostics, updates and about are inside Settings; the finer settings are under
+  "Advanced settings" on the page they belong to.
+- The accent colour is EvoMute's violet unless you choose another. For the colour of Windows choose "Like Windows".
+- "Exclude" is now called "Protect the sound". Rules, profiles and settings are kept.
+- Removing the rules of several applications at once asks first.
+
+### Fixed
+
+- Leaving the program while Windows does not answer could keep it from ending, and the sound muted.
+- Sound that an earlier run left muted on a device that is not connected is now also restored when the program was closed again
+  in the meantime.
+- The diagnostic report removes user names with letters such as "ł" from the settings too.
+
 ## 2.5.0
 
 ### Added

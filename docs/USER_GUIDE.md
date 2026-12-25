@@ -4,16 +4,17 @@
 
 ## What happens and when
 
-**Automation > Mute when** decides. The same page lists the steps for your current settings.
+**Operating mode** on the overview or **Automation > Trigger** decides. "How the automation works" on the Automation page lists the
+steps for your current settings.
 
-### "I speak (speech detection)"
+### "When I speak"
 
 1. EvoMute listens to the microphone: only while another program uses it (dictation, for example) or all the time, as set by
-   "Listen only while another application uses a microphone". While the EvoMute window is open it always listens.
+   "Listen only while the microphone is in use". While the EvoMute window is open it always listens.
 2. When you start speaking, the sound is muted or lowered.
 3. When you are silent for the restore time (1200 ms by default), the sound comes back.
 
-### "the headset microphone is in use"
+### "When I use a Bluetooth microphone"
 
 1. EvoMute **does not listen** to the microphone, so Overview then shows no microphone level and no speech detection.
 2. When another program opens the microphone of a **Bluetooth headset**, the sound is muted. A wired or built-in microphone does
@@ -25,8 +26,8 @@ mode. Discord used for game voice chat counts too.
 
 ## First start
 
-EvoMute asks three things: which microphone, what happens with its sound (it stays in memory; nothing is recorded), and when to
-mute: whenever you speak, or only while another program, such as dictation, uses the microphone. You can change all of it later.
+Four steps: when to mute, which devices, a test, ready. *Skip the setup* keeps what is chosen so far. *Settings > Run the setup again*
+brings the steps back; nothing changes until you change it.
 
 ## Calls in a browser
 
@@ -36,13 +37,13 @@ call: do not mute* in the tray menu) and it does not mute while the browser reco
 
 ## Fit to my voice
 
-*Advanced settings*, then *Automation > Fit to my voice*: speak normally for 5 seconds. Sounds clearly quieter than your voice
+*Automation > Advanced settings > Fit to my voice*: speak normally for 5 seconds. Sounds clearly quieter than your voice
 are ignored from then on.
 
 ## Advanced settings
 
-*Applications*, *Profiles*, *Keyboard shortcuts*, *Diagnostics* and the sliders appear after you turn on *Advanced settings* at the
-bottom of the window.
+*Automation* and *Devices* have a card *Advanced settings* at their end with the sliders most people never need. *Keyboard
+shortcuts*, *Diagnostics*, *Updates* and *About* are at the bottom of *Settings*.
 
 ## Loudspeakers
 
@@ -51,14 +52,15 @@ feeding the microphone, stops automatic muting for two minutes and says so.
 
 ## Keyboard shortcuts
 
+*Settings > Keyboard shortcuts*: choose a line and press the keys. Backspace or *Remove* deletes a shortcut, Esc leaves it as it was.
 Ctrl+Alt with A, C, E, L, N, O, S, X or Z cannot be a shortcut: on many keyboards these type letters with AltGr.
 
 ## The meters do not move
 
-Below the microphone name, Overview gives the reason: EvoMute is off or paused, a call is going on, or the headset trigger is
-selected.
+The line below the dots says that EvoMute is not listening; *Settings > Diagnostics > Audio engine* gives the reason: EvoMute is off or
+paused, a call is going on, or the trigger is the Bluetooth microphone.
 
-## Muting modes (Audio and devices > Mode)
+## Muting modes (Devices > How to mute)
 
 | Mode | What it does |
 |---|---|
@@ -77,7 +79,7 @@ updates are shared by all profiles.
 * The built-in profiles (Default, Gaming, Work, Meetings, Streaming) have no rules of their own. Until you use one, it has the
   settings of Default. They cannot be deleted or renamed.
 * **Activate** switches now. **Use at start** chooses the profile after starting.
-* **Programs that switch on this profile** takes program names separated by commas, such as `StarCraft*, obs64` (`*` stands for
+* **Programs that activate the profile** takes program names separated by commas, such as `StarCraft*, obs64` (`*` stands for
   any text). While such a program runs the profile is switched on; when it closes, the previous one returns. A profile you choose
   by hand in the meantime stays. The field is saved when you click outside it.
 

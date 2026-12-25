@@ -10,6 +10,7 @@ public sealed partial class SettingsViewModel
     private const int LastStep = 4;
 
     private bool _tested;
+    private bool _quiet;
     private bool _returned;
 
     /// <summary>1 to 4 while the questions are shown, 0 otherwise.</summary>
@@ -114,7 +115,8 @@ public sealed partial class SettingsViewModel
     [RelayCommand]
     private void OnboardingTest()
     {
-        _tested = true;
+        (_tested, _quiet) = (true, false);
+        Set(TestText, "", v => TestText = v, nameof(TestText));
         TestMute();
     }
 
@@ -142,11 +144,13 @@ public sealed partial class SettingsViewModel
         }
 
         var quiet = status.State is EvoMuteState.Muted or EvoMuteState.ReleasePending or EvoMuteState.Restoring;
+        _quiet |= quiet;
+        var pending = status is { RestorePending: true, WaitsForApplication: false };
         var text = quiet ? Strings.Get("Onboarding.TestQuiet")
-            : status.RestorePending ? Strings.Get("Recovery.Pending")
-            : TestText.Length > 0 ? Strings.Get("Onboarding.TestBack")
+            : pending ? Strings.Get("Recovery.Pending")
+            : _quiet ? Strings.Get("Onboarding.TestBack")
             : ""; // not muted yet
-        _returned |= !quiet && text.Length > 0 && !status.RestorePending;
+        _returned |= _quiet && !quiet && !pending;
         Set(TestText, text, v => TestText = v, nameof(TestText));
     }
 }

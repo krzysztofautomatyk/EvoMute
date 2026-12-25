@@ -17,7 +17,8 @@ Everything is in `%LOCALAPPDATA%\EvoMute` on your computer.
 | File | Content | Kept |
 |---|---|---|
 | `settings.json`, `settings.before-update.json` | settings, profiles, application rules | until you delete them |
-| `icons` | program icons and your own ones | until you delete them |
+| `icons` | program icons and names, taken from the programs on this computer, and your own icons | up to 100, oldest removed; your own until you delete them |
+| `paused.txt` | identifiers of the players EvoMute paused | until they play again, at most until the next start |
 | `logs\evomute.log` | start and stop, device names, programs that use the microphone, errors; time, level and speech probability of every mute | up to about 10 MB, oldest removed |
 | `recovery.json` | device and session identifiers (they include program paths) and the levels to restore | only while audio is changed |
 | `headsets.txt` | identifiers of audio outputs that have played stereo, so that call mode is recognised; read only by EvoMute | until you delete it |
@@ -27,6 +28,8 @@ Everything is in `%LOCALAPPDATA%\EvoMute` on your computer.
 
 A diagnostic report is created only when you ask for it and is never sent. Your Windows user name and computer name are removed;
 device and application names are kept. Open the zip file before you share it.
+
+The links in *About* open in your browser; EvoMute itself loads nothing from them.
 
 **Deleting.** Uninstalling removes the program and **keeps** this folder; delete it yourself.
 
@@ -40,13 +43,14 @@ opublikowanych paczkach (kompilacja zrobiona samodzielnie go nie ma). Pyta wtedy
 jeśli tak wybierzesz. Jak przy każdym pobieraniu GitHub widzi Twój adres IP i program, który pyta; EvoMute nie dodaje żadnych
 danych o Tobie, ustawieniach ani dźwięku. Aktualizacje można ustawić na „Tylko na moje żądanie” albo wyłączyć.
 
-Wszystko leży w `%LOCALAPPDATA%\EvoMute` na Twoim komputerze: ustawienia, profile i reguły (`settings.json`), ikony, logi (do ok.
+Wszystko leży w `%LOCALAPPDATA%\EvoMute` na Twoim komputerze: ustawienia, profile i reguły (`settings.json`), ikony i nazwy programów z tego komputera, identyfikatory wstrzymanych odtwarzaczy (`paused.txt`, do ich
+wznowienia), logi (do ok.
 10 MB: uruchomienia, nazwy urządzeń i programów używających mikrofonu, błędy oraz czas, poziom i prawdopodobieństwo mowy każdego
 wyciszenia), dane do przywrócenia dźwięku (`recovery.json`, tylko gdy dźwięk jest zmieniony), `headsets.txt` (identyfikatory
 wyjść, które grały w stereo, żeby rozpoznać tryb rozmowy), stan aktualizacji i do dwóch poprzednich paczek (`update.json`,
 `rollback`) oraz dodane tłumaczenia.
 
 Raport diagnostyczny powstaje tylko na żądanie i nie jest nigdzie wysyłany. Nazwa użytkownika i komputera są z niego usuwane,
-nazwy urządzeń i programów zostają.
+nazwy urządzeń i programów zostają. Odnośniki w *O programie* otwiera Twoja przeglądarka; EvoMute niczego z nich nie pobiera.
 
 **Usuwanie.** Odinstalowanie usuwa program, ale **zostawia** ten folder; usuń go sam.

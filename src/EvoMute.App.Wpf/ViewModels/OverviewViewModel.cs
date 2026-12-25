@@ -20,6 +20,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     private bool _connected;
     private volatile OutputState _measured = new(true, false, 1);
     private int _measuring;
+    private int _muteChanges;
+    private bool _wasMuting;
     private long _soundReturned = long.MinValue / 2;
 
     /// <summary>What Windows says about the output now, whoever changed it.</summary>
@@ -190,10 +192,6 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         var current = _settings.Current;
         Hero = Hero.Of(status, current, _microphones.Count > 0);
         CanAct = Hero.Action != HeroAction.Test || (!status.Paused && status.SuspendedBy is null);
-        if (Tick % 10 == 0)
-        {
-            MeasureOutput(current.OutputDeviceId);
-        }
 
         Microphone = status.Microphone?.Name ?? NameOf(_microphones, current.MicrophoneDeviceId);
         MicrophoneState = Strings.Get(
@@ -219,6 +217,19 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         WaveNote = Strings.Get(note.Length > 0 ? "Wave.Silent" : current.OnlyWhenMicrophoneInUse ? "Wave.Preview" : "Wave.Live");
 
         var muting = status.State is EvoMuteState.Muted or EvoMuteState.ReleasePending or EvoMuteState.Restoring;
+        if (muting != _wasMuting)
+        {
+            // What was seen while EvoMute changed the sound says nothing about what the user did.
+            _wasMuting = muting;
+            Interlocked.Increment(ref _muteChanges);
+            _measured = new(true, false, 1);
+        }
+
+        if (!muting && Tick % 10 == 0)
+        {
+            MeasureOutput(current.OutputDeviceId);
+        }
+
         var pending = status is { RestorePending: true, WaitsForApplication: false };
         if (IsMuting && !muting && !pending)
         {
@@ -227,7 +238,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
 
         var output = _measured;
         var missing = status.Problem == StatusProblem.NoOutput || !output.Exists;
-        IsMuting = (muting && !missing) || pending;
+        IsMuting = muting || pending; // also without an output: a mute by hand holds until it is taken back
         MutedText = muting && status.MutedApplications == 0
             ? Strings.Get("Overview.WholeOutput")
             : status.MutedApplications.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -299,17 +310,23 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var changes = Volatile.Read(ref _muteChanges);
         _ = Task.Run(() =>
         {
             try
             {
                 var targets = _sound.OpenTargets(device);
-                _measured = targets.Count == 0
-                    ? new(false, false, 0)
+                var found = targets.Count == 0
+                    ? new OutputState(false, false, 0)
                     : new(true, targets.All(t => t.Muted), targets.Max(t => t.Volume));
                 foreach (var target in targets)
                 {
                     target.Dispose();
+                }
+
+                if (changes == Volatile.Read(ref _muteChanges))
+                {
+                    _measured = found;
                 }
             }
             catch (System.Runtime.InteropServices.COMException)

@@ -33,6 +33,9 @@ public sealed class Waveform : FrameworkElement
         nameof(Fill), typeof(Brush), typeof(Waveform),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>"Animation effects" of Windows; tests answer for themselves.</summary>
+    internal static Func<bool> Moves { get; set; } = () => SystemParameters.ClientAreaAnimation;
+
     private readonly double[] _levels = new double[Bars];
 
     /// <summary>0..1.</summary>
@@ -110,7 +113,7 @@ public sealed class Waveform : FrameworkElement
             return;
         }
 
-        if (SystemParameters.ClientAreaAnimation)
+        if (Moves())
         {
             Array.Copy(wave._levels, 1, wave._levels, 0, Bars - 1);
             wave._levels[^1] = wave.Level;

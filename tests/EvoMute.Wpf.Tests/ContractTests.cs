@@ -269,6 +269,65 @@ public sealed class ContractTests
     }
 
     [Fact]
+    public void Without_animations_the_level_stands_still_in_the_middle()
+    {
+        using var h = Scenes.Create(AppTheme.Dark, "en");
+        h.Controller.Report(s => s with { Level = 0.03f }); // about half of the scale
+        Ui.Show(h, (window, model) =>
+        {
+            Waveform.Moves = () => false;
+            try
+            {
+                model.Overview.Refresh();
+                Ui.Settle();
+                var first = Ui.Find<Waveform>(window).Single().Levels.ToList();
+                model.Overview.Refresh();
+                Ui.Settle();
+
+                Assert.Equal(first, Ui.Find<Waveform>(window).Single().Levels);
+                Assert.Equal((0, 0.5, 0), (first[0], first[Waveform.Bars / 2], first[^1]));
+            }
+            finally
+            {
+                Waveform.Moves = () => true;
+            }
+        });
+    }
+
+    [Fact]
+    public void Esc_ends_the_recording_of_a_shortcut_and_changes_nothing()
+    {
+        using var h = Scenes.Create(AppTheme.Dark, "en");
+        Ui.Show(h, (window, model) =>
+        {
+            model.Show(Section.Shortcuts);
+            Ui.Settle();
+            var box = Ui.Find<System.Windows.Controls.TextBox>(window).First(b => b.IsVisible && b.Tag is ShortcutAction.Toggle);
+            var row = (ShortcutRow)box.DataContext;
+            bool Press(System.Windows.Input.Key key)
+            {
+                var e = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, key)
+                {
+                    RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent,
+                };
+                box.RaiseEvent(e);
+                return e.Handled;
+            }
+
+            row.Recording = true;
+            Assert.True(Press(System.Windows.Input.Key.Escape)); // the window stays open
+            Assert.False(row.Recording);
+            Press(System.Windows.Input.Key.Back);
+            Assert.Equal("Ctrl+Alt+M", row.Keys);
+
+            Press(System.Windows.Input.Key.Enter);
+            Assert.True(row.Recording);
+            Press(System.Windows.Input.Key.Back);
+            Assert.Equal("", row.Keys);
+        });
+    }
+
+    [Fact]
     public void Dialogs_put_the_focus_on_the_answer_that_changes_nothing()
     {
         Ui.Run(() =>

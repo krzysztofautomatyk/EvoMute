@@ -29,8 +29,9 @@ internal static class HangRecovery
         return new System.Threading.Timer(
             _ =>
             {
-                // A stopped coordinator is silent for good, e.g. while an open dialog still holds up the exit.
-                if (!Debugger.IsAttached && !coordinator.HasStopped && Interlocked.Exchange(ref busy, 1) == 0)
+                // A stopped coordinator is silent for good, e.g. while an open dialog still holds up the exit. One that hangs
+                // while it stops is ended by EndStuck, which does not start the program again.
+                if (!Debugger.IsAttached && !coordinator.HasStopped && !coordinator.IsStuck && Interlocked.Exchange(ref busy, 1) == 0)
                 {
                     monitor.Check();
                     Interlocked.Exchange(ref busy, 0);

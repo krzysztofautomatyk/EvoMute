@@ -178,9 +178,20 @@ internal sealed class SettingsWindows : IDisposable
     // Theme, accent or High Contrast changed in Windows. Raised on a thread of its own.
     private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (e.Category is UserPreferenceCategory.Accessibility or UserPreferenceCategory.General or UserPreferenceCategory.Color)
+        if (e.Category == UserPreferenceCategory.Accessibility)
         {
             _ui.Post(() => Apply(_settings.Current));
+        }
+        else if (_loaded && e.Category is (UserPreferenceCategory.General or UserPreferenceCategory.Color))
+        {
+            // Programs send "General" for many reasons; without a window there is nothing to colour.
+            _ui.Post(() =>
+            {
+                if (_window is not null)
+                {
+                    ApplyToWindows(_settings.Current);
+                }
+            });
         }
     }
 

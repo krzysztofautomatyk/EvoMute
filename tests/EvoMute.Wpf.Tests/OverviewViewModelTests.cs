@@ -102,6 +102,26 @@ public sealed class OverviewViewModelTests
         Assert.Equal((Strings.Get("Overview.SoundMissing"), Strings.Get("Overview.SoundChoose")), After());
     }
 
+    [Fact]
+    public void Its_own_mute_is_never_blamed_on_somebody_else()
+    {
+        using var h = new Harness();
+        var outputs = new MeasuredOutputs { Targets = [(true, 0.5f)] }; // muted by EvoMute, as Windows reports it
+        using var model = new OverviewViewModel(h.Controller, h.Settings, h.Devices, h.Tray, h.Actions, outputs);
+        h.Controller.Report(s => s with { State = EvoMuteState.Muted });
+        for (var i = 0; i < 25; i++)
+        {
+            model.Refresh();
+            Thread.Sleep(2);
+        }
+
+        outputs.Targets = [(false, 0.5f)];
+        h.Controller.Report(s => s with { State = EvoMuteState.Listening });
+        model.Refresh();
+
+        Assert.Equal(("Playing", "Normal volume"), (model.SoundState, model.SoundDetail));
+    }
+
     private sealed class MeasuredOutputs : IAudioOutputs
     {
         public event Action? SessionCreated { add { } remove { } }
