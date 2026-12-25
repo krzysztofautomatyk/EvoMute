@@ -22,7 +22,12 @@
 | Latency (`EvoMute.Bench latency 5`) | PASS | replayed speech, 8 utterances: onset to muted p50 122 ms, p95 180 ms; end to unmuted p50 1251 ms (release 1200 ms); without opening the microphone |
 | Browser question, calibration, microphone following, loudspeaker break with real devices | NOT VERIFIED | simulated devices only |
 | Restart after a hang, with a real hang | NOT VERIFIED | simulated only |
-| Release signing with the owner's key; `setup-runner.ps1 -ForOneRelease`; the changed workflows | NOT VERIFIED | signing was tried with a throwaway key |
+| CI on GitHub for the release commit | PASS | hosted runner: format, build, tests, audit, packages, start of the packaged program; secret scan |
+| Release on the local runner (`setup-runner.ps1 -ForOneRelease`), job `build` | PASS | tests, packages, start of the packaged program; the runner and `RUNNER` were gone afterwards |
+| Release on the local runner, job `draft` | FAIL, fixed afterwards | several files sent together over about 0.4 MB/s; HTTP 408 after 25 minutes, 4 of 16 files arrived. The other 12 were sent one at a time from the same build. The workflow now does that itself; this change has not run yet |
+| Release assets on GitHub against the built files | PASS | 16 of 16 same size and SHA-256; `verify-release` passed on GitHub after publishing |
+| Update of an installed copy from GitHub, 2.4.2 to 2.5.0 | PASS | with the program's own buttons; recorded as installed, "passed the check after updating", autostart unchanged; one computer |
+| Release signing with the owner's key | NOT VERIFIED | tried with a throwaway key; no release is signed |
 | Bluetooth headsets, calls, games, sleep, sign-out, 24 hours, Windows 10 | NOT VERIFIED | - |
 
 # Test report, version 2.2.0, final audit
