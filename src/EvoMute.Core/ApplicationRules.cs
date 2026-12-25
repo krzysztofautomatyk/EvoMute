@@ -85,12 +85,28 @@ public static class ApplicationRules
             _ => false,
         });
 
-    public static bool Matches(string pattern, string application) => IsPattern(pattern)
-        ? Regex.IsMatch(
-            application,
-            "^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
-        : pattern.Equals(application, StringComparison.OrdinalIgnoreCase);
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(200);
+
+    public static bool Matches(string pattern, string application)
+    {
+        if (!IsPattern(pattern))
+        {
+            return pattern.Equals(application, StringComparison.OrdinalIgnoreCase);
+        }
+
+        try
+        {
+            return Regex.IsMatch(
+                application,
+                "^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                MatchTimeout);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Accepts what a user types or picks: a name, a file name or a full path.</summary>
     public static string CleanName(string? text)

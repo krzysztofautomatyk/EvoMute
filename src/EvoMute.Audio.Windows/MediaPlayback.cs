@@ -19,11 +19,12 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
     private static readonly TimeSpan MaxJournalAge = TimeSpan.FromMinutes(10);
 
     /// <summary>A player told to play reports "paused" for a moment longer.</summary>
-    private static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(500);
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(1);
 
     private Manager? _manager;
+    private readonly List<GlobalSystemMediaTransportControlsSession> _pausedSessions = [];
     private string[] _resumed = [];
     private DateTime _resumedAt;
 
@@ -35,7 +36,8 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
             var settling = DateTime.UtcNow - _resumedAt < SettleTime ? _resumed : [];
             var targets = Sessions()
                 .Where(s => include(MediaApplications.Name(s.SourceAppUserModelId))
-                    && (s.GetPlaybackInfo().PlaybackStatus == Status.Playing || settling.Contains(s.SourceAppUserModelId)))
+                    && (s.GetPlaybackInfo().PlaybackStatus == Status.Playing
+                        || (_pausedSessions.Count == 0 && settling.Contains(s.SourceAppUserModelId))))
                 .ToList();
             if (targets.Count == 0)
             {
@@ -54,6 +56,10 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
                     {
                         refused.Add(session.SourceAppUserModelId);
                     }
+                    else if (!_pausedSessions.Any(p => ReferenceEquals(p, session)))
+                    {
+                        _pausedSessions.Add(session);
+                    }
                 }
                 catch (Exception e)
                 {
@@ -67,13 +73,18 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
                 var kept = journal.Union(targets.Select(s => s.SourceAppUserModelId)).Except(refused.Except(journal)).ToArray();
                 if (kept.Length == 0)
                 {
-                    File.Delete(journalPath);
+                    AtomicFile.Delete(journalPath);
                 }
                 else
                 {
                     AtomicFile.Write(journalPath, Encoding.UTF8.GetBytes(string.Join('\n', kept)));
                 }
             }
+        }
+        catch (System.Runtime.InteropServices.COMException e)
+        {
+            _manager = null;
+            logger.LogWarning(e, "Playback could not be paused");
         }
         catch (Exception e)
         {
@@ -88,34 +99,51 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
             var journal = ReadJournal();
             if (journal.Length == 0)
             {
+                _pausedSessions.Clear();
                 return;
             }
 
             var failed = new List<string>();
+            var failedSessions = new List<GlobalSystemMediaTransportControlsSession>();
             var resumed = new List<string>();
 
-            foreach (var session in Sessions().Where(s => journal.Contains(s.SourceAppUserModelId)))
+            var candidates = _pausedSessions.Count > 0
+                ? _pausedSessions.ToList()
+                : Sessions().Where(s => journal.Contains(s.SourceAppUserModelId)).ToList();
+
+            foreach (var session in candidates)
             {
                 try
                 {
                     // Only what is still paused: a player the user stopped or started again is left alone.
                     if (session.GetPlaybackInfo().PlaybackStatus == Status.Paused)
                     {
-                        (Run(session.TryPlayAsync()) ? resumed : failed).Add(session.SourceAppUserModelId);
+                        if (Run(session.TryPlayAsync()))
+                        {
+                            resumed.Add(session.SourceAppUserModelId);
+                        }
+                        else
+                        {
+                            failed.Add(session.SourceAppUserModelId);
+                            failedSessions.Add(session);
+                        }
                     }
                 }
                 catch (Exception e)
                 {
                     logger.LogWarning(e, "A player could not be resumed");
                     failed.Add(session.SourceAppUserModelId);
+                    failedSessions.Add(session);
                 }
             }
 
+            _pausedSessions.Clear();
+            _pausedSessions.AddRange(failedSessions);
             _resumed = [.. resumed];
             _resumedAt = DateTime.UtcNow;
             if (failed.Count == 0)
             {
-                File.Delete(journalPath);
+                AtomicFile.Delete(journalPath);
                 return;
             }
 
@@ -123,6 +151,11 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
             var written = File.GetLastWriteTimeUtc(journalPath);
             AtomicFile.Write(journalPath, Encoding.UTF8.GetBytes(string.Join('\n', failed)));
             File.SetLastWriteTimeUtc(journalPath, written);
+        }
+        catch (System.Runtime.InteropServices.COMException e)
+        {
+            _manager = null;
+            logger.LogWarning(e, "Playback could not be resumed; the journal is kept for a later attempt");
         }
         catch (Exception e)
         {
@@ -139,7 +172,7 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
 
         if (DateTime.UtcNow - File.GetLastWriteTimeUtc(journalPath) > MaxJournalAge)
         {
-            File.Delete(journalPath);
+            AtomicFile.Delete(journalPath);
             return [];
         }
 
@@ -148,13 +181,39 @@ public sealed class MediaPlayback(string journalPath, ILogger<MediaPlayback> log
 
     private IReadOnlyList<GlobalSystemMediaTransportControlsSession> Sessions()
     {
-        _manager ??= Run(Manager.RequestAsync());
-        return _manager.GetSessions();
+        try
+        {
+            _manager ??= Run(Manager.RequestAsync());
+            return _manager.GetSessions();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            _manager = null;
+            throw;
+        }
     }
 
     private static T Run<T>(IAsyncOperation<T> operation)
     {
-        var task = operation.AsTask();
-        return task.Wait(Timeout) ? task.Result : throw new TimeoutException("Windows media controls did not answer");
+        // Avoid blocking an STA thread (e.g. Watchdog / --restore) on a WinRT async operation.
+        var task = Thread.CurrentThread.GetApartmentState() == ApartmentState.STA
+            ? Task.Run(() => operation.AsTask())
+            : operation.AsTask();
+        if (task.Wait(Timeout))
+        {
+            return task.Result;
+        }
+
+        try
+        {
+            operation.Cancel();
+        }
+        catch
+        {
+            // Best-effort cancellation.
+        }
+
+        _ = task.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        throw new TimeoutException("Windows media controls did not answer");
     }
 }

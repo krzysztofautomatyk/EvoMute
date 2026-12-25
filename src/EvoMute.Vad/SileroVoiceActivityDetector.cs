@@ -9,13 +9,13 @@ public sealed class SileroVoiceActivityDetector : IVoiceActivityDetector
     /// <summary>The model expects the tail of the previous frame in front of each frame.</summary>
     private const int ContextSamples = 64;
 
-    private readonly InferenceSession _session;
+    private readonly InferenceSession? _session;
     private readonly RunOptions _runOptions = new();
     private readonly float[] _input = new float[ContextSamples + AudioFormat.FrameSamples];
     private readonly float[] _state = new float[2 * 1 * 128];
-    private readonly OrtValue _inputValue;
-    private readonly OrtValue _stateValue;
-    private readonly OrtValue _rateValue;
+    private readonly OrtValue? _inputValue;
+    private readonly OrtValue? _stateValue;
+    private readonly OrtValue? _rateValue;
     private readonly string[] _inputNames;
     private readonly OrtValue[] _inputs;
     private readonly string[] _outputNames;
@@ -25,24 +25,32 @@ public sealed class SileroVoiceActivityDetector : IVoiceActivityDetector
         // The Windows build can emit local ETW trace events; opt out before anything runs.
         OrtEnv.Instance().DisableTelemetryEvents();
 
-        using var options = new SessionOptions
+        try
         {
-            IntraOpNumThreads = 1,
-            InterOpNumThreads = 1,
-            ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
-            EnableCpuMemArena = false,
-            EnableMemoryPattern = false,
-        };
-        options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
-        _session = new InferenceSession(LoadModel(), options);
+            using var options = new SessionOptions
+            {
+                IntraOpNumThreads = 1,
+                InterOpNumThreads = 1,
+                ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
+                EnableCpuMemArena = false,
+                EnableMemoryPattern = false,
+            };
+            options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
+            _session = new InferenceSession(LoadModel(), options);
 
-        _inputValue = OrtValue.CreateTensorValueFromMemory(_input, [1, _input.Length]);
-        _stateValue = OrtValue.CreateTensorValueFromMemory(_state, [2, 1, 128]);
-        _rateValue = OrtValue.CreateTensorValueFromMemory(new long[] { AudioFormat.SampleRate }, []);
-        var byName = new Dictionary<string, OrtValue> { ["input"] = _inputValue, ["state"] = _stateValue, ["sr"] = _rateValue };
-        _inputNames = [.. _session.InputMetadata.Keys];
-        _inputs = [.. _inputNames.Select(n => byName[n])];
-        _outputNames = ["output", "stateN"];
+            _inputValue = OrtValue.CreateTensorValueFromMemory(_input, [1, _input.Length]);
+            _stateValue = OrtValue.CreateTensorValueFromMemory(_state, [2, 1, 128]);
+            _rateValue = OrtValue.CreateTensorValueFromMemory(new long[] { AudioFormat.SampleRate }, []);
+            var byName = new Dictionary<string, OrtValue> { ["input"] = _inputValue, ["state"] = _stateValue, ["sr"] = _rateValue };
+            _inputNames = [.. _session.InputMetadata.Keys];
+            _inputs = [.. _inputNames.Select(n => byName[n])];
+            _outputNames = ["output", "stateN"];
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     public float Process(ReadOnlySpan<float> frame)
@@ -52,11 +60,24 @@ public sealed class SileroVoiceActivityDetector : IVoiceActivityDetector
             throw new ArgumentException($"Expected {AudioFormat.FrameSamples} samples.", nameof(frame));
         }
 
-        frame.CopyTo(_input.AsSpan(ContextSamples));
-        using var results = _session.Run(_runOptions, _inputNames, _inputs, _outputNames);
+        var destination = _input.AsSpan(ContextSamples);
+        for (var i = 0; i < frame.Length; i++)
+        {
+            var sample = frame[i];
+            destination[i] = float.IsFinite(sample) ? sample : 0f;
+        }
+
+        using var results = _session!.Run(_runOptions, _inputNames, _inputs, _outputNames);
+        var probability = results[0].GetTensorDataAsSpan<float>()[0];
+        if (!float.IsFinite(probability))
+        {
+            Reset();
+            return 0f;
+        }
+
         results[1].GetTensorDataAsSpan<float>().CopyTo(_state);
-        frame[^ContextSamples..].CopyTo(_input);
-        return results[0].GetTensorDataAsSpan<float>()[0];
+        destination[^ContextSamples..].CopyTo(_input);
+        return probability;
     }
 
     public void Reset()
@@ -67,11 +88,11 @@ public sealed class SileroVoiceActivityDetector : IVoiceActivityDetector
 
     public void Dispose()
     {
-        _inputValue.Dispose();
-        _stateValue.Dispose();
-        _rateValue.Dispose();
+        _inputValue?.Dispose();
+        _stateValue?.Dispose();
+        _rateValue?.Dispose();
         _runOptions.Dispose();
-        _session.Dispose();
+        _session?.Dispose();
     }
 
     private static byte[] LoadModel()

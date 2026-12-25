@@ -161,7 +161,8 @@ public sealed class ApplicationCoordinator : IDisposable
     private IReadOnlyCollection<MicrophoneUser> _users = [];
     private MuteReason _publishedReason;
     private bool _publishedInCall;
-    private bool _stopping;
+    private volatile bool _stopping;
+    private int _disposed;
     private bool _voiced;
     private float _level;
     private float _probability;
@@ -186,6 +187,10 @@ public sealed class ApplicationCoordinator : IDisposable
     private volatile bool _keepListening;
     private readonly Queue<(float Probability, float Db)> _history = new();
     private MuteEvent? _currentMute;
+    private long _currentMuteTimestamp;
+    private int _samplesDropped;
+    private int _settleBackoffSeconds = 1;
+    private bool _restoringAfterSpeech;
     private IReadOnlyList<MuteEvent> _recentMutes = [];
     private int _summaryFrames;
     private int _summaryIgnored;
@@ -306,10 +311,10 @@ public sealed class ApplicationCoordinator : IDisposable
     public long Heartbeat => Interlocked.Read(ref _heartbeat);
 
     /// <summary>Shut down properly: no more rounds are to be expected.</summary>
-    public bool HasStopped => _queue.IsAddingCompleted && !_worker.IsAlive;
+    public bool HasStopped => Volatile.Read(ref _disposed) != 0 && !_worker.IsAlive;
 
     /// <summary>Told to stop, but its thread is still in a call that does not return.</summary>
-    public bool IsStuck => _queue.IsAddingCompleted && _worker.IsAlive;
+    public bool IsStuck => Volatile.Read(ref _disposed) != 0 && _worker.IsAlive;
 
     /// <summary>Latest snapshot, including the live microphone level.</summary>
     public CoordinatorStatus Status => _status;
@@ -383,7 +388,11 @@ public sealed class ApplicationCoordinator : IDisposable
     public void Suspend(SuspendReason reason)
     {
         var done = new ManualResetEventSlim(); // not disposed: the worker may signal it after the timeout
-        Post(() => SuspendNow(reason, done.Set));
+        if (!Post(() => SuspendNow(reason, done.Set)))
+        {
+            return;
+        }
+
         done.Wait(TimeSpan.FromSeconds(2));
     }
 
@@ -392,10 +401,15 @@ public sealed class ApplicationCoordinator : IDisposable
         _logger.LogInformation("Suspending: {Reason}", reason);
         _suspendReasons |= reason;
         _callMode = false;
-        Execute(_machine.Disable());
-        _volume.RestoreNow(); // before the microphone, whose driver may hang
-        restored?.Invoke();
+        var command = _machine.Disable();
+        _volume.RestoreNow(); // first: even if the microphone driver hangs, audio is already back
         StopCapture();
+        restored?.Invoke();
+        if (command == MuteCommand.RestoreNow)
+        {
+            EndEvent("interrupted");
+            TryResumeMedia();
+        }
     }
 
     /// <summary>
@@ -408,11 +422,15 @@ public sealed class ApplicationCoordinator : IDisposable
     public async Task<bool> PrepareForUpdateAsync()
     {
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Post(() =>
+        if (!Post(() =>
         {
             SuspendNow(SuspendReason.Update);
             done.SetResult(!_volume.BlocksInstallation);
-        });
+        }))
+        {
+            return false;
+        }
+
         try
         {
             return await done.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
@@ -450,9 +468,17 @@ public sealed class ApplicationCoordinator : IDisposable
         var names = _running is not null && (suspends || _settings.Profiles.Any(p => p.Applications.Count > 0))
             ? _running.GetNames()
             : [];
-        if (_profiles.Next(_settings, names) is { } profile)
+        if ((_suspendReasons & (SuspendReason.Sleep | SuspendReason.SessionEnding | SuspendReason.Update)) == 0
+            && _profiles.Next(_settings, names) is { } profile)
         {
-            ProfileRequested?.Invoke(profile);
+            try
+            {
+                ProfileRequested?.Invoke(profile);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "Profile switch subscriber failed");
+            }
         }
 
         var found = !suspends ? null : names
@@ -479,7 +505,7 @@ public sealed class ApplicationCoordinator : IDisposable
 
     public void Dispose()
     {
-        if (_queue.IsAddingCompleted)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
@@ -487,8 +513,25 @@ public sealed class ApplicationCoordinator : IDisposable
         _settingsService.Changed -= OnSettingsChanged;
         _devices.DevicesChanged -= OnDevicesChanged;
         _outputs.SessionCreated -= OnSessionCreated;
-        Post(() => _stopping = true);
-        _queue.CompleteAdding();
+        _stopping = true;
+        try
+        {
+            _queue.Add(static () => { });
+        }
+        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException)
+        {
+            // Already completing/disposed.
+        }
+
+        try
+        {
+            _queue.CompleteAdding();
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
         if (_worker.IsAlive && !_worker.Join(TimeSpan.FromSeconds(5)))
         {
             _logger.LogError("The worker thread did not stop in time");
@@ -496,21 +539,41 @@ public sealed class ApplicationCoordinator : IDisposable
 
         _capture.SamplesAvailable -= OnSamples;
         _capture.Failed -= OnCaptureFailed;
+        if (!_worker.IsAlive)
+        {
+            _queue.Dispose();
+        }
     }
 
     private void OnSamples(float[] samples)
     {
-        // After a stall old audio is worthless: drop it instead of reacting late.
-        if (_queue.Count < MaxQueuedMessages)
+        if (Volatile.Read(ref _disposed) != 0)
         {
-            var generation = Volatile.Read(ref _generation);
-            Post(() =>
+            return;
+        }
+
+        // After a stall old audio is worthless: drop it instead of reacting late.
+        try
+        {
+            if (_queue.Count < MaxQueuedMessages)
             {
-                if (generation == _generation)
+                var generation = Volatile.Read(ref _generation);
+                Post(() =>
                 {
-                    ProcessSamples(samples);
-                }
-            });
+                    if (generation == _generation)
+                    {
+                        ProcessSamples(samples);
+                    }
+                });
+            }
+            else
+            {
+                Interlocked.Exchange(ref _samplesDropped, 1);
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // Coordinator disposed concurrently with a late capture callback.
         }
     }
 
@@ -532,6 +595,8 @@ public sealed class ApplicationCoordinator : IDisposable
     {
         _loop.Reset();
         _refused = null;
+        _settleBackoffSeconds = 1;
+        _nextSettle = 0;
         // Bluetooth headsets raise bursts of events. After a failure they must not become bursts of attempts.
         if (_failures == 0 || Time.GetElapsedTime(_lastAttempt) > TimeSpan.FromSeconds(1))
         {
@@ -548,6 +613,8 @@ public sealed class ApplicationCoordinator : IDisposable
 
     private void OnSessionCreated() => Post(() =>
     {
+        _settleBackoffSeconds = 1;
+        _nextSettle = 0;
         SettlePending();
         _volume.Refresh();
     });
@@ -557,12 +624,17 @@ public sealed class ApplicationCoordinator : IDisposable
     /// <returns>False while shutting down; late device notifications are irrelevant then.</returns>
     private bool Post(Action action)
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return false;
+        }
+
         try
         {
             _queue.Add(action);
             return true;
         }
-        catch (InvalidOperationException)
+        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException)
         {
             return false;
         }
@@ -577,7 +649,8 @@ public sealed class ApplicationCoordinator : IDisposable
             try
             {
                 // While it waits for a dictation there is no audio that wakes this thread, so it looks more often.
-                var tick = _capturing ? TickInterval : FastTickInterval;
+                var idle = !_capturing && (!_settings.Enabled || IsSuspended);
+                var tick = idle ? TimeSpan.FromSeconds(2) : _capturing ? TickInterval : FastTickInterval;
                 var wait = _machine.State == EvoMuteState.Restoring ? FadeInterval : tick;
                 if (_queue.TryTake(out var action, wait))
                 {
@@ -586,6 +659,12 @@ public sealed class ApplicationCoordinator : IDisposable
 
                 if (_machine.State == EvoMuteState.Restoring && _volume.StepRestore())
                 {
+                    if (_restoringAfterSpeech)
+                    {
+                        _restoringAfterSpeech = false;
+                        _loop.Restored(Now);
+                    }
+
                     Execute(_machine.RestoreCompleted());
                 }
 
@@ -594,19 +673,40 @@ public sealed class ApplicationCoordinator : IDisposable
                     nextTick = After(tick);
                     Tick();
                 }
+
+                Publish();
             }
             catch (Exception e)
             {
                 HandleFault(e);
+                try
+                {
+                    Publish();
+                }
+                catch (Exception publishError)
+                {
+                    _logger.LogError(publishError, "Status subscriber failed");
+                }
             }
-
-            Publish();
         }
 
         _calibrated?.TrySetResult(null);
         EndEvent("EvoMute closes");
         _volume.RestoreNow();
+        TryResumeMedia();
         StopCapture();
+    }
+
+    private void TryResumeMedia()
+    {
+        try
+        {
+            _media?.Resume();
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Media playback could not be resumed");
+        }
     }
 
     private void Tick()
@@ -627,8 +727,8 @@ public sealed class ApplicationCoordinator : IDisposable
         _volume.Refresh();
         if (now >= _nextSettle)
         {
-            _nextSettle = After(SettleInterval);
             SettlePending();
+            _nextSettle = After(TimeSpan.FromSeconds(_settleBackoffSeconds));
         }
 
         if (now >= _nextSummary)
@@ -659,6 +759,12 @@ public sealed class ApplicationCoordinator : IDisposable
             return;
         }
 
+        if (Interlocked.Exchange(ref _samplesDropped, 0) != 0)
+        {
+            _frameFill = 0;
+            _detector.Reset();
+        }
+
         _lastSamples = Time.GetTimestamp();
         _receivedSamples = true;
         _failures = 0;
@@ -679,13 +785,21 @@ public sealed class ApplicationCoordinator : IDisposable
     private void ProcessFrame()
     {
         var sum = 0f;
-        foreach (var sample in _frame)
+        for (var i = 0; i < _frame.Length; i++)
         {
+            var sample = _frame[i];
+            if (!float.IsFinite(sample))
+            {
+                sample = 0f;
+                _frame[i] = 0f;
+            }
+
             sum += sample * sample;
         }
 
         _level = MathF.Sqrt(sum / _frame.Length);
-        _probability = _detector.Process(_frame);
+        var probability = _detector.Process(_frame);
+        _probability = float.IsFinite(probability) ? probability : 0f;
         var db = SpeechGate.ToDb(_level);
         _voiced = db >= _settings.MinimumLevelDb && SpeechGate.IsVoiced(_probability, _settings.VoiceSensitivity, _voiced);
         if (_probability >= SpeechGate.Threshold(_settings.VoiceSensitivity))
@@ -729,11 +843,21 @@ public sealed class ApplicationCoordinator : IDisposable
                 _media?.Resume();
                 if (afterSpeech)
                 {
-                    _loop.Restored(Now);
+                    if (_machine.State == EvoMuteState.Restoring && _volume.HasPending)
+                    {
+                        _restoringAfterSpeech = true;
+                        _loop.Restored(Now);
+                    }
+                    else
+                    {
+                        _restoringAfterSpeech = false;
+                        _loop.Restored(Now);
+                    }
                 }
 
                 break;
             case MuteCommand.RestoreNow:
+                _restoringAfterSpeech = false;
                 EndEvent("interrupted");
                 _volume.RestoreNow();
                 _media?.Resume();
@@ -754,7 +878,14 @@ public sealed class ApplicationCoordinator : IDisposable
 
         _browserAsked = true;
         _browserAskedAt = Time.GetTimestamp();
-        BrowserCallSuspected?.Invoke(_browser);
+        try
+        {
+            BrowserCallSuspected?.Invoke(_browser);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "Browser call prompt subscriber failed");
+        }
     }
 
     // Only loudspeakers can feed the microphone, so headphones are never paused.
@@ -766,8 +897,17 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         var chosen = _settings.OutputDeviceId;
-        var loudspeaker = _devices.GetOutputs()
-            .Any(o => o.IsLoudspeaker && (chosen == AppSettings.DefaultDevice ? o.IsDefault : o.Id == chosen));
+        bool loudspeaker;
+        try
+        {
+            loudspeaker = _devices.GetOutputs()
+                .Any(o => o.IsLoudspeaker && (chosen == AppSettings.DefaultDevice ? o.IsDefault : o.Id == chosen));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return;
+        }
+
         if (!loudspeaker)
         {
             _loop.Reset();
@@ -782,14 +922,24 @@ public sealed class ApplicationCoordinator : IDisposable
     {
         if (_settings.PauseMedia)
         {
-            // The same applications the mute applies to.
-            _media?.Pause(name => ApplicationRules.Change(_settings.Rules, name, _settings.MuteMode, _settings.MutedVolumePercent) is not null);
+            var firefoxRule = ApplicationRules.Find(_settings.Rules, "firefox");
+            var skipFirefoxHash = firefoxRule?.Policy is RulePolicy.Exclude or RulePolicy.Suspend;
+            // The same applications the mute applies to; avoid pausing Firefox when it reports a hash AUMID.
+            _media?.Pause(name =>
+                !(skipFirefoxHash && MediaApplications.IsOpaqueHash(name))
+                && ApplicationRules.Change(_settings.Rules, name, _settings.MuteMode, _settings.MutedVolumePercent) is not null);
         }
     }
 
     private void BeginEvent()
     {
+        if (_currentMute is not null)
+        {
+            EndEvent("restarted");
+        }
+
         var strongest = _history.Count > 0 ? _history.MaxBy(h => h.Probability) : default;
+        _currentMuteTimestamp = Time.GetTimestamp();
         _currentMute = new MuteEvent(
             Time.GetLocalNow(), _machine.Reason, strongest.Probability, strongest.Db, _microphone?.Name ?? "");
         if (_machine.IsHeld)
@@ -815,7 +965,7 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         _currentMute = null;
-        var finished = mute with { Duration = Time.GetLocalNow() - mute.Start };
+        var finished = mute with { Duration = Time.GetElapsedTime(_currentMuteTimestamp) };
         _logger.LogInformation("RESTORE after {Seconds:F1} s: {Reason}", finished.Duration.Value.TotalSeconds, reason);
         _recentMutes = [.. _recentMutes.Skip(1)];
         PublishEvents(finished);
@@ -1072,24 +1222,28 @@ public sealed class ApplicationCoordinator : IDisposable
             _media?.Resume();
         }
 
-        if (_volume.IsActive && !Equivalent(MuteOptions.From(previous), MuteOptions.From(settings)))
+        if (!settings.Enabled && previous.Enabled)
         {
-            _volume.RestoreNow();
-            _volume.Mute(MuteOptions.From(settings));
+            _callMode = false;
+            Execute(_machine.Disable());
+            StopCapture();
+            UpdateCapture();
+            return;
         }
 
-        if (settings.Trigger != previous.Trigger || !settings.Enabled)
+        if (settings.Trigger != previous.Trigger)
         {
             _callMode = false;
             Execute(_machine.ReleaseHold(MuteReason.HeadsetCallMode));
         }
 
-        if (!settings.Enabled && previous.Enabled)
+        if (settings.Enabled && !IsSuspended && _volume.IsActive && !Equivalent(MuteOptions.From(previous), MuteOptions.From(settings)))
         {
-            Execute(_machine.Disable());
-            StopCapture();
+            _volume.RestoreNow();
+            _volume.Mute(MuteOptions.From(settings));
         }
-        else if (settings.Enabled && !previous.Enabled && !IsSuspended)
+
+        if (settings.Enabled && !previous.Enabled && !IsSuspended)
         {
             Execute(_machine.Enable());
         }
@@ -1156,6 +1310,7 @@ public sealed class ApplicationCoordinator : IDisposable
         }
 
         StopCapture();
+        Interlocked.Increment(ref _generation);
         try
         {
             _capture.Start(wanted.Id);
@@ -1214,6 +1369,9 @@ public sealed class ApplicationCoordinator : IDisposable
         _capturing = false;
         _capture.Stop();
         Interlocked.Increment(ref _generation); // messages of the old stream still in the queue are now void
+        Array.Clear(_frame);
+        _frameFill = 0;
+        _detector.Reset();
         _microphone = null;
         _level = 0;
         _probability = 0;
@@ -1223,14 +1381,26 @@ public sealed class ApplicationCoordinator : IDisposable
     /// <summary>A returning device or application may still carry a mute we could not undo.</summary>
     private void SettlePending()
     {
-        if (!_volume.IsActive && _volume.HasPending && _machine.State != EvoMuteState.Restoring)
+        if (!_volume.IsActive && _machine.State != EvoMuteState.Restoring)
         {
-            _volume.RestoreNow();
-            _waitsForApplication = _volume.HasPending && !_volume.BlocksInstallation;
+            if (_volume.HasPending)
+            {
+                _volume.RestoreNow();
+                _waitsForApplication = _volume.HasPending && !_volume.BlocksInstallation;
+                _settleBackoffSeconds = _volume.HasPending ? Math.Min(_settleBackoffSeconds * 2, 15) : 1;
+            }
+            else
+            {
+                _waitsForApplication = false;
+                _settleBackoffSeconds = 1;
+            }
+
+            TryResumeMedia();
         }
         else if (!_volume.HasPending)
         {
             _waitsForApplication = false;
+            _settleBackoffSeconds = 1;
         }
     }
 
@@ -1270,7 +1440,7 @@ public sealed class ApplicationCoordinator : IDisposable
         var problem = _problem != StatusProblem.None ? _problem
             : _loop.IsPaused(Now) ? StatusProblem.SpeakerLoop
             : _volume.IsActive && !_volume.HasTarget ? StatusProblem.NoOutput
-            : _machine.Reason == MuteReason.HeadsetCallMode && Time.GetLocalNow() - _currentMute?.Start > LongMuteTime ? StatusProblem.LongMute
+            : _machine.Reason == MuteReason.HeadsetCallMode && _currentMute is not null && Time.GetElapsedTime(_currentMuteTimestamp) > LongMuteTime ? StatusProblem.LongMute
             : StatusProblem.None;
         _status = new CoordinatorStatus(
             _machine.State, _machine.Reason, problem, _microphone, _level, _probability, _voiced, _settings.MuteMode, _settings.Trigger, _recentMutes, _inCall,
@@ -1302,6 +1472,13 @@ public sealed class ApplicationCoordinator : IDisposable
         _publishedRestorePending = _status.RestorePending;
         _publishedWaits = _status.WaitsForApplication;
         _publishedBrowser = _status.Browser;
-        StateChanged?.Invoke(_status);
+        try
+        {
+            StateChanged?.Invoke(_status);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "State subscriber failed");
+        }
     }
 }

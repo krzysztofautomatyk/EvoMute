@@ -133,9 +133,15 @@ public interface IMediaPlayback
 public static class MediaApplications
 {
     /// <summary>The name application rules use, from the id Windows gives a player.</summary>
-    /// <remarks>Firefox reports a hash instead of a name, so rules cannot select it.</remarks>
+    /// <remarks>Firefox reports a hash instead of a name, so rules cannot select it directly.</remarks>
     public static string Name(string appUserModelId) =>
         ApplicationRules.CleanName(appUserModelId[(appUserModelId.LastIndexOf('!') + 1)..]);
+
+    /// <summary>
+    /// True when Windows reports a bare hexadecimal installation hash instead of a process name (as Firefox does).
+    /// </summary>
+    public static bool IsOpaqueHash(string name) =>
+        name.Length >= 12 && name.All(Uri.IsHexDigit);
 }
 
 public static class KnownApplications

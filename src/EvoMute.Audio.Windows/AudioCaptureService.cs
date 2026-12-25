@@ -44,9 +44,10 @@ public sealed class AudioCaptureService : IAudioCapture
         private readonly AudioCaptureService _owner;
         private readonly IAudioClient _client;
         private readonly IAudioCaptureClient _captureClient;
-        private readonly AutoResetEvent _dataReady = new(false);
+        private readonly AutoResetEvent _dataReady;
         private readonly Thread _thread;
         private volatile bool _stopping;
+        private volatile bool _disposed;
 
         public Stream(AudioCaptureService owner, string deviceId)
         {
@@ -54,6 +55,7 @@ public sealed class AudioCaptureService : IAudioCapture
             _client = Open(deviceId);
             try
             {
+                _dataReady = new AutoResetEvent(false);
                 _captureClient = Initialize(_client, _dataReady);
                 _client.Start();
             }
@@ -61,7 +63,7 @@ public sealed class AudioCaptureService : IAudioCapture
             {
                 Com.Release(_captureClient);
                 Marshal.ReleaseComObject(_client);
-                _dataReady.Dispose();
+                _dataReady?.Dispose();
                 throw;
             }
 
@@ -104,6 +106,7 @@ public sealed class AudioCaptureService : IAudioCapture
 
         public void Dispose()
         {
+            _disposed = true;
             _stopping = true;
             _dataReady.Set();
             if (!_thread.Join(TimeSpan.FromSeconds(2)))
@@ -135,33 +138,60 @@ public sealed class AudioCaptureService : IAudioCapture
                     _dataReady.WaitOne(1000);
                     while (!_stopping && _captureClient.GetNextPacketSize() > 0)
                     {
-                        ReadPacket();
+                        if (!ReadPacket())
+                        {
+                            break;
+                        }
                     }
                 }
             }
             catch (Exception e)
             {
-                if (!_stopping)
+                if (!_stopping && !_disposed)
                 {
                     _owner.Failed?.Invoke(e);
                 }
             }
         }
 
-        private unsafe void ReadPacket()
+        private unsafe bool ReadPacket()
         {
-            _captureClient.GetBuffer(out var data, out var frames, out var flags, 0, 0);
-            var samples = new float[frames];
-            if ((flags & NativeConstants.BufferFlagsSilent) == 0)
+            var hr = _captureClient.GetBuffer(out var data, out var frames, out var flags, 0, 0);
+            if (hr == NativeConstants.AudclntSBufferEmpty)
             {
-                new ReadOnlySpan<float>((void*)data, (int)frames).CopyTo(samples);
+                return false;
             }
 
-            _captureClient.ReleaseBuffer(frames);
-            if (samples.Length > 0)
+            if (hr < 0)
+            {
+                Marshal.ThrowExceptionForHR(hr);
+            }
+
+            float[]? samples = null;
+            try
+            {
+                if (frames == 0 || frames > int.MaxValue)
+                {
+                    return false;
+                }
+
+                samples = new float[frames];
+                if ((flags & NativeConstants.BufferFlagsSilent) == 0 && data != IntPtr.Zero)
+                {
+                    new ReadOnlySpan<float>((void*)data, (int)frames).CopyTo(samples);
+                }
+            }
+            finally
+            {
+                _captureClient.ReleaseBuffer(frames);
+            }
+
+            if (!_stopping && !_disposed && samples is { Length: > 0 })
             {
                 _owner.SamplesAvailable?.Invoke(samples);
             }
+
+            return true;
         }
     }
 }

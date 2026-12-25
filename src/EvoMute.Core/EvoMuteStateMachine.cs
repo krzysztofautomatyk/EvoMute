@@ -125,6 +125,7 @@ public sealed class EvoMuteStateMachine
     public MuteCommand Hold(MuteReason reason)
     {
         var alreadyMuted = State is EvoMuteState.Muted or EvoMuteState.ReleasePending;
+        _waitForSilence = false;
         SetHold(reason, true);
         State = EvoMuteState.Muted;
         return alreadyMuted ? MuteCommand.None : MuteCommand.Mute;
@@ -165,6 +166,11 @@ public sealed class EvoMuteStateMachine
 
     private void SetHold(MuteReason reason, bool value)
     {
+        if (reason == MuteReason.Speech)
+        {
+            throw new ArgumentOutOfRangeException(nameof(reason), reason, "Speech cannot hold a mute.");
+        }
+
         if (reason == MuteReason.Manual)
         {
             _manualHold = value;
@@ -254,6 +260,7 @@ public sealed class EvoMuteStateMachine
     private MuteCommand Abort()
     {
         var command = IsHolding ? MuteCommand.RestoreNow : MuteCommand.None;
+        _waitForSilence = false;
         ClearHolds();
         Rest();
         return command;

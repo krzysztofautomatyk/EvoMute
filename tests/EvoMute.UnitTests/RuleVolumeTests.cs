@@ -196,10 +196,11 @@ public sealed class RuleVolumeTests : IDisposable
     [Fact]
     public void No_session_is_lowered_when_the_journal_cannot_be_written()
     {
-        Directory.CreateDirectory(JournalPath + ".tmp");
+        Directory.CreateDirectory(JournalPath);
         Assert.ThrowsAny<Exception>(() => _controller.Mute(DuckBrowser));
         Assert.Equal(0.8f, _browser.Volume);
         Assert.False(_music.Muted);
+        Assert.False(_controller.HasPending);
     }
 
     [Theory]

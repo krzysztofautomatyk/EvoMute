@@ -11,6 +11,7 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
     private readonly IMMDeviceEnumerator _enumerator = Com.CreateEnumerator();
     private readonly Dictionary<string, IAudioSessionManager2> _managers = [];
     private readonly SessionNotification _notification;
+    private bool _disposed;
 
     public AudioSessionManager() => _notification = new SessionNotification(() => SessionCreated?.Invoke());
 
@@ -25,23 +26,46 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
 
         // Headsets often expose a separate "communications" output next to the music one.
         var result = new List<IAudioEndpoint>();
-        foreach (var role in (ReadOnlySpan<Role>)[Role.Multimedia, Role.Console, Role.Communications])
+        try
         {
-            if (Com.GetDefault(_enumerator, DataFlow.Render, role) is not { } device)
+            foreach (var role in (ReadOnlySpan<Role>)[Role.Multimedia, Role.Console, Role.Communications])
             {
-                continue;
+                if (Com.GetDefault(_enumerator, DataFlow.Render, role) is not { } device)
+                {
+                    continue;
+                }
+
+                string id;
+                try
+                {
+                    id = device.GetId();
+                }
+                catch
+                {
+                    Marshal.ReleaseComObject(device);
+                    throw;
+                }
+
+                if (result.Exists(e => e.Id == id))
+                {
+                    Marshal.ReleaseComObject(device);
+                    continue;
+                }
+
+                result.Add(new Endpoint(device));
             }
 
-            if (result.Exists(e => e.Id == device.GetId()))
-            {
-                Marshal.ReleaseComObject(device);
-                continue;
-            }
-
-            result.Add(new Endpoint(device));
+            return result;
         }
+        catch
+        {
+            foreach (var endpoint in result)
+            {
+                endpoint.Dispose();
+            }
 
-        return result;
+            throw;
+        }
     }
 
     public IAudioEndpoint? OpenEndpoint(string id) =>
@@ -56,77 +80,174 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
         catch (Exception e) when (e is COMException or InvalidCastException)
         {
             // The device was removed and returned since the last call, which leaves a dead manager behind.
-            lock (_gate)
+            ReleaseManager(endpointId);
+            return ReadSessions(endpointId);
+        }
+    }
+
+    private IAudioSessionManager2? GetOrCreateManager(string endpointId)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
             {
-                _managers.Remove(endpointId);
+                return null;
             }
 
-            return ReadSessions(endpointId);
+            if (_managers.TryGetValue(endpointId, out var existing))
+            {
+                return existing;
+            }
+        }
+
+        var device = Com.GetActive(_enumerator, endpointId);
+        if (device is null)
+        {
+            ReleaseManager(endpointId); // a returning device needs a fresh registration
+            return null;
+        }
+
+        IAudioSessionManager2? created = null;
+        try
+        {
+            created = Com.Activate<IAudioSessionManager2>(device);
+            created.RegisterSessionNotification(_notification);
+        }
+        catch
+        {
+            Com.Release(created);
+            throw;
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(device);
+        }
+
+        lock (_gate)
+        {
+            if (!_disposed && _managers.TryAdd(endpointId, created))
+            {
+                return created;
+            }
+
+            _managers.TryGetValue(endpointId, out var winner);
+            // Release duplicate outside the lock below.
+            UnregisterAndRelease(created);
+            return winner;
+        }
+    }
+
+    private void ReleaseManager(string endpointId)
+    {
+        IAudioSessionManager2? manager;
+        lock (_gate)
+        {
+            if (!_managers.Remove(endpointId, out manager))
+            {
+                return;
+            }
+        }
+
+        UnregisterAndRelease(manager);
+    }
+
+    private void UnregisterAndRelease(IAudioSessionManager2 manager)
+    {
+        try
+        {
+            manager.UnregisterSessionNotification(_notification);
+        }
+        catch (COMException)
+        {
+            // The device was removed together with its registration.
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(manager);
         }
     }
 
     private List<IAudioSession> ReadSessions(string endpointId)
     {
-        lock (_gate)
+        if (Com.GetActive(_enumerator, endpointId) is not { } device)
         {
-            if (Com.GetActive(_enumerator, endpointId) is not { } device)
-            {
-                _managers.Remove(endpointId); // a returning device needs a fresh registration
-                return [];
-            }
+            ReleaseManager(endpointId); // a returning device needs a fresh registration
+            return [];
+        }
 
-            if (!_managers.TryGetValue(endpointId, out var manager))
-            {
-                manager = Com.Activate<IAudioSessionManager2>(device);
-                manager.RegisterSessionNotification(_notification);
-                _managers.Add(endpointId, manager);
-            }
+        Marshal.ReleaseComObject(device);
+        var manager = GetOrCreateManager(endpointId);
+        if (manager is null)
+        {
+            return [];
+        }
 
-            Marshal.ReleaseComObject(device);
-            var sessions = new List<IAudioSession>();
-            var enumerator = manager.GetSessionEnumerator();
-            try
+        var sessions = new List<IAudioSession>();
+        IAudioSessionEnumerator? enumerator = null;
+        try
+        {
+            enumerator = manager.GetSessionEnumerator();
+            var count = enumerator.GetCount();
+            for (var i = 0; i < count; i++)
             {
-                for (var i = 0; i < enumerator.GetCount(); i++)
+                IAudioSessionControl2? control = null;
+                try
                 {
-                    var control = enumerator.GetSession(i);
+                    control = enumerator.GetSession(i);
                     if (Session.TryCreate(control) is { } session)
                     {
                         sessions.Add(session);
-                    }
-                    else
-                    {
-                        Marshal.ReleaseComObject(control);
+                        control = null; // owned by Session
                     }
                 }
-            }
-            finally
-            {
-                Marshal.ReleaseComObject(enumerator);
+                catch (Exception e) when (e is COMException or InvalidCastException)
+                {
+                    // One disappearing session must not abort the rest.
+                }
+                finally
+                {
+                    Com.Release(control);
+                }
             }
 
             return sessions;
+        }
+        catch
+        {
+            foreach (var session in sessions)
+            {
+                session.Dispose();
+            }
+
+            throw;
+        }
+        finally
+        {
+            Com.Release(enumerator);
         }
     }
 
     public void Dispose()
     {
+        List<IAudioSessionManager2> toRelease;
         lock (_gate)
         {
-            foreach (var manager in _managers.Values)
+            if (_disposed)
             {
-                try
-                {
-                    manager.UnregisterSessionNotification(_notification);
-                }
-                catch (COMException)
-                {
-                    // The device was removed together with its registration.
-                }
+                return;
             }
 
+            _disposed = true;
+            toRelease = [.. _managers.Values];
             _managers.Clear();
         }
+
+        foreach (var manager in toRelease)
+        {
+            UnregisterAndRelease(manager);
+        }
+
+        Marshal.ReleaseComObject(_enumerator);
     }
 
     private sealed class SessionNotification(Action created) : IAudioSessionNotification
@@ -140,12 +261,19 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
 
         public Endpoint(IMMDevice device)
         {
-            Id = device.GetId();
-            var store = device.OpenPropertyStore(0);
-            CanFade = !Com.IsBluetooth(store);
-            Marshal.ReleaseComObject(store);
-            _volume = Com.Activate<IAudioEndpointVolume>(device);
-            Marshal.ReleaseComObject(device);
+            IPropertyStore? store = null;
+            try
+            {
+                Id = device.GetId();
+                store = device.OpenPropertyStore(0);
+                CanFade = !Com.IsBluetooth(store);
+                _volume = Com.Activate<IAudioEndpointVolume>(device);
+            }
+            finally
+            {
+                Com.Release(store);
+                Marshal.ReleaseComObject(device);
+            }
         }
 
         public string Id { get; }
@@ -170,10 +298,12 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
     private sealed class Session : IAudioSession
     {
         private readonly IAudioSessionControl2 _control;
+        private readonly ISimpleAudioVolume _volume;
 
         private Session(IAudioSessionControl2 control, string application)
         {
             _control = control;
+            _volume = (ISimpleAudioVolume)control;
             Application = application;
             InstanceId = control.GetSessionInstanceIdentifier();
             PersistentId = control.GetSessionIdentifier();
@@ -187,14 +317,14 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
 
         public bool Muted
         {
-            get => ((ISimpleAudioVolume)_control).GetMute();
-            set => Marshal.ThrowExceptionForHR(((ISimpleAudioVolume)_control).SetMute(value, Com.EventContext));
+            get => _volume.GetMute();
+            set => Marshal.ThrowExceptionForHR(_volume.SetMute(value, Com.EventContext));
         }
 
         public float Volume
         {
-            get => ((ISimpleAudioVolume)_control).GetMasterVolume();
-            set => ((ISimpleAudioVolume)_control).SetMasterVolume(Math.Clamp(value, 0, 1), Com.EventContext);
+            get => _volume.GetMasterVolume();
+            set => _volume.SetMasterVolume(Math.Clamp(value, 0, 1), Com.EventContext);
         }
 
         /// <summary>Returns null for sessions whose process has already ended.</summary>
@@ -222,7 +352,7 @@ public sealed class AudioSessionManager : IAudioOutputs, IDisposable
                 using var process = Process.GetProcessById(processId);
                 return new Session(control, process.ProcessName);
             }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
                 return null;
             }

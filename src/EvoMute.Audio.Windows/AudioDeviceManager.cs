@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using EvoMute.Core;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("EvoMute.Bench")]
@@ -8,10 +9,12 @@ namespace EvoMute.Audio.Windows;
 /// <summary>Lists microphones and outputs and reports hot-plug and default device changes.</summary>
 public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
 {
+    private readonly Lock _stereoGate = new();
     private readonly IMMDeviceEnumerator _enumerator = Com.CreateEnumerator();
     private readonly NotificationClient _client;
     private readonly HashSet<string> _seenStereo = [];
     private readonly string? _memoryFile;
+    private bool _disposed;
 
     /// <param name="memoryFile">
     /// Remembers which headsets have been stereo, so that call mode is recognised even if the program starts during a call.
@@ -68,13 +71,22 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
     public HeadsetProfile GetHeadsetProfile()
     {
         var result = HeadsetProfile.Unknown;
-        var collection = _enumerator.EnumAudioEndpoints(DataFlow.Render, NativeConstants.DeviceStateActive);
+        IMMDeviceCollection? collection = null;
         try
         {
-            for (var i = 0; i < collection.GetCount() && result != HeadsetProfile.Call; i++)
+            collection = _enumerator.EnumAudioEndpoints(DataFlow.Render, NativeConstants.DeviceStateActive);
+            var count = collection.GetCount();
+            for (var i = 0; i < count && result != HeadsetProfile.Call; i++)
             {
-                var profile = ReadProfile(collection.Item(i));
-                result = profile == HeadsetProfile.Unknown ? result : profile;
+                try
+                {
+                    var profile = ReadProfile(collection.Item(i));
+                    result = profile == HeadsetProfile.Unknown ? result : profile;
+                }
+                catch (COMException)
+                {
+                    // One disappearing device must not hide the remaining headsets.
+                }
             }
         }
         catch (COMException)
@@ -83,20 +95,19 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
         }
         finally
         {
-            Marshal.ReleaseComObject(collection);
+            Com.Release(collection);
         }
 
         return result;
     }
 
-    private void Remember()
+    private void Remember(string[] snapshot)
     {
         try
         {
             if (_memoryFile is not null)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(_memoryFile)!);
-                File.WriteAllLines(_memoryFile, _seenStereo);
+                AtomicFile.Write(_memoryFile, Encoding.UTF8.GetBytes(string.Join(Environment.NewLine, snapshot)));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -121,16 +132,28 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
             var id = device.GetId();
             if (meter.GetMeteringChannelCount() > 1)
             {
-                if (_seenStereo.Add(id))
+                string[]? snapshot = null;
+                lock (_stereoGate)
                 {
-                    Remember();
+                    if (_seenStereo.Add(id))
+                    {
+                        snapshot = [.. _seenStereo];
+                    }
+                }
+
+                if (snapshot is not null)
+                {
+                    Remember(snapshot);
                 }
 
                 return HeadsetProfile.Music;
             }
 
             // An earpiece is always mono. Only a headset that was stereo before can be said to be in call mode.
-            return _seenStereo.Contains(id) ? HeadsetProfile.Call : HeadsetProfile.Unknown;
+            lock (_stereoGate)
+            {
+                return _seenStereo.Contains(id) ? HeadsetProfile.Call : HeadsetProfile.Unknown;
+            }
         }
         finally
         {
@@ -143,12 +166,21 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
     public IReadOnlyCollection<MicrophoneUser> GetMicrophoneUsers()
     {
         var users = new HashSet<MicrophoneUser>();
-        var collection = _enumerator.EnumAudioEndpoints(DataFlow.Capture, NativeConstants.DeviceStateActive);
+        IMMDeviceCollection? collection = null;
         try
         {
-            for (var i = 0; i < collection.GetCount(); i++)
+            collection = _enumerator.EnumAudioEndpoints(DataFlow.Capture, NativeConstants.DeviceStateActive);
+            var count = collection.GetCount();
+            for (var i = 0; i < count; i++)
             {
-                AddActiveUsers(collection.Item(i), users);
+                try
+                {
+                    AddActiveUsers(collection.Item(i), users);
+                }
+                catch (COMException)
+                {
+                    // One disappearing device must not hide active calls on another microphone.
+                }
             }
         }
         catch (COMException)
@@ -157,15 +189,28 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
         }
         finally
         {
-            Marshal.ReleaseComObject(collection);
+            Com.Release(collection);
         }
 
         return users;
     }
 
     /// <summary>Gives measuring tools an endpoint interface that the application itself does not need.</summary>
-    internal static object ActivateForDiagnostics(string deviceId, Guid interfaceId) =>
-        Com.GetActive(Com.CreateEnumerator(), deviceId)!.Activate(interfaceId, NativeConstants.ClsCtxAll, 0);
+    internal static object ActivateForDiagnostics(string deviceId, Guid interfaceId)
+    {
+        var enumerator = Com.CreateEnumerator();
+        IMMDevice? device = null;
+        try
+        {
+            device = Com.GetActive(enumerator, deviceId)!;
+            return device.Activate(interfaceId, NativeConstants.ClsCtxLocal, 0);
+        }
+        finally
+        {
+            Com.Release(device);
+            Marshal.ReleaseComObject(enumerator);
+        }
+    }
 
     private static string NameOf(int processId)
     {
@@ -174,7 +219,7 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
             using var process = System.Diagnostics.Process.GetProcessById(processId);
             return process.ProcessName;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             return $"process {processId}";
         }
@@ -183,9 +228,14 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
     private static bool IsBluetooth(IMMDevice device)
     {
         var store = device.OpenPropertyStore(0);
-        var result = Com.IsBluetooth(store);
-        Marshal.ReleaseComObject(store);
-        return result;
+        try
+        {
+            return Com.IsBluetooth(store);
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(store);
+        }
     }
 
     private static void AddActiveUsers(IMMDevice device, HashSet<MicrophoneUser> users)
@@ -199,19 +249,30 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
         {
             manager = Com.Activate<IAudioSessionManager2>(device);
             sessions = manager.GetSessionEnumerator();
-            for (var i = 0; i < sessions.GetCount(); i++)
+            var count = sessions.GetCount();
+            for (var i = 0; i < count; i++)
             {
-                var session = sessions.GetSession(i);
-                if (session.GetState() == Active
-                    && session.GetProcessId(out var processId) >= 0
-                    && processId != Environment.ProcessId)
+                IAudioSessionControl2? session = null;
+                try
                 {
-                    bluetooth ??= IsBluetooth(device);
-                    deviceId ??= device.GetId();
-                    users.Add(new MicrophoneUser(NameOf(processId), bluetooth.Value, deviceId));
+                    session = sessions.GetSession(i);
+                    if (session.GetState() == Active
+                        && session.GetProcessId(out var processId) >= 0
+                        && processId != Environment.ProcessId)
+                    {
+                        bluetooth ??= IsBluetooth(device);
+                        deviceId ??= device.GetId();
+                        users.Add(new MicrophoneUser(NameOf(processId), bluetooth.Value, deviceId));
+                    }
                 }
-
-                Marshal.ReleaseComObject(session);
+                catch (COMException)
+                {
+                    // One disappearing session must not hide other recording applications.
+                }
+                finally
+                {
+                    Com.Release(session);
+                }
             }
         }
         finally
@@ -222,27 +283,71 @@ public sealed class AudioDeviceManager : IAudioDeviceManager, IDisposable
         }
     }
 
-    public void Dispose() => _enumerator.UnregisterEndpointNotificationCallback(_client);
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        try
+        {
+            _enumerator.UnregisterEndpointNotificationCallback(_client);
+        }
+        catch (COMException)
+        {
+            // Audio service may already be shutting down.
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(_enumerator);
+        }
+    }
 
     private List<AudioDeviceInfo> List(DataFlow flow)
     {
         string? defaultId = null;
         if (Com.GetDefault(_enumerator, flow, Role.Console) is { } defaultDevice)
         {
-            defaultId = defaultDevice.GetId();
-            Marshal.ReleaseComObject(defaultDevice);
+            try
+            {
+                defaultId = defaultDevice.GetId();
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(defaultDevice);
+            }
         }
 
         var result = new List<AudioDeviceInfo>();
         var collection = _enumerator.EnumAudioEndpoints(flow, NativeConstants.DeviceStateActive);
-        for (var i = 0; i < collection.GetCount(); i++)
+        try
         {
-            var device = collection.Item(i);
-            result.Add(Describe(device, defaultId));
-            Marshal.ReleaseComObject(device);
+            var count = collection.GetCount();
+            for (var i = 0; i < count; i++)
+            {
+                IMMDevice? device = null;
+                try
+                {
+                    device = collection.Item(i);
+                    result.Add(Describe(device, defaultId));
+                }
+                catch (COMException)
+                {
+                    // Device disappeared mid-enumeration.
+                }
+                finally
+                {
+                    Com.Release(device);
+                }
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(collection);
         }
 
-        Marshal.ReleaseComObject(collection);
         return result;
     }
 
@@ -299,9 +404,17 @@ internal static class Com
             return null;
         }
 
-        if (device.GetState() == NativeConstants.DeviceStateActive)
+        try
         {
-            return device;
+            if (device.GetState() == NativeConstants.DeviceStateActive)
+            {
+                return device;
+            }
+        }
+        catch
+        {
+            Marshal.ReleaseComObject(device);
+            throw;
         }
 
         Marshal.ReleaseComObject(device);
@@ -313,15 +426,21 @@ internal static class Com
 
     public static bool IsLoudspeaker(IPropertyStore store)
     {
+        const int VtUi4 = 19;
         const int Speakers = 1, Spdif = 8, Display = 9;
         if (store.GetValue(PropertyKey.FormFactor, out var value) < 0)
         {
             return false;
         }
 
-        var form = (int)value.Value;
-        _ = PropVariant.PropVariantClear(ref value);
-        return form is Speakers or Spdif or Display;
+        try
+        {
+            return value.Type == VtUi4 && (int)value.Value is Speakers or Spdif or Display;
+        }
+        finally
+        {
+            _ = PropVariant.PropVariantClear(ref value);
+        }
     }
 
     public static string? Read(IPropertyStore store, PropertyKey key)
@@ -331,9 +450,14 @@ internal static class Com
             return null;
         }
 
-        var text = value.AsString();
-        _ = PropVariant.PropVariantClear(ref value);
-        return text;
+        try
+        {
+            return value.AsString();
+        }
+        finally
+        {
+            _ = PropVariant.PropVariantClear(ref value);
+        }
     }
 
     public static void Release(object? instance)
@@ -344,5 +468,5 @@ internal static class Com
         }
     }
 
-    public static T Activate<T>(IMMDevice device) => (T)device.Activate(typeof(T).GUID, NativeConstants.ClsCtxAll, 0);
+    public static T Activate<T>(IMMDevice device) => (T)device.Activate(typeof(T).GUID, NativeConstants.ClsCtxLocal, 0);
 }

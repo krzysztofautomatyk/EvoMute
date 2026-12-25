@@ -66,9 +66,10 @@ public sealed class VolumeControllerTests : IDisposable
     [Fact]
     public void Nothing_is_muted_when_the_journal_cannot_be_written()
     {
-        Directory.CreateDirectory(JournalPath + ".tmp");
+        Directory.CreateDirectory(JournalPath);
         Assert.ThrowsAny<Exception>(() => _controller.Mute(Silence));
         Assert.False(_headphones.Muted);
+        Assert.False(_controller.HasPending);
     }
 
     [Fact]

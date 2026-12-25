@@ -157,9 +157,8 @@ public sealed partial record AppSettings
     private static string[] CleanNames(IReadOnlyList<string>? names) =>
     [
         .. (names ?? [])
-            .Where(n => !string.IsNullOrWhiteSpace(n))
-            .Select(n => n.Trim())
-            .Select(n => n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n[..^4] : n)
+            .Select(ApplicationRules.CleanName)
+            .Where(n => n.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase),
     ];
 }
@@ -181,7 +180,7 @@ public static class AtomicFile
     public static void Write(string path, byte[] content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
+        var temp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -191,8 +190,45 @@ public static class AtomicFile
             }
             catch (Exception e) when (attempt < 4 && (e is IOException or UnauthorizedAccessException))
             {
+                TryDelete(temp);
                 Thread.Sleep(15); // virus scanners and indexers hold new files for a moment
             }
+            catch
+            {
+                TryDelete(temp);
+                throw;
+            }
+        }
+    }
+
+    public static void Delete(string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Delete(path);
+                return;
+            }
+            catch (Exception e) when (attempt < 4 && (e is IOException or UnauthorizedAccessException))
+            {
+                Thread.Sleep(15);
+            }
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Best-effort cleanup of our temporary file.
         }
     }
 
@@ -218,10 +254,30 @@ public static class AppPaths
 
     /// <summary>
     /// Registry value names ignore case, so "evomute" is the installed program's autostart entry and has to be its
-    /// instance too; a separate copy under that name would delete the entry.
+    /// instance too; a separate copy under that name would delete the entry. Only safe identifier characters are kept
+    /// because the name is used in kernel object names and registry values.
     /// </summary>
-    public static string NameOfInstance(string? custom) =>
-        string.IsNullOrEmpty(custom) || custom.Equals("EvoMute", StringComparison.OrdinalIgnoreCase) ? "EvoMute" : custom;
+    public static string NameOfInstance(string? custom)
+    {
+        if (string.IsNullOrWhiteSpace(custom))
+        {
+            return "EvoMute";
+        }
+
+        var trimmed = custom.Trim();
+        if (trimmed.Equals("EvoMute", StringComparison.OrdinalIgnoreCase))
+        {
+            return "EvoMute";
+        }
+
+        var cleaned = new string([.. trimmed.Where(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')]);
+        if (cleaned.Length == 0 || cleaned.Equals("EvoMute", StringComparison.OrdinalIgnoreCase))
+        {
+            return "EvoMute";
+        }
+
+        return cleaned.Length > 64 ? cleaned[..64] : cleaned;
+    }
 
     /// <summary>EVOMUTE_DATA_DIR redirects all files, e.g. for tests.</summary>
     public static string DataDirectory { get; } =
@@ -247,8 +303,10 @@ public static class AppPaths
 
 public sealed class SettingsService
 {
+    private readonly Lock _gate = new();
     private readonly string _path;
     private readonly ILogger<SettingsService> _logger;
+    private volatile AppSettings _current;
 
     /// <summary>The file exists but could not be read; writing over it would lose everything in it.</summary>
     private bool _unread;
@@ -257,7 +315,7 @@ public sealed class SettingsService
     {
         _path = path;
         _logger = logger;
-        Current = Load();
+        _current = Load();
     }
 
     public event Action<AppSettings>? Changed;
@@ -268,22 +326,28 @@ public sealed class SettingsService
     /// <summary>The last change could not be written to disk.</summary>
     public bool SaveFailed { get; private set; }
 
-    public AppSettings Current { get; private set; }
+    public AppSettings Current => _current;
 
     public void Update(Func<AppSettings, AppSettings> change)
     {
-        if (_unread)
+        AppSettings updated;
+        lock (_gate)
         {
-            var loaded = Load();
-            if (!_unread)
+            if (_unread)
             {
-                Current = loaded;
+                var loaded = Load();
+                if (!_unread)
+                {
+                    _current = loaded;
+                }
             }
+
+            updated = change(_current).Normalize();
+            _current = updated;
+            Save();
         }
 
-        Current = change(Current).Normalize();
-        Save();
-        Changed?.Invoke(Current);
+        Changed?.Invoke(updated);
     }
 
     /// <summary>
@@ -292,10 +356,13 @@ public sealed class SettingsService
     /// </summary>
     public void RecordFirstRun()
     {
-        if (IsFirstRun && !File.Exists(_path))
+        lock (_gate)
         {
-            Current = Current with { OnboardingPending = true };
-            Save();
+            if (IsFirstRun && !File.Exists(_path))
+            {
+                _current = _current with { OnboardingPending = true };
+                Save();
+            }
         }
     }
 
@@ -308,7 +375,7 @@ public sealed class SettingsService
                 throw new IOException("The settings file is still in use");
             }
 
-            AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(Current, CoreJsonContext.Default.AppSettings));
+            AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(_current, CoreJsonContext.Default.AppSettings));
             SaveFailed = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -365,6 +432,7 @@ public sealed class SettingsService
     private AppSettings? Parse(byte[] bytes)
     {
         JsonNode? root = null;
+        var copied = false;
         for (var dropped = 0; ; dropped++)
         {
             try
@@ -382,7 +450,11 @@ public sealed class SettingsService
                 }
 
                 _logger.LogWarning("The setting {Path} cannot be read; its default is used, the file is kept as .bad", e.Path);
-                KeepCopy();
+                if (!copied)
+                {
+                    KeepCopy();
+                    copied = true;
+                }
             }
         }
     }

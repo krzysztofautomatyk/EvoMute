@@ -9,11 +9,19 @@ public sealed class RunningApplications : IRunningApplications
     public IReadOnlyCollection<string> GetNames()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var process in Process.GetProcesses())
+        var processes = Process.GetProcesses();
+        foreach (var process in processes)
         {
             using (process)
             {
-                names.Add(process.ProcessName);
+                try
+                {
+                    names.Add(process.ProcessName);
+                }
+                catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // Protected or already-exited process.
+                }
             }
         }
 

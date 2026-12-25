@@ -12,11 +12,13 @@ internal enum Role { Console, Multimedia, Communications }
 internal static class NativeConstants
 {
     public const int DeviceStateActive = 1;
-    public const int ClsCtxAll = 23;
+    public const int ClsCtxLocal = 5; // CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER
     public const int AccessDenied = unchecked((int)0x80070005);
+    public const int AudclntSBufferEmpty = 0x08890001;
     public const uint StreamFlagsEventCallback = 0x00040000;
     public const uint StreamFlagsAutoConvertPcm = 0x80000000;
     public const uint StreamFlagsSrcDefaultQuality = 0x08000000;
+    public const uint BufferFlagsDataDiscontinuity = 1;
     public const uint BufferFlagsSilent = 2;
 }
 
@@ -46,6 +48,7 @@ internal struct PropVariant
     public readonly string? AsString() => Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(Value) : null;
 
     [DllImport("ole32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     public static extern int PropVariantClear(ref PropVariant value);
 }
 
@@ -169,7 +172,8 @@ internal interface IAudioClient
 [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IAudioCaptureClient
 {
-    void GetBuffer(out IntPtr data, out uint frames, out uint flags, IntPtr devicePosition, IntPtr qpcPosition);
+    [PreserveSig]
+    int GetBuffer(out IntPtr data, out uint frames, out uint flags, IntPtr devicePosition, IntPtr qpcPosition);
 
     void ReleaseBuffer(uint frames);
 

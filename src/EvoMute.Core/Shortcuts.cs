@@ -66,7 +66,16 @@ public sealed partial record AppSettings
             return ActiveProfile;
         }
 
-        var at = Math.Max(0, Profiles.ToList().FindIndex(p => p.Name == ActiveProfile));
+        var at = 0;
+        for (var i = 0; i < Profiles.Count; i++)
+        {
+            if (string.Equals(Profiles[i].Name, ActiveProfile, StringComparison.OrdinalIgnoreCase))
+            {
+                at = i;
+                break;
+            }
+        }
+
         return Profiles[((at + step) % Profiles.Count + Profiles.Count) % Profiles.Count].Name;
     }
 

@@ -237,9 +237,11 @@ public sealed class ProfileSelector
     public string? Next(AppSettings settings, IReadOnlyCollection<string> running)
     {
         var active = settings.ActiveProfile;
-        var chosenByUser = _seen is not null && active != _seen && active != _requested;
+        var chosenByUser = _seen is not null
+            && !string.Equals(active, _seen, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(active, _requested, StringComparison.OrdinalIgnoreCase);
         _seen = active;
-        if (active == _requested)
+        if (string.Equals(active, _requested, StringComparison.OrdinalIgnoreCase))
         {
             _requested = null;
         }
@@ -251,7 +253,7 @@ public sealed class ProfileSelector
             _overridden = true;
         }
 
-        if (wanted != _wanted)
+        if (!string.Equals(wanted, _wanted, StringComparison.OrdinalIgnoreCase))
         {
             if (_wanted is null)
             {
@@ -272,7 +274,7 @@ public sealed class ProfileSelector
             _requested = null;
         }
 
-        return _requested is not null && _requested != active ? _requested : null;
+        return _requested is not null && !string.Equals(_requested, active, StringComparison.OrdinalIgnoreCase) ? _requested : null;
     }
 }
 
