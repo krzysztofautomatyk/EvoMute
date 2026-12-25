@@ -18,7 +18,10 @@ public enum TrayGlyph
     Problem,
 }
 
-/// <summary>State icons that differ in outline as well as in colour, so that colour is never the only sign.</summary>
+/// <summary>
+/// State icons: the tile of the logo with the colour of the state, and a different shape for each, so that colour is never
+/// the only sign.
+/// </summary>
 public static class TrayIcons
 {
     public static TrayGlyph GlyphOf(CoordinatorStatus status) => status.State switch
@@ -32,15 +35,18 @@ public static class TrayIcons
         _ => status.Mode == MuteMode.AudioDucking ? TrayGlyph.Ducking : TrayGlyph.Muted,
     };
 
+    // The state colours of the design pack; all are at least 4.5:1 on the tile.
     public static Color ColorOf(TrayGlyph glyph) => glyph switch
     {
-        TrayGlyph.Standby or TrayGlyph.Listening or TrayGlyph.Speaking => Color.FromArgb(22, 148, 84),
-        TrayGlyph.Muted or TrayGlyph.Ducking => Color.FromArgb(230, 126, 20),
-        TrayGlyph.Paused => Color.FromArgb(37, 99, 235),
-        TrayGlyph.Disabled => Color.FromArgb(128, 134, 140),
-        TrayGlyph.Recovery => Color.FromArgb(124, 58, 237),
-        _ => Color.FromArgb(212, 48, 48),
+        TrayGlyph.Standby or TrayGlyph.Speaking => Color.FromArgb(0x65, 0xD5, 0xAC),
+        TrayGlyph.Listening => Color.FromArgb(0xB7, 0xA2, 0xFF),
+        TrayGlyph.Muted or TrayGlyph.Ducking => Color.FromArgb(0xF1, 0xC3, 0x6D),
+        TrayGlyph.Paused or TrayGlyph.Disabled => Color.FromArgb(0xB9, 0xBB, 0xC5),
+        TrayGlyph.Recovery => Color.FromArgb(0x72, 0xA8, 0xFF),
+        _ => Color.FromArgb(0xFF, 0x85, 0x8D),
     };
+
+    private static readonly Color Tile = Color.FromArgb(0x23, 0x24, 0x2A);
 
     public static Icon Create(TrayGlyph glyph, int size)
     {
@@ -67,52 +73,60 @@ public static class TrayIcons
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.ScaleTransform(size / 32, size / 32);
         var color = ColorOf(glyph);
+        using var tile = new SolidBrush(Tile);
+        using var shape = new GraphicsPath();
+        foreach (var (x, y, from) in new[] { (0f, 0f, 180f), (16f, 0f, 270f), (16f, 16f, 0f), (0f, 16f, 90f) })
+        {
+            shape.AddArc(x, y, 16, 16, from, 90);
+        }
+
+        shape.CloseFigure();
+        g.FillPath(tile, shape);
+
         using var fill = new SolidBrush(color);
-        using var white = new Pen(Color.White, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        using var ring = new Pen(color, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var pen = new Pen(color, 3.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        void Bars(params float[] halves)
+        {
+            var step = 20f / (halves.Length - 1);
+            for (var i = 0; i < halves.Length; i++)
+            {
+                g.DrawLine(pen, 6 + (i * step), 16 - halves[i], 6 + (i * step), 16 + halves[i]);
+            }
+        }
+
         switch (glyph)
         {
-            case TrayGlyph.Standby: // ring with a dot
-                g.DrawEllipse(ring, 3, 3, 26, 26);
-                g.FillEllipse(fill, 11, 11, 10, 10);
+            case TrayGlyph.Standby: // the wave of the logo at rest
+                Bars(2, 7, 2, 7);
                 break;
-            case TrayGlyph.Listening: // disc with sound bars
-                g.FillEllipse(fill, 0, 0, 32, 32);
-                g.DrawLine(white, 9, 14, 9, 18);
-                g.DrawLine(white, 16, 8, 16, 24);
-                g.DrawLine(white, 23, 13, 23, 19);
+            case TrayGlyph.Listening: // the full wave
+                Bars(3, 10, 6, 3);
                 break;
-            case TrayGlyph.Speaking: // large dot between two waves
-                g.FillEllipse(fill, 9, 9, 14, 14);
-                g.DrawArc(ring, 2, 2, 28, 28, 135, 90);
-                g.DrawArc(ring, 2, 2, 28, 28, -45, 90);
+            case TrayGlyph.Speaking: // the wave at its loudest
+                Bars(9, 9, 9, 9);
                 break;
-            case TrayGlyph.Muted: // square with a cross
-                g.FillRectangle(fill, 1, 1, 30, 30);
-                g.DrawLine(white, 9, 9, 23, 23);
-                g.DrawLine(white, 23, 9, 9, 23);
+            case TrayGlyph.Muted: // a cross
+                g.DrawLine(pen, 9, 9, 23, 23);
+                g.DrawLine(pen, 23, 9, 9, 23);
                 break;
-            case TrayGlyph.Ducking: // shield pointing down with an arrow
-                g.FillPolygon(fill, [new PointF(1, 1), new PointF(31, 1), new PointF(31, 17), new PointF(16, 32), new PointF(1, 17)]);
-                g.DrawLine(white, 16, 6, 16, 21);
-                g.DrawLines(white, [new PointF(9, 15), new PointF(16, 22), new PointF(23, 15)]);
+            case TrayGlyph.Ducking: // an arrow down
+                g.DrawLine(pen, 16, 7, 16, 23);
+                g.DrawLines(pen, [new PointF(9, 17), new PointF(16, 24), new PointF(23, 17)]);
                 break;
             case TrayGlyph.Paused: // two bars
-                g.FillRectangle(fill, 5, 3, 8, 26);
-                g.FillRectangle(fill, 19, 3, 8, 26);
+                g.FillRectangle(fill, 8, 8, 6, 16);
+                g.FillRectangle(fill, 18, 8, 6, 16);
                 break;
-            case TrayGlyph.Disabled: // hollow ring with a bar
-                g.DrawEllipse(ring, 3, 3, 26, 26);
-                g.DrawLine(ring, 10, 16, 22, 16);
+            case TrayGlyph.Disabled: // one flat line
+                g.DrawLine(pen, 8, 16, 24, 16);
                 break;
-            case TrayGlyph.Recovery: // circling arrow
-                g.DrawArc(ring, 4, 4, 24, 24, 0, 280);
-                g.FillPolygon(fill, [new PointF(17, 0), new PointF(29, 5), new PointF(18, 13)]);
+            case TrayGlyph.Recovery: // a circling arrow
+                g.DrawArc(pen, 8, 8, 16, 16, 20, 270);
+                g.FillPolygon(fill, [new PointF(16, 2), new PointF(26, 8), new PointF(16, 14)]);
                 break;
-            default: // triangle with an exclamation mark
-                g.FillPolygon(fill, [new PointF(16, 0), new PointF(32, 31), new PointF(0, 31)]);
-                g.DrawLine(white, 16, 12, 16, 19);
-                g.FillEllipse(Brushes.White, 13.7f, 23.5f, 4.6f, 4.6f);
+            default: // an exclamation mark
+                g.DrawLine(pen, 16, 7, 16, 17);
+                g.FillEllipse(fill, 13.6f, 22, 4.8f, 4.8f);
                 break;
         }
 

@@ -28,6 +28,20 @@ public sealed class AppActions(
         }
     }
 
+    /// <summary>Opens the page in the browser of the user; EvoMute itself loads nothing.</summary>
+    public void OpenProjectPage(ProjectPage page)
+    {
+        try
+        {
+            dialogs.OpenLink(ProjectPages.AddressOf(page, Strings.CurrentCode));
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            logger.LogError(e, "The browser could not be opened");
+            dialogs.Error(e.Message);
+        }
+    }
+
     public void ShowAbout() => dialogs.Info(Strings.Format("AboutText", ProductInfo.Version));
 
     public void AddLanguage()

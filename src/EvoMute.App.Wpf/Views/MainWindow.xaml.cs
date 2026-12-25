@@ -1,18 +1,26 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media.Imaging;
+using System.Windows.Media;
 using System.Windows.Threading;
-using Wpf.Ui.Controls;
-using EvoMute.App;
-using EvoMute.Infrastructure;
+using EvoMute.Desktop.Controls;
 using EvoMute.Desktop.ViewModels;
 
 namespace EvoMute.Desktop.Views;
 
-public partial class MainWindow : FluentWindow
+public partial class MainWindow : Window
 {
+    /// <summary>Below this width the side bar shows icons only.</summary>
+    private const double CompactWidth = 900;
+
+    private const int HitTest = 0x84;
+    private const int NonClientDown = 0xA1;
+    private const int NonClientUp = 0xA2;
+    private const int NonClientLeave = 0x2A2;
+    private const int OnMaximizeButton = 9;
+
     private readonly SettingsViewModel _settings;
     private readonly MainViewModel _model;
 
@@ -25,13 +33,26 @@ public partial class MainWindow : FluentWindow
         _settings = model.Settings;
         InitializeComponent();
         DataContext = model;
-        model.Watch();
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 16);
+        var scale = TextScale.Factor;
+        Root.LayoutTransform = new ScaleTransform(scale, scale);
+        Width = Math.Min(Width * scale, SystemParameters.WorkArea.Width - 16);
+        Height = Math.Min(Height * scale, SystemParameters.WorkArea.Height - 16);
         _settings.PropertyChanged += OnSettingsChanged;
         _meter.Tick += (_, _) => Poll();
         IsVisibleChanged += (_, _) => RunMeter();
-        StateChanged += (_, _) => RunMeter();
-        ShowGlyph();
+        StateChanged += (_, _) =>
+        {
+            RunMeter();
+            ShowState();
+        };
+        SizeChanged += (_, _) => _model.IsCompact = ActualWidth / scale < CompactWidth;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        ((HwndSource)PresentationSource.FromVisual(this)).AddHook(OnMessage);
+        ShowState();
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -63,6 +84,9 @@ public partial class MainWindow : FluentWindow
         }
     }
 
+    /// <summary>For tests, which move the picture on by themselves.</summary>
+    internal void StopPolling() => _meter.Stop();
+
     private void Poll()
     {
         _settings.Refresh();
@@ -76,17 +100,74 @@ public partial class MainWindow : FluentWindow
         {
             Localizer.Instance.Refresh();
         }
-        else if (e.PropertyName == nameof(SettingsViewModel.Glyph))
+    }
+
+    private void ShowState()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        Look.SetIcon(Maximize, (Geometry)FindResource(maximized ? "Icon.CaptionRestore" : "Icon.CaptionMaximize"));
+
+        // Windows lets a maximized window reach over the edges of the screen by the width of its border.
+        var border = SystemParameters.WindowResizeBorderThickness;
+        var padding = maximized ? GetSystemMetrics(92) / VisualTreeHelper.GetDpi(this).DpiScaleX : 0;
+        Root.Margin = maximized
+            ? new Thickness(border.Left + padding, border.Top + padding, border.Right + padding, border.Bottom + padding)
+            : default;
+    }
+
+    // "Settings" is selected already while one of its pages is open; a click then leads back to it.
+    private void OnSettingsEntry(object sender, MouseButtonEventArgs e)
+    {
+        if (_model.IsSubPage && e.OriginalSource is DependencyObject source && Pages.ItemContainerGenerator.ContainerFromIndex(5) is Visual entry
+            && source is Visual visual && entry.IsAncestorOf(visual))
         {
-            ShowGlyph();
+            _model.BackCommand.Execute(null);
         }
     }
 
-    private void ShowGlyph()
-    {
-        using var icon = TrayIcons.Create(_settings.Glyph, 64);
-        StateIcon.Source = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-    }
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void OnCloseCommand(object sender, ExecutedRoutedEventArgs e) => Close();
+
+    // Windows 11 offers its snap layouts only over something that says it is the maximize button.
+    private IntPtr OnMessage(IntPtr window, int message, IntPtr word, IntPtr value, ref bool handled)
+    {
+        switch (message)
+        {
+            case HitTest when IsOverMaximize(value):
+                Maximize.Tag = "Hot";
+                handled = true;
+                return OnMaximizeButton;
+            case HitTest or NonClientLeave:
+                Maximize.Tag = null;
+                break;
+            case NonClientDown when word == OnMaximizeButton:
+                handled = true;
+                break;
+            case NonClientUp when word == OnMaximizeButton:
+                handled = true;
+                OnMaximize(this, new RoutedEventArgs());
+                break;
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private bool IsOverMaximize(IntPtr position)
+    {
+        if (!Maximize.IsVisible || PresentationSource.FromVisual(Maximize) is null)
+        {
+            return false;
+        }
+
+        var packed = position.ToInt64();
+        var point = Maximize.PointFromScreen(new System.Windows.Point((short)packed, (short)(packed >> 16)));
+        return point is { X: >= 0, Y: >= 0 } && point.X < Maximize.ActualWidth && point.Y < Maximize.ActualHeight;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 }

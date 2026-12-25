@@ -40,6 +40,30 @@ internal static class ProgramIcons
         return null;
     }
 
+    /// <returns>The description in the file of a running program of that name, or null.</returns>
+    public static string? Describe(string application)
+    {
+        foreach (var process in Process.GetProcessesByName(application))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } text)
+                    {
+                        return text;
+                    }
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
+                {
+                    // As for the icon.
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <returns>A small PNG of the picture, or null when the bytes are no picture.</returns>
     public static byte[]? ToPng(byte[] picture)
     {

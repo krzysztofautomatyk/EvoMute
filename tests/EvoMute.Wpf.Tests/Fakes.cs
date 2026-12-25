@@ -138,7 +138,9 @@ internal sealed class FakeDialogs : IDialogs
 
     public void Error(string text) => Shown.Add("error:" + text);
 
-    public bool Confirm(string text)
+    public void OpenLink(string address) => Shown.Add("link:" + address);
+
+    public bool Confirm(string text, string? action = null)
     {
         Shown.Add("confirm:" + text);
         return Answer;
@@ -222,11 +224,11 @@ internal sealed class Harness : IDisposable
     private readonly string _folder = Directory.CreateTempSubdirectory("evomute-wpf-").FullName;
     private TrayViewModel? _tray;
 
-    public Harness(AppSettings? settings = null)
+    public Harness(AppSettings? settings = null, string language = "en")
     {
-        Strings.Use("en");
+        Strings.Use(language);
         Settings = new SettingsService(Path.Combine(_folder, "settings.json"), NullLogger<SettingsService>.Instance);
-        Settings.Update(_ => (settings ?? new AppSettings()) with { Language = "en" });
+        Settings.Update(_ => (settings ?? new AppSettings()) with { Language = language });
         Actions = new AppActions(Dialogs, Controller, Devices, NullLogger<AppActions>.Instance);
     }
 
@@ -255,6 +257,23 @@ internal sealed class Harness : IDisposable
 
     public ApplicationsViewModel OpenApplications() =>
         new(Settings, new FakeOutputs(), Running, Dialogs, Debouncer, new IconStore(Path.Combine(_folder, "icons"), _ => null, bytes => bytes));
+
+    /// <summary>The model of the whole window, as <c>SettingsWindows</c> puts it together.</summary>
+    public MainViewModel OpenMain(bool signed = false) => new(
+        OpenOverview(),
+        OpenSettings(),
+        OpenApplications(),
+        new ProfilesViewModel(Settings, Dialogs),
+        new UpdatesViewModel(
+            new EvoMute.Updates.UpdateCoordinator(
+                new UpdatesViewModelTests.Backend(),
+                new UpdatesViewModelTests.Host(),
+                new EvoMute.Updates.UpdateStore(Path.Combine(_folder, "update.json"), NullLogger.Instance),
+                () => new(Settings.Current.UpdateMode, Settings.Current.UpdateChannel),
+                NullLogger.Instance),
+            Settings, Dialogs, new ImmediateUi(), signed));
+
+    public OverviewViewModel OpenOverview() => new(Controller, Settings, Devices, Tray, Actions);
 
     public string Folder => _folder;
 

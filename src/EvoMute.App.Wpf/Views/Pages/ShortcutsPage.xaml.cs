@@ -17,6 +17,9 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
         Model.CaptureShortcuts(false);
     }
 
+    private void OnClear(object sender, System.Windows.RoutedEventArgs e) =>
+        Model.SetShortcut((ShortcutAction)((System.Windows.FrameworkElement)sender).Tag, "");
+
     private void OnHotkeyKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;

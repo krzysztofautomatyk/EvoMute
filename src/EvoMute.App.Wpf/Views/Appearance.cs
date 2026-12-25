@@ -1,6 +1,12 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Media;
+using Microsoft.Win32;
 using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
+using Wpf.Ui.Markup;
 using EvoMute.Core;
+using Color = System.Windows.Media.Color;
 
 namespace EvoMute.Desktop.Views;
 
@@ -10,47 +16,54 @@ namespace EvoMute.Desktop.Views;
 /// </summary>
 internal static class Appearance
 {
-    private static readonly HashSet<Window> Watched = [];
+    private const string Personalize = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
-    public static void Apply(AppSettings settings)
+    /// <summary>The styles of all windows. Once, for the application object.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void Load(System.Windows.Application app)
     {
-        var followSystem = SystemParameters.HighContrast || settings.Theme == AppTheme.System;
-        foreach (var window in System.Windows.Application.Current.Windows.OfType<Window>())
+        app.Resources.MergedDictionaries.Add(new ThemesDictionary());
+        app.Resources.MergedDictionaries.Add(new ControlsDictionary());
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
-            Watch(window, followSystem);
-        }
-
-        if (followSystem)
-        {
-            ApplicationThemeManager.ApplySystemTheme(updateAccent: true);
-        }
-        else
-        {
-            ApplicationThemeManager.Apply(settings.Theme == AppTheme.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light);
-        }
-
-        if (!SystemParameters.HighContrast && settings.AccentColor.Length > 0)
-        {
-            var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(settings.AccentColor);
-            ApplicationAccentColorManager.Apply(color, ApplicationThemeManager.GetAppTheme());
-        }
-        else
-        {
-            ApplicationAccentColorManager.ApplySystemAccent();
-        }
+            Source = new Uri("pack://application:,,,/EvoMute.Wpf;component/Themes/Styles.xaml"),
+        });
     }
 
-    // The watcher would undo a chosen theme, so it only runs while the system is followed.
-    private static void Watch(Window window, bool follow)
+    public static void Apply(AppSettings settings) =>
+        Apply(settings, SystemParameters.HighContrast, SystemIsDark(), SystemParameters.WindowGlassColor);
+
+    /// <summary>With the state of Windows given, so that tests do not depend on the computer.</summary>
+    internal static void Apply(AppSettings settings, bool highContrast, bool systemIsDark, Color systemAccent)
     {
-        if (follow && Watched.Add(window))
+        var dark = settings.Theme == AppTheme.Dark || (settings.Theme == AppTheme.System && systemIsDark);
+        Color? accent = settings.AccentColor switch
         {
-            window.Closed += (_, _) => Watched.Remove(window);
-            SystemThemeWatcher.Watch(window);
-        }
-        else if (!follow && Watched.Remove(window) && window.IsLoaded)
+            "" => null,
+            AppSettings.SystemAccent => Color.FromRgb(systemAccent.R, systemAccent.G, systemAccent.B),
+            var chosen => (Color)System.Windows.Media.ColorConverter.ConvertFromString(chosen),
+        };
+
+        // The controls of WPF-UI that are used as they are: sliders, scroll bars, menus, tool tips.
+        var theme = highContrast ? ApplicationTheme.HighContrast : dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
+        ApplicationThemeManager.Apply(theme, WindowBackdropType.None, updateAccent: false);
+        var colors = highContrast ? Palette.HighContrast() : Palette.Of(dark, accent);
+        if (!highContrast)
         {
-            SystemThemeWatcher.UnWatch(window);
+            ApplicationAccentColorManager.Apply(colors["Switch"], theme);
         }
+
+        var resources = System.Windows.Application.Current.Resources;
+        foreach (var (name, color) in colors)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            resources["Evo." + name] = brush;
+        }
+
+        // Surfaces are told apart by their colour; a contrast theme has only lines for that.
+        resources["Evo.CardBorder"] = new Thickness(highContrast ? 1 : 0);
     }
+
+    private static bool SystemIsDark() => Registry.GetValue(Personalize, "AppsUseLightTheme", 1) is 0;
 }

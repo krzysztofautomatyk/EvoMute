@@ -1,55 +1,111 @@
 <UserControl x:Class="EvoMute.Desktop.Views.Pages.ProfilesPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:c="clr-namespace:EvoMute.Desktop.Controls"
+             xmlns:vm="clr-namespace:EvoMute.Desktop.ViewModels"
+             xmlns:core="clr-namespace:EvoMute.Core;assembly=EvoMute.Core"
              xmlns:l="clr-namespace:EvoMute.Desktop">
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="Visible" />
-    </UserControl.Resources>
+    <c:PageFrame Header="{l:Text Profiles}">
+        <StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{l:Text Profiles}" Margin="0,0,-11,2"
+                     Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.Template>
+                    <ControlTemplate TargetType="ListBox">
+                        <ItemsPresenter />
+                    </ControlTemplate>
+                </ListBox.Template>
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusCard}" />
+                        <Setter Property="Margin" Value="0,0,11,16" />
+                        <Setter Property="Height" Value="126" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Back" CornerRadius="{StaticResource RadiusCard}" BorderThickness="2" Padding="16,16,14,8"
+                                            BorderBrush="{DynamicResource Evo.CardStroke}" Background="{DynamicResource Evo.Surface}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Path x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource Icon}" Data="{StaticResource Icon.CheckCircle}"
+                                                      Stroke="{DynamicResource Evo.ActiveIcon}" Margin="8,0,0,0" Visibility="Collapsed" />
+                                                <TextBlock x:Name="Title" Text="{Binding Display}" FontSize="{StaticResource FontSizeHero}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource Evo.Text}" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <TextBlock x:Name="Purpose" Style="{StaticResource Label}" Margin="0,5,0,0" Text="{Binding Purpose}" />
+                                            <TextBlock x:Name="Start" Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" Margin="0,3,0,0"
+                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{l:Text Profiles.DefaultCard}" Visibility="Collapsed" />
+                                        </StackPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.SurfaceHover}" />
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.Active}" />
+                                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Evo.ActiveText}" />
+                                            <Setter TargetName="Purpose" Property="Foreground" Value="{DynamicResource Evo.ActiveText}" />
+                                            <Setter TargetName="Start" Property="Foreground" Value="{DynamicResource Evo.ActiveText}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                            <Setter TargetName="Start" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <!-- Chosen for the commands below, which is not the same as active. -->
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Evo.AccentIcon}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
 
-    <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Margin="20,8,20,8" Text="{l:Text Profiles}" />
-        <TextBlock DockPanel.Dock="Top" Margin="20,6,20,10" Text="{l:Text Profiles.Help}" TextWrapping="Wrap"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Section}" Text="{Binding SelectedTitle}" />
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button Style="{StaticResource Small}" Content="{l:Text Profiles.Activate}" Command="{Binding ActivateCommand}" Margin="0,0,8,8"
+                                Visibility="{Binding CanActivate, Converter={StaticResource Visible}}" />
+                        <Button Style="{StaticResource Small}" Content="{l:Text Profiles.SetDefault}" Command="{Binding SetDefaultCommand}" Margin="0,0,8,8"
+                                Visibility="{Binding CanSetDefault, Converter={StaticResource Visible}}" />
+                        <Button Style="{StaticResource Small}" Content="{l:Text Profiles.Duplicate}" Command="{Binding DuplicateCommand}" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource Small}" Content="{l:Text Profiles.Export}" Command="{Binding ExportCommand}" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource Small}" Content="{l:Text Profiles.Delete}" Command="{Binding DeleteCommand}" Margin="0,0,8,8"
+                                Visibility="{Binding IsCustomSelected, Converter={StaticResource Visible}}" />
+                    </WrapPanel>
+                    <HeaderedContentControl Style="{StaticResource Field}" Header="{l:Text Profiles.Programs}">
+                        <TextBox Text="{Binding Applications, UpdateSourceTrigger=LostFocus}" c:Look.Label="{l:Text Profiles.ProgramsHint}"
+                                 AutomationProperties.Name="{l:Text Profiles.Programs}" />
+                    </HeaderedContentControl>
+                    <TextBlock Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" Text="{l:Text Profiles.ProgramsHelp}" />
+                </StackPanel>
+            </Border>
 
-        <StackPanel DockPanel.Dock="Bottom" Margin="20,8,20,16">
-            <TextBlock Text="{l:Text Profiles.Programs}" Margin="0,0,0,4" />
-            <ui:TextBox Text="{Binding Applications, UpdateSourceTrigger=LostFocus}"
-                        AutomationProperties.Name="{l:Text Profiles.Programs}" />
-            <TextBlock Style="{StaticResource Note}" Text="{l:Text Profiles.ProgramsHelp}" />
-            <WrapPanel Margin="0,10,0,0">
-                <Button Content="{l:Text Profiles.Activate}" Command="{Binding ActivateCommand}" Margin="0,0,8,8" />
-                <Button Content="{l:Text Profiles.SetDefault}" Command="{Binding SetDefaultCommand}" Margin="0,0,8,8" />
-                <Button Content="{l:Text Profiles.Export}" Command="{Binding ExportCommand}" Margin="0,0,8,8" />
-                <Button Content="{l:Text Profiles.Import}" Command="{Binding ImportCommand}" Margin="0,0,8,8" />
-                <Button Content="{l:Text Profiles.Delete}" Command="{Binding DeleteCommand}" Margin="0,0,8,8" />
-            </WrapPanel>
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="{l:Text Profiles.Rename}" Command="{Binding RenameCommand}" Margin="8,0,0,0" />
-                <Button DockPanel.Dock="Right" Content="{l:Text Profiles.Duplicate}" Command="{Binding DuplicateCommand}" Margin="8,0,0,0" />
-                <Button DockPanel.Dock="Right" Content="{l:Text Profiles.Add}" Command="{Binding AddCommand}" Margin="8,0,0,0" />
-                <ui:TextBox PlaceholderText="{l:Text Profiles.NewName}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
-                            AutomationProperties.Name="{l:Text Profiles.NewName}">
-                    <ui:TextBox.InputBindings>
-                        <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
-                    </ui:TextBox.InputBindings>
-                </ui:TextBox>
-            </DockPanel>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="{l:Text Profiles.NewLabel}" Margin="0,0,0,8" />
+                    <TextBox c:Look.Label="{l:Text Profiles.NewName}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{l:Text Profiles.NewName}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <UniformGrid Rows="1" Margin="0,12,-12,0">
+                        <Button Style="{StaticResource Primary}" Content="{l:Text Profiles.Add}" Command="{Binding AddCommand}" Margin="0,0,12,0" />
+                        <Button Content="{l:Text Profiles.Rename}" Command="{Binding RenameCommand}" Margin="0,0,12,0"
+                                Visibility="{Binding IsCustomSelected, Converter={StaticResource Visible}}" />
+                        <Button Content="{l:Text Profiles.Import}" Command="{Binding ImportCommand}" Margin="0,0,12,0" />
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Note}" Text="{l:Text Profiles.Help}" />
         </StackPanel>
-
-        <ListBox Margin="20,0" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
-                 HorizontalContentAlignment="Stretch" AutomationProperties.Name="{l:Text Profiles}">
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <DockPanel Margin="4">
-                        <TextBlock DockPanel.Dock="Right" Text="{l:Text Profiles.Default}" Margin="12,0,0,0" Opacity="0.85"
-                                   Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
-                        <TextBlock DockPanel.Dock="Right" Text="{l:Text Profiles.Active}" FontWeight="SemiBold" Margin="12,0,0,0"
-                                   Visibility="{Binding IsActive, Converter={StaticResource Visible}}" />
-                        <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-    </DockPanel>
+    </c:PageFrame>
 </UserControl>

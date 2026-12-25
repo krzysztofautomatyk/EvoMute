@@ -8,7 +8,8 @@ public interface IDialogs
 
     void Error(string text);
 
-    bool Confirm(string text);
+    /// <param name="action">What the button that agrees says; "OK" without it.</param>
+    bool Confirm(string text, string? action = null);
 
     /// <summary>Returns null when the user cancels.</summary>
     string? ChooseSaveFile(string fileName, string filter = "ZIP|*.zip");
@@ -16,11 +17,13 @@ public interface IDialogs
     /// <summary>Returns null when the user cancels.</summary>
     string? ChooseOpenFile(string filter);
 
-    /// <summary>Throws what starting the shell throws.</summary>
     /// <summary>Returns the path of a program file, or null when the user cancels.</summary>
     string? ChooseProgram();
 
     void OpenFolder(string path);
+
+    /// <summary>Opens an address in the browser.</summary>
+    void OpenLink(string address);
 
     void RevealFile(string path);
 }

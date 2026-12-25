@@ -15,8 +15,11 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     private readonly IDialogs _dialogs;
     private readonly IUiDispatcher _ui;
 
-    public UpdatesViewModel(UpdateCoordinator updates, SettingsService settings, IDialogs dialogs, IUiDispatcher ui)
+    /// <param name="signed">This build installs only releases that the publisher signed.</param>
+    public UpdatesViewModel(
+        UpdateCoordinator updates, SettingsService settings, IDialogs dialogs, IUiDispatcher ui, bool signed = false)
     {
+        ChecksPublisher = signed;
         _updates = updates;
         _settings = settings;
         _dialogs = dialogs;
@@ -31,6 +34,17 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     public string Installed => _updates.CurrentVersion == default ? Strings.Get("Updates.NotInstalled") : _updates.CurrentVersion.ToString();
 
     public string Available => State.Version?.ToString() ?? "-";
+
+    /// <summary>The newest version that is known to be the newest, or that nobody looked.</summary>
+    public string Latest => State.Phase == UpdatePhase.UpToDate ? Installed
+        : State.Version is not null ? string.Join(" · ", new[] { Available, SizeText }.Where(t => t.Length > 0))
+        : Strings.Get("Updates.Unknown");
+
+    public bool ChecksPublisher { get; }
+
+    public string PublisherTitle => Strings.Get(ChecksPublisher ? "Updates.Publisher.Checked" : "Updates.Publisher.Unchecked");
+
+    public string PublisherText => Strings.Get(ChecksPublisher ? "Updates.Signed" : "Updates.Unsigned");
 
     public string Notes => State.Release?.Notes ?? "";
 
@@ -67,6 +81,8 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     public bool CanDownload => CanCheck && State.Phase == UpdatePhase.Available;
 
     public bool CanInstall => CanCheck && State.Phase == UpdatePhase.ReadyToInstall;
+
+    public bool HasHistory => _updates.Record.History.Count > 0;
 
     public bool CanRollBack => Previous is not null;
 
@@ -147,7 +163,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RollBack()
     {
-        if (Previous is { } previous && _dialogs.Confirm(Strings.Format("Updates.RollBackConfirm", previous)))
+        if (Previous is { } previous && _dialogs.Confirm(Strings.Format("Updates.RollBackConfirm", previous), Strings.Get("Updates.RollBackAction")))
         {
             await _updates.RollBackAsync();
         }

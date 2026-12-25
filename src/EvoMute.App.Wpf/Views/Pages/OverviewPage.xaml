@@ -1,77 +1,178 @@
 <UserControl x:Class="EvoMute.Desktop.Views.Pages.OverviewPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:EvoMute.Desktop.Controls"
+             xmlns:vm="clr-namespace:EvoMute.Desktop.ViewModels"
+             xmlns:core="clr-namespace:EvoMute.Core;assembly=EvoMute.Core"
              xmlns:l="clr-namespace:EvoMute.Desktop">
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="Visible" />
-    </UserControl.Resources>
-
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Style="{StaticResource PageBody}">
-            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text Section.Overview}" />
-
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text Overview.Actions}" />
-            <WrapPanel>
-                <Button Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" Margin="0,0,8,8" IsEnabled="{Binding CanPause}" />
-                <Button Content="{l:Text MuteNow}" Command="{Binding MuteNowCommand}" Margin="0,0,8,8" />
-                <Button Content="{l:Text RestoreAudio}" Command="{Binding RestoreAudioCommand}" Margin="0,0,8,8" />
-                <Button Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" Margin="0,0,8,8" />
-            </WrapPanel>
-
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text Microphone}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="{Binding Microphone}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Style="{StaticResource Note}" Text="{Binding MicrophoneNote}" Margin="0,8,0,0"
-                               Visibility="{Binding NotListening, Converter={StaticResource Visible}}" />
-                    <StackPanel Visibility="{Binding Listening, Converter={StaticResource Visible}}">
-                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Level}" Margin="0,8,0,0">
-                            <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" Height="8"
-                                         AutomationProperties.Name="{l:Text Level}" />
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Overview.Detection}">
-                            <ProgressBar Maximum="1" Value="{Binding Probability, Mode=OneWay}" Height="8"
-                                         AutomationProperties.Name="{l:Text Overview.Detection}" />
-                        </HeaderedContentControl>
-                        <TextBlock Text="{Binding SpeechText}" />
+    <c:PageFrame Header="{l:Text Section.Overview}">
+        <StackPanel>
+            <Border Height="301" CornerRadius="{StaticResource RadiusCard}" BorderThickness="{DynamicResource Evo.CardBorder}" BorderBrush="{DynamicResource Evo.CardStroke}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource Evo.Surface}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Active">
+                                <Setter Property="Background" Value="{DynamicResource Evo.Hero}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Restoring">
+                                <Setter Property="Background" Value="{DynamicResource Evo.Hero}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid Margin="16,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" MinHeight="107" />
+                        <RowDefinition />
+                        <RowDefinition Height="73" />
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <DockPanel Margin="0,18,0,0" Height="32">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" VerticalAlignment="Center"
+                                      Margin="16,0,0,0" AutomationProperties.Name="{l:Text Enabled}" ToolTip="{l:Text Enabled}" />
+                            <Path x:Name="HeroIcon" Margin="0,-1,12,0" VerticalAlignment="Center" Stroke="{Binding Foreground, ElementName=HeroTitle}">
+                                <Path.Style>
+                                    <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                                        <Setter Property="Data" Value="{StaticResource Icon.CheckCircle}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Muted">
+                                                <Setter Property="Data" Value="{StaticResource Icon.Mute}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Restoring">
+                                                <Setter Property="Data" Value="{StaticResource Icon.Restore}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Paused">
+                                                <Setter Property="Data" Value="{StaticResource Icon.PauseCircle}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Off">
+                                                <Setter Property="Data" Value="{StaticResource Icon.OffCircle}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Warning">
+                                                <Setter Property="Data" Value="{StaticResource Icon.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Error">
+                                                <Setter Property="Data" Value="{StaticResource Icon.ErrorCircle}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                            <TextBlock x:Name="HeroTitle" Text="{Binding Hero.Title}" FontSize="{StaticResource FontSizeHero}" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2"
+                                       AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource Evo.Green}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Muted">
+                                                <Setter Property="Foreground" Value="{DynamicResource Evo.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Warning">
+                                                <Setter Property="Foreground" Value="{DynamicResource Evo.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Paused">
+                                                <Setter Property="Foreground" Value="{DynamicResource Evo.Muted}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Off">
+                                                <Setter Property="Foreground" Value="{DynamicResource Evo.Muted}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Hero.Tone}" Value="Error">
+                                                <Setter Property="Foreground" Value="{DynamicResource Evo.Error}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DockPanel>
+                        <TextBlock x:Name="HeroText" Text="{Binding Hero.Text}" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" Margin="0,12,0,0"
+                                   Foreground="{DynamicResource Evo.Muted}" MaxHeight="84" TextTrimming="CharacterEllipsis" ToolTip="{Binding Hero.Text}"
+                                   AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
                     </StackPanel>
+                    <c:Waveform x:Name="Wave" Grid.Row="1" Height="100" MaxHeight="100" Margin="0,0,4,0" VerticalAlignment="Center"
+                                Level="{Binding Level}" IsLive="{Binding Listening}"
+                                Tick="{Binding Tick}" Fill="{Binding Foreground, ElementName=HeroTitle}"
+                                ToolTip="{Binding MicrophoneNote}" AutomationProperties.HelpText="{Binding MicrophoneNote}"
+                                AutomationProperties.Name="{l:Text Level}" />
+                    <DockPanel Grid.Row="2">
+                        <Button x:Name="ProfileLink" DockPanel.Dock="Right" Style="{StaticResource Link}" FontSize="{StaticResource FontSizeCard}" FontWeight="SemiBold"
+                                Foreground="{DynamicResource Evo.Text}" Margin="0,1,-7,0" VerticalAlignment="Center" Content="{Binding Profile}"
+                                Command="{Binding ShowProfilesCommand}" AutomationProperties.HelpText="{l:Text Overview.ChangeProfile}"
+                                ToolTip="{l:Text Overview.ChangeProfile}" />
+                        <TextBlock Text="{l:Text Overview.ActiveProfile}" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"
+                                   Margin="1,-9,0,0" Foreground="{DynamicResource Evo.Muted}" />
+                    </DockPanel>
+                </Grid>
+            </Border>
+
+            <Grid Margin="0,17,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="11" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}" Margin="0" Padding="16,0" Height="155">
+                    <StackPanel Margin="1,17,0,0">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Microphone}" Stroke="{DynamicResource Evo.AccentIcon}"
+                              HorizontalAlignment="Left" Margin="-1,0,0,0" />
+                        <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{l:Text Microphone}" Margin="0,2,0,0" />
+                        <TextBlock Style="{StaticResource Value}" FontSize="{StaticResource FontSizeCard}" Text="{Binding MicrophoneState}" Margin="0,2,0,0" />
+                        <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{Binding Microphone}" Margin="0,9,0,0"
+                                   ToolTip="{Binding Microphone}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0" Padding="16,0" Height="155">
+                    <Grid>
+                        <StackPanel Margin="1,17,0,0">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Devices}" Stroke="{DynamicResource Evo.AccentIcon}"
+                                  HorizontalAlignment="Left" Margin="-1,0,0,0" />
+                            <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{l:Text Overview.Sound}" Margin="0,2,0,0"
+                                       ToolTip="{Binding Output}" />
+                            <TextBlock Style="{StaticResource Value}" FontSize="{StaticResource FontSizeCard}" Text="{Binding SoundState}" Margin="0,2,0,0" />
+                            <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{Binding SoundDetail}" Margin="0,9,0,0"
+                                       ToolTip="{Binding Output}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource Link}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,11,-7,0"
+                                Content="{Binding SoundActionText}" Command="{Binding SwitchSoundCommand}" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16,0" Height="118">
+                <StackPanel Margin="0,16,0,0">
+                    <DockPanel Height="38">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,-7,0">
+                            <Button Style="{StaticResource Link}" Content="{Binding ManagedText}" Command="{Binding ShowRulesCommand}"
+                                    Visibility="{Binding HasRules, Converter={StaticResource Visible}}" />
+                            <Button Style="{StaticResource Link}" Content="{Binding ProtectedText}" Command="{Binding ShowProtectedCommand}"
+                                    Visibility="{Binding HasProtected, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Overview.Mode}" VerticalAlignment="Center" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ComboBox Style="{StaticResource ChoiceInCard}" c:Look.Icon="{StaticResource Icon.Wave}" Margin="0,5,0,0"
+                              ItemsSource="{Binding OperatingModeChoices}" SelectedValuePath="Value" SelectedValue="{Binding OperatingMode}"
+                              AutomationProperties.Name="{l:Text Overview.Mode}" />
                 </StackPanel>
             </Border>
 
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text Output}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="{Binding Output}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding ModeText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-            </Border>
-
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text AppRules}" />
-            <UniformGrid Columns="3">
-                <Border Style="{StaticResource Card}" Margin="0,0,8,8">
-                    <StackPanel>
-                        <TextBlock Text="{Binding ManagedCount}" FontSize="{StaticResource FontSizeTitle}" />
-                        <TextBlock Text="{l:Text Overview.Managed}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="0,0,8,8">
-                    <StackPanel>
-                        <TextBlock Text="{Binding ProtectedCount}" FontSize="{StaticResource FontSizeTitle}" />
-                        <TextBlock Text="{l:Text Overview.Protected}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="0,0,0,8">
-                    <StackPanel>
-                        <TextBlock Text="{Binding MutedText}" FontSize="{StaticResource FontSizeTitle}" TextWrapping="Wrap" />
-                        <TextBlock Text="{l:Text Overview.Muted}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-            </UniformGrid>
-
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text Overview.Recovery}" />
-            <Border Style="{StaticResource Card}">
-                <TextBlock Text="{Binding RecoveryText}" TextWrapping="Wrap" />
-            </Border>
+            <Grid Margin="0,17,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="11" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="ActionButton" Style="{StaticResource Primary}" Content="{Binding ActionText}" Command="{Binding ActCommand}" IsEnabled="{Binding CanAct}" />
+                <Button x:Name="PauseButton" Grid.Column="2" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" IsEnabled="{Binding CanPause}" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0" ToolTip="{l:Text Onboarding.Privacy}">
+                <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Shield}" Margin="0,-8,8,0" Width="24" Height="24" RenderTransformOrigin="0.5,0.5">
+                    <Path.RenderTransform>
+                        <ScaleTransform ScaleX="0.85" ScaleY="0.85" />
+                    </Path.RenderTransform>
+                </Path>
+                <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{l:Text Overview.Local}" />
+            </StackPanel>
         </StackPanel>
-    </ScrollViewer>
+    </c:PageFrame>
 </UserControl>

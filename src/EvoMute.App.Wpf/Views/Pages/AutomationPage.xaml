@@ -1,70 +1,92 @@
 <UserControl x:Class="EvoMute.Desktop.Views.Pages.AutomationPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:c="clr-namespace:EvoMute.Desktop.Controls"
+             xmlns:vm="clr-namespace:EvoMute.Desktop.ViewModels"
+             xmlns:core="clr-namespace:EvoMute.Core;assembly=EvoMute.Core"
              xmlns:l="clr-namespace:EvoMute.Desktop">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Style="{StaticResource PageBody}">
-            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text Section.Automation}" />
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text Detection}" />
-            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Trigger}">
-                <ComboBox ItemsSource="{Binding Triggers}" SelectedValuePath="Value"
-                          SelectedValue="{Binding Trigger}" AutomationProperties.Name="{l:Text Trigger}" />
-            </HeaderedContentControl>
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text Behaviour}" />
-            <Border Style="{StaticResource Card}">
-                <TextBlock Text="{Binding BehaviourText}" TextWrapping="Wrap" LineHeight="22"
-                           AutomationProperties.Name="{Binding BehaviourText}" />
-            </Border>
-            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Sensitivity}"
-                                    Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Sensitivity, StringFormat={}{0}%}" />
-                    <Slider Style="{StaticResource Tuner}" Minimum="5" Maximum="95" TickFrequency="5" SmallChange="5" LargeChange="10"
-                            Value="{Binding Sensitivity}" AutomationProperties.Name="{l:Text Sensitivity}" />
-                </DockPanel>
-            </HeaderedContentControl>
-            <StackPanel Visibility="{Binding ShowTuning, Converter={StaticResource Visible}}">
-                <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text MinimumLevel}">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding MinimumLevel, StringFormat={}{0} dB}" />
-                        <Slider Style="{StaticResource Tuner}" Minimum="-90" Maximum="-20" TickFrequency="5" SmallChange="5" LargeChange="10"
-                                Value="{Binding MinimumLevel}" AutomationProperties.Name="{l:Text MinimumLevel}" />
-                    </DockPanel>
-                </HeaderedContentControl>
-                <HeaderedContentControl Style="{StaticResource Row}">
+    <c:PageFrame Header="{l:Text Section.Automation}">
+        <StackPanel>
+            <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Trigger}" ItemsSource="{Binding Triggers}" SelectedValuePath="Value"
+                      SelectedValue="{Binding Trigger}" AutomationProperties.Name="{l:Text Trigger}" />
+            <Expander Style="{StaticResource DetailRow}" AutomationProperties.Name="{l:Text Behaviour}">
+                <Expander.Header>
+                    <StackPanel Margin="0,12,0,18">
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Behaviour}" />
+                        <WrapPanel Margin="0,14,0,0" TextElement.FontWeight="Normal" TextElement.FontSize="{StaticResource FontSizeCard}"
+                                   TextElement.Foreground="{DynamicResource Evo.Green}">
+                            <TextBlock Text="{l:Text Flow.Playing}" VerticalAlignment="Center" />
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ArrowRight}" Stroke="{DynamicResource Evo.Green}" Margin="14,3,14,0" />
+                            <TextBlock Text="{Binding ActionText, Mode=OneWay}" VerticalAlignment="Center" />
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ArrowRight}" Stroke="{DynamicResource Evo.Green}" Margin="14,3,14,0" />
+                            <TextBlock Text="{l:Text Flow.Back}" VerticalAlignment="Center" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Note}" FontWeight="Normal" Margin="0,14,0,0" Text="{Binding ReturnText, Mode=OneWay}" />
+                    </StackPanel>
+                </Expander.Header>
+                <TextBlock Style="{StaticResource Note}" LineHeight="26" Text="{Binding BehaviourText}" />
+            </Expander>
+            <CheckBox Style="{StaticResource SwitchRow}" Content="{l:Text PauseDuringCalls}" c:Look.Label="{l:Text PauseDuringCallsHelp}"
+                      IsChecked="{Binding PauseDuringCalls}" />
+            <StackPanel Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
+                <Expander Style="{StaticResource DetailRow}" c:Look.Label="{l:Text Sensitivity}" AutomationProperties.Name="{l:Text Sensitivity}">
+                    <Expander.Header>
+                        <TextBlock Style="{StaticResource Value}" Text="{Binding Sensitivity, StringFormat={}{0}%}" />
+                    </Expander.Header>
                     <StackPanel>
-                        <Button HorizontalAlignment="Left" Content="{l:Text Calibrate}" Command="{Binding CalibrateCommand}" />
-                        <TextBlock Style="{StaticResource Note}" Text="{Binding CalibrationText}"
+                        <Slider Style="{StaticResource Tuner}" Minimum="5" Maximum="95" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                Value="{Binding Sensitivity}" AutomationProperties.Name="{l:Text Sensitivity}" />
+                        <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" Text="{l:Text SensitivityHelp}" />
+                    </StackPanel>
+                </Expander>
+                <Expander Style="{StaticResource DetailRow}" c:Look.Label="{l:Text Release}" AutomationProperties.Name="{l:Text Release}">
+                    <Expander.Header>
+                        <TextBlock Style="{StaticResource Value}" Text="{Binding Release, StringFormat={}{0} ms}" />
+                    </Expander.Header>
+                    <StackPanel>
+                        <Slider Style="{StaticResource Tuner}" Minimum="200" Maximum="5000" TickFrequency="100" SmallChange="100" LargeChange="500"
+                                Value="{Binding Release}" AutomationProperties.Name="{l:Text Release}" />
+                        <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" Text="{l:Text ReleaseHelp}" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+            <Expander Style="{StaticResource DetailRow}" c:Look.Label="{l:Text HeadsetReturn}" AutomationProperties.Name="{l:Text HeadsetReturn}"
+                      Visibility="{Binding HeadsetTrigger, Converter={StaticResource Visible}}">
+                <Expander.Header>
+                    <TextBlock Style="{StaticResource Value}" Text="{l:Text HeadsetReturn.When}" />
+                </Expander.Header>
+                <TextBlock Style="{StaticResource Note}" Text="{l:Text Trigger.HeadsetHelp}" />
+            </Expander>
+            <Expander Style="{StaticResource DetailRow}" IsExpanded="{Binding IsAdvanced}" AutomationProperties.Name="{l:Text ShowAdvanced}">
+                <Expander.Header>
+                    <TextBlock Style="{StaticResource Text}" FontWeight="Normal" Text="{l:Text ShowAdvanced}" />
+                </Expander.Header>
+                <StackPanel>
+                    <StackPanel Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
+                        <HeaderedContentControl Style="{StaticResource Field}" Header="{l:Text MinimumLevel}" c:Look.Label="{Binding MinimumLevel, StringFormat={}{0} dB}">
+                            <Slider Style="{StaticResource Tuner}" Minimum="-90" Maximum="-20" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                    Value="{Binding MinimumLevel}" AutomationProperties.Name="{l:Text MinimumLevel}" />
+                        </HeaderedContentControl>
+                        <Button Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,4,0,0" Content="{l:Text Calibrate}" Command="{Binding CalibrateCommand}" />
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding CalibrationText}" Margin="0,8,0,4"
                                    Visibility="{Binding HasCalibrationText, Converter={StaticResource Visible}}"
                                    AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
+                        <HeaderedContentControl Style="{StaticResource Field}" Header="{l:Text Activation}" c:Look.Label="{Binding Activation, StringFormat={}{0} ms}">
+                            <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="500" TickFrequency="10" SmallChange="10" LargeChange="50"
+                                    Value="{Binding Activation}" AutomationProperties.Name="{l:Text Activation}" />
+                        </HeaderedContentControl>
                     </StackPanel>
-                </HeaderedContentControl>
-                <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Activation}">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Activation, StringFormat={}{0} ms}" />
-                        <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="500" TickFrequency="10" SmallChange="10" LargeChange="50"
-                                Value="{Binding Activation}" AutomationProperties.Name="{l:Text Activation}" />
-                    </DockPanel>
-                </HeaderedContentControl>
-            </StackPanel>
-            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text Release}"
-                                    Visibility="{Binding IsAdvanced, Converter={StaticResource Visible}}">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Release, StringFormat={}{0} ms}" />
-                    <Slider Style="{StaticResource Tuner}" Minimum="200" Maximum="5000" TickFrequency="100" SmallChange="100" LargeChange="500"
-                            Value="{Binding Release}" AutomationProperties.Name="{l:Text Release}" />
-                </DockPanel>
-            </HeaderedContentControl>
-            <CheckBox Content="{l:Text PauseDuringCalls}" IsChecked="{Binding PauseDuringCalls}" />
-            <TextBlock Style="{StaticResource Note}" Text="{l:Text PauseDuringCallsHelp}" />
-            <CheckBox Content="{l:Text AskAboutBrowserCalls}" IsChecked="{Binding AskAboutBrowserCalls}"
-                      IsEnabled="{Binding PauseDuringCalls}" />
-            <HeaderedContentControl Style="{StaticResource Row}" Header="{l:Text CallApplications}"
-                                    Visibility="{Binding IsAdvanced, Converter={StaticResource Visible}}">
-                <TextBox Text="{Binding CallApplications, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="{l:Text CallApplications}" />
-            </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Field}" Header="{l:Text ReleaseHeadset}" c:Look.Label="{Binding Release, StringFormat={}{0} ms}" Visibility="{Binding HeadsetTrigger, Converter={StaticResource Visible}}">
+                        <Slider Style="{StaticResource Tuner}" Minimum="200" Maximum="5000" TickFrequency="100" SmallChange="100" LargeChange="500"
+                                Value="{Binding Release}" AutomationProperties.Name="{l:Text ReleaseHeadset}" />
+                    </HeaderedContentControl>
+                    <CheckBox Style="{StaticResource Tick}" Margin="0,10,0,6" Content="{l:Text AskAboutBrowserCalls}" IsChecked="{Binding AskAboutBrowserCalls}"
+                              IsEnabled="{Binding PauseDuringCalls}" />
+                    <HeaderedContentControl Style="{StaticResource Field}" Header="{l:Text CallApplications}">
+                        <TextBox Text="{Binding CallApplications, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:Text CallApplications}" />
+                    </HeaderedContentControl>
+                </StackPanel>
+            </Expander>
         </StackPanel>
-    </ScrollViewer>
+    </c:PageFrame>
 </UserControl>

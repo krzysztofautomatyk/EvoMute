@@ -1,19 +1,84 @@
 <UserControl x:Class="EvoMute.Desktop.Views.Pages.DiagnosticsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:c="clr-namespace:EvoMute.Desktop.Controls"
+             xmlns:vm="clr-namespace:EvoMute.Desktop.ViewModels"
+             xmlns:core="clr-namespace:EvoMute.Core;assembly=EvoMute.Core"
              xmlns:l="clr-namespace:EvoMute.Desktop">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Style="{StaticResource PageBody}">
-            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Text Section.Diagnostics}" />
-            <TextBlock Style="{StaticResource Section}" Text="{l:Text Activity}" />
-            <ListBox ItemsSource="{Binding Activity}" Height="96" Focusable="False"
-                     AutomationProperties.Name="{l:Text Activity}" />
-            <TextBlock Style="{StaticResource Note}" Text="{l:Text Activity.Help}" />
-            <WrapPanel Margin="0,12,0,0">
-                <Button Content="{l:Text Diagnostics}" Command="{Binding SaveDiagnosticsCommand}" Margin="0,0,8,0" />
-                <Button Content="{l:Text OpenLogs}" Command="{Binding OpenLogsCommand}" />
-            </WrapPanel>
+    <c:PageFrame Header="{l:Text Section.Diagnostics}" BackCommand="{Binding DataContext.BackCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+        <StackPanel>
+            <Expander Style="{StaticResource DetailRow}" c:Look.Label="{l:Text Diagnostics.Engine}" AutomationProperties.Name="{l:Text Diagnostics.Engine}">
+                <Expander.Header>
+                    <TextBlock Style="{StaticResource Value}" Text="{Binding Overview.Hero.Title}" />
+                </Expander.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding Overview.Hero.Text}" Margin="0,0,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="30" />
+                            <RowDefinition Height="Auto" MinHeight="30" />
+                            <RowDefinition Height="Auto" MinHeight="30" />
+                            <RowDefinition Height="Auto" MinHeight="30" />
+                            <RowDefinition Height="Auto" MinHeight="30" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Note}" Text="{l:Text Microphone}" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource Text}" FontSize="{StaticResource FontSizeNote}" Text="{Binding Overview.Microphone}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource Note}" Text="{l:Text Output}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Text}" FontSize="{StaticResource FontSizeNote}" Text="{Binding Overview.Output}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource Note}" Text="{l:Text Level}" />
+                        <ProgressBar Grid.Row="2" Grid.Column="1" Style="{StaticResource Meter}" VerticalAlignment="Center" Maximum="1"
+                                     Value="{Binding Overview.Level, Mode=OneWay}" AutomationProperties.Name="{l:Text Level}" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource Note}" Text="{l:Text Overview.Detection}" />
+                        <ProgressBar Grid.Row="3" Grid.Column="1" Style="{StaticResource Meter}" VerticalAlignment="Center" Maximum="1"
+                                     Value="{Binding Overview.Probability, Mode=OneWay}" AutomationProperties.Name="{l:Text Overview.Detection}" />
+                        <TextBlock Grid.Row="4" Style="{StaticResource Note}" Text="{l:Text Overview.Recovery}" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Text}" FontSize="{StaticResource FontSizeNote}" Text="{Binding Overview.RecoveryText}" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding Overview.MicrophoneNote}" Margin="0,6,0,0"
+                               Visibility="{Binding Overview.NotListening, Converter={StaticResource Visible}}" />
+                </StackPanel>
+            </Expander>
+            <Border Style="{StaticResource Card}" MinHeight="220" Margin="0,0,0,20">
+                <StackPanel>
+                    <DockPanel>
+                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource ChoiceSmall}" Width="230" ItemsSource="{Binding Settings.ActivityFilters}"
+                                  SelectedValuePath="Value" SelectedValue="{Binding Settings.ActivityFilter}" AutomationProperties.Name="{l:Text Activity.Filter}" />
+                        <TextBlock Style="{StaticResource Section}" Text="{l:Text Activity}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <StackPanel Visibility="{Binding Settings.HasNoActivity, Converter={StaticResource Visible}}" Margin="0,14,0,0">
+                        <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{l:Text Activity.None}" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource Note}" Margin="0,16,0,0" Text="{l:Text Activity.Hint}" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Settings.Activity}" Margin="0,10,0,0" Focusable="False" AutomationProperties.Name="{l:Text Activity}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Evo.Line}" Padding="0,9">
+                                    <DockPanel>
+                                        <TextBlock Style="{StaticResource Note}" Width="96" Text="{Binding Time}" />
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Result}" />
+                                        <TextBlock Style="{StaticResource Text}" FontSize="{StaticResource FontSizeNote}" Text="{Binding Cause}" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" Margin="0,14,0,0" Text="{l:Text Activity.Help}" />
+                </StackPanel>
+            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="365*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="386*" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource Primary}" Content="{l:Text Diagnostics}" Command="{Binding Settings.SaveDiagnosticsCommand}" />
+                <Button Grid.Column="2" Content="{l:Text OpenLogs}" Command="{Binding Settings.OpenLogsCommand}" />
+            </Grid>
+            <TextBlock Style="{StaticResource Note}" Margin="0,14,0,0" Text="{l:Text Diagnostics.Privacy}" />
         </StackPanel>
-    </ScrollViewer>
+    </c:PageFrame>
 </UserControl>

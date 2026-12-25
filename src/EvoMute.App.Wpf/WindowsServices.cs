@@ -5,16 +5,17 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using EvoMute.App;
 using EvoMute.Desktop.ViewModels;
+using EvoMute.Desktop.Views;
 
 namespace EvoMute.Desktop;
 
 internal sealed class WindowsDialogs : IDialogs
 {
-    public void Info(string text) => Show(text, MessageBoxButton.OK, MessageBoxImage.Information);
+    public void Info(string text) => Show(text, DialogKind.Info);
 
-    public void Error(string text) => Show(text, MessageBoxButton.OK, MessageBoxImage.Error);
+    public void Error(string text) => Show(text, DialogKind.Error);
 
-    public bool Confirm(string text) => Show(text, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
+    public bool Confirm(string text, string? action = null) => Show(text, DialogKind.Question, action);
 
     public string? ChooseOpenFile(string filter)
     {
@@ -41,10 +42,34 @@ internal sealed class WindowsDialogs : IDialogs
 
     public void OpenFolder(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
 
+    // Only addresses the program itself knows; anything else would start whatever it names.
+    public void OpenLink(string address)
+    {
+        if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+        }
+    }
+
     public void RevealFile(string path) => Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
 
-    private static MessageBoxResult Show(string text, MessageBoxButton buttons, MessageBoxImage image) =>
-        System.Windows.MessageBox.Show(text, "EvoMute", buttons, image);
+    // The styles are there only while the main window is: the tray menu asks with the message box of Windows.
+    private static bool Show(string text, DialogKind kind, string? action = null)
+    {
+        if (System.Windows.Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault(w => w.IsVisible) is { } owner)
+        {
+            return DialogWindow.Ask(owner, text, kind, action);
+        }
+
+        return System.Windows.MessageBox.Show(text, "EvoMute",
+            kind == DialogKind.Question ? MessageBoxButton.OKCancel : MessageBoxButton.OK,
+            kind switch
+            {
+                DialogKind.Error => MessageBoxImage.Error,
+                DialogKind.Question => MessageBoxImage.Question,
+                _ => MessageBoxImage.Information,
+            }) == MessageBoxResult.OK;
+    }
 }
 
 internal sealed class DispatcherUi(Dispatcher dispatcher) : IUiDispatcher

@@ -13,6 +13,8 @@
     <Product>EvoMute</Product>
     <Company>EvoMute contributors</Company>
     <Copyright>Copyright (c) 2026 EvoMute contributors</Copyright>
+    <!-- Opened in the browser from "About"; the program itself loads nothing from it. -->
+    <PackageProjectUrl>https://github.com/krzysztofautomatyk/EvoMute</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DefineConstants Condition="'$(ExtraDefine)' != ''">$(DefineConstants);$(ExtraDefine)</DefineConstants>
     <Nullable>enable</Nullable>

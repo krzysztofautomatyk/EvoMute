@@ -23,6 +23,9 @@ internal static partial class Strings
 
     public static string UserFolder => Path.Combine(AppPaths.DataDirectory, "languages");
 
+    /// <summary>The code of the language in use, such as "pl".</summary>
+    public static string CurrentCode => _current.Code;
+
     public static IEnumerable<string> Keys => English.Texts.Keys;
 
     /// <summary>Reads the user's language files again and returns what was wrong with them.</summary>

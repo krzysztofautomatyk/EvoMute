@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
-using Wpf.Ui.Markup;
 using EvoMute.Core;
 using EvoMute.Infrastructure;
 using EvoMute.Desktop.ViewModels;
@@ -51,7 +50,8 @@ internal sealed class SettingsWindows : IDisposable
                     _services.GetRequiredService<IEvoMuteController>(),
                     _settings,
                     _services.GetRequiredService<IAudioDeviceManager>(),
-                    _tray),
+                    _tray,
+                    _services.GetRequiredService<AppActions>()),
                 new SettingsViewModel(
                     _services.GetRequiredService<IEvoMuteController>(),
                     _settings,
@@ -67,9 +67,9 @@ internal sealed class SettingsWindows : IDisposable
                     _services.GetRequiredService<IRunningApplications>(),
                     dialogs,
                     new TimerDebouncer(),
-                    new IconStore(Path.Combine(AppPaths.DataDirectory, "icons"), ProgramIcons.Extract, ProgramIcons.ToPng)),
+                    new IconStore(Path.Combine(AppPaths.DataDirectory, "icons"), ProgramIcons.Extract, ProgramIcons.ToPng, describe: ProgramIcons.Describe)),
                 new ProfilesViewModel(_settings, dialogs),
-                new UpdatesViewModel(_services.GetRequiredService<UpdateCoordinator>(), _settings, dialogs, _ui));
+                new UpdatesViewModel(_services.GetRequiredService<UpdateCoordinator>(), _settings, dialogs, _ui, Updating.ChecksPublisher));
             var window = new MainWindow(model);
             window.Closed += (_, _) =>
             {
@@ -141,12 +141,7 @@ internal sealed class SettingsWindows : IDisposable
         }
 
         var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources.MergedDictionaries.Add(new ThemesDictionary());
-        app.Resources.MergedDictionaries.Add(new ControlsDictionary());
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary
-        {
-            Source = new Uri("pack://application:,,,/EvoMute.Wpf;component/Themes/Styles.xaml"),
-        });
+        Appearance.Load(app);
         SystemParameters.StaticPropertyChanged += OnSystemChanged;
         _loaded = true;
         Appearance.Apply(_settings.Current);
@@ -179,12 +174,12 @@ internal sealed class SettingsWindows : IDisposable
         }
     }
 
-    // High Contrast switched while there is no window to hear of it. Raised on a thread of its own.
+    // Theme, accent or High Contrast changed in Windows. Raised on a thread of its own.
     private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (e.Category == UserPreferenceCategory.Accessibility)
+        if (e.Category is UserPreferenceCategory.Accessibility or UserPreferenceCategory.General or UserPreferenceCategory.Color)
         {
-            _ui.Post(() => TrayAppearance.Apply(_settings.Current));
+            _ui.Post(() => Apply(_settings.Current));
         }
     }
 

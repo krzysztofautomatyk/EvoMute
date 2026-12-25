@@ -20,6 +20,7 @@ public enum ApplicationFilter
     WithSound,
     WithRule,
     NotRunning,
+    Protected,
 }
 
 /// <summary>One application: its rule, or the default it gets without one.</summary>
@@ -50,6 +51,14 @@ public sealed partial class ApplicationRow : ObservableObject
 
     public string Name => _rule.Application;
 
+    /// <summary>The name its maker gave the program, or the process name while that is not known.</summary>
+    public string Title => Name == KnownApplications.SystemSounds ? Strings.Get("AppRules.SystemSounds") : _icons.TitleOf(Name) ?? Name;
+
+    /// <summary>What it does now, with the process name when the title hides it.</summary>
+    public string Detail => Title.Equals(Name, StringComparison.OrdinalIgnoreCase) || Name == KnownApplications.SystemSounds
+        ? Status
+        : $"{Name} · {Status}";
+
     private readonly int? _soundPercent;
 
     /// <summary>Has a sound session now.</summary>
@@ -59,6 +68,7 @@ public sealed partial class ApplicationRow : ObservableObject
 
     public string Status => _soundPercent is { } level
         ? Strings.Format("AppRules.HasSound", level)
+        : Name == KnownApplications.SystemSounds ? Strings.Get("AppRules.NoSoundNow")
         : Strings.Get(ProcessRuns ? "AppRules.Silent" : "AppRules.NotRunning");
 
     [ObservableProperty]
@@ -86,12 +96,12 @@ public sealed partial class ApplicationRow : ObservableObject
 
     public string DefaultIconName => Named("AppRules.DefaultIcon");
 
-    private string Named(string key) => $"{Name}: {Strings.Get(key)}";
+    private string Named(string key) => $"{Title}: {Strings.Get(key)}";
 
     /// <summary>A PNG, or null; then <see cref="Letter"/> stands in.</summary>
     public byte[]? Icon => _icons.Get(Name);
 
-    public string Letter => Name.TrimStart('*', ' ') is { Length: > 0 } text ? text[..1].ToUpperInvariant() : "?";
+    public string Letter => Title.TrimStart('*', ' ') is { Length: > 0 } text ? text[..1].ToUpperInvariant() : "?";
 
     public bool HasCustomIcon => _icons.HasCustom(Name);
 
@@ -231,6 +241,28 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
 
     public string SelectionText => Strings.Format("AppRules.Selected", Rows.Count(r => r.IsSelected));
 
+    public bool IsEmpty => Rows.Count == 0;
+
+    /// <summary>Why the list is empty.</summary>
+    public string EmptyText => Strings.Get(Search.Trim().Length > 0 || Filter != ApplicationFilter.All ? "AppRules.NoMatch" : "AppRules.None");
+
+    /// <summary>The boxes for choosing several programs are shown.</summary>
+    [ObservableProperty]
+    public partial bool IsSelecting { get; set; }
+
+    /// <summary>The line for a new rule is shown.</summary>
+    [ObservableProperty]
+    public partial bool IsAdding { get; set; }
+
+    // A selection nobody sees must not be changed by the next command.
+    partial void OnIsSelectingChanged(bool value)
+    {
+        if (!value)
+        {
+            ClearSelection();
+        }
+    }
+
     partial void OnSearchChanged(string value) => Load();
 
     partial void OnSortChanged(ApplicationSort value) => Load();
@@ -270,6 +302,12 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void ResetSelected()
     {
+        var count = Rows.Count(r => r.IsSelected && r.HasRule);
+        if (count == 0 || !_dialogs.Confirm(Strings.Format("AppRules.ConfirmReset", count), Strings.Get("AppRules.Reset")))
+        {
+            return;
+        }
+
         foreach (var row in Rows.Where(r => r.IsSelected && r.HasRule))
         {
             Queue(row.Name, null);
@@ -377,13 +415,15 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
             .Concat(_sound.Keys)
             .Append(KnownApplications.SystemSounds)
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(n => n.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase))
             .Select(name => Row(name, rules.GetValueOrDefault(name)))
+            .Where(row => row.Name.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)
+                || row.Title.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase))
             .Where(row => Filter switch
             {
                 ApplicationFilter.WithSound => row.IsRunning,
                 ApplicationFilter.WithRule => row.HasRule,
                 ApplicationFilter.NotRunning => row.HasRule && !row.IsRunning && !row.ProcessRuns,
+                ApplicationFilter.Protected => row is { HasRule: true, Enabled: true, Policy: RulePolicy.Exclude or RulePolicy.Suspend },
                 _ => true,
             })
             .OrderBy(row => Sort switch
@@ -392,7 +432,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
                 ApplicationSort.Policy => (int)row.Policy,
                 _ => 0,
             })
-            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
         // A rebuilt row keeps what the user did with it.
@@ -414,6 +454,8 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(Sorts));
         OnPropertyChanged(nameof(Filters));
         OnPropertyChanged(nameof(ProfileText));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(EmptyText));
         OnSelectionChanged();
     }
 
@@ -455,6 +497,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
         }
 
         NewName = "";
+        IsAdding = false;
         Search = "";
         Filter = ApplicationFilter.All;
         Load();

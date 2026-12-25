@@ -1,12 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="EvoMute">
-  <path d="M104,76 A24,24 0 0 1 152,76 L152,124 A24,24 0 0 1 104,124 Z" fill="#FFFFFF"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round">
-    <path d="M84,118 L84,124 A44,44 0 0 0 172,124 L172,118"/>
-    <path d="M128,170 L128,204"/>
-    <path d="M100,206 L156,206"/>
-    <path d="M60,92 L60,148"/>
-    <path d="M36,108 L36,132"/>
-    <path d="M196,92 L196,148"/>
-    <path d="M220,108 L220,132"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="EvoMute">
+  <g fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round">
+    <path d="M16.1,29.8 L16.1,34.2"/>
+    <path d="M22.8,23.2 L22.8,40.8"/>
+    <path d="M28.9,17.9 L28.9,46.9"/>
+    <path d="M36,26.6 L36,37.4"/>
+    <path d="M42.7,21.3 L42.7,42.7"/>
+    <path d="M49.3,29.8 L49.3,34.2"/>
   </g>
 </svg>

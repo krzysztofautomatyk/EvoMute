@@ -1,96 +1,201 @@
-<ui:FluentWindow x:Class="EvoMute.Desktop.Views.MainWindow"
-                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-                 xmlns:l="clr-namespace:EvoMute.Desktop"
-                 xmlns:pages="clr-namespace:EvoMute.Desktop.Views.Pages"
-                 Title="EvoMute" Width="960" Height="700" MinWidth="760" MinHeight="480"
-                 ExtendsContentIntoTitleBar="True" WindowStartupLocation="CenterScreen"
-                 FontSize="{StaticResource FontSizeBody}"
-                 TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
-    <ui:FluentWindow.InputBindings>
+<Window x:Class="EvoMute.Desktop.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:EvoMute.Desktop.Controls"
+        xmlns:l="clr-namespace:EvoMute.Desktop"
+        xmlns:vm="clr-namespace:EvoMute.Desktop.ViewModels"
+        xmlns:pages="clr-namespace:EvoMute.Desktop.Views.Pages"
+        Title="EvoMute" Width="1076" Height="920" MinWidth="640" MinHeight="420" WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource Font}" FontSize="{StaticResource FontSizeNote}" UseLayoutRounding="True"
+        Background="{DynamicResource Evo.Bg}" Foreground="{DynamicResource Evo.Text}">
+    <!-- The header is drawn here; the frame, the shadow and the rounded corners stay those of Windows. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="88" CornerRadius="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.InputBindings>
         <KeyBinding Key="Escape" Command="{x:Static ApplicationCommands.Close}" />
-    </ui:FluentWindow.InputBindings>
-    <ui:FluentWindow.CommandBindings>
+        <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}" />
+        <KeyBinding Key="BrowserBack" Command="{Binding BackCommand}" />
+    </Window.InputBindings>
+    <Window.CommandBindings>
         <CommandBinding Command="ApplicationCommands.Close" Executed="OnCloseCommand" />
-    </ui:FluentWindow.CommandBindings>
+    </Window.CommandBindings>
 
-    <DockPanel>
-        <ui:TitleBar DockPanel.Dock="Top" Title="EvoMute" />
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="92" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
 
-        <StackPanel DockPanel.Dock="Top" Margin="20,0,20,8" DataContext="{Binding Settings}">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}"
-                        IsEnabled="{Binding Enabled}" VerticalAlignment="Center" />
-                <CheckBox DockPanel.Dock="Right" Content="{l:Text Enabled}" IsChecked="{Binding Enabled}" Margin="0,0,16,0"
-                          VerticalAlignment="Center" MinWidth="0" />
-                <Image x:Name="StateIcon" Width="34" Height="34" AutomationProperties.Name="{l:Text About.Logo}" />
-                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding StatusText}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                               AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
-                    <TextBlock Text="{Binding ProfileText}" FontSize="{StaticResource FontSizeCaption}"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-            </DockPanel>
-            <TextBlock Style="{StaticResource Problem}" Text="{Binding ProblemText}"
-                       Visibility="{Binding HasProblem, Converter={StaticResource Visible}}"
-                       AutomationProperties.LiveSetting="Assertive" l:Announce.Changes="True" />
-            <TextBlock Style="{StaticResource Problem}" Text="{l:Text SaveFailed}"
-                       Visibility="{Binding SaveFailed, Converter={StaticResource Visible}}" />
-            <Button HorizontalAlignment="Left" Margin="0,8,0,0" Content="{l:Text MicrophonePrivacy}"
-                    Command="{Binding OpenMicrophonePrivacyCommand}"
-                    Visibility="{Binding MicrophoneBlocked, Converter={StaticResource Visible}}" />
-            <TextBlock Style="{StaticResource Note}" Text="{Binding FirstRunText}"
-                       Visibility="{Binding ShowFirstRunNote, Converter={StaticResource Visible}}" />
-            <Button x:Name="UpdateBanner" HorizontalAlignment="Left" Margin="0,8,0,0"
-                    DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
-                    Content="{Binding Updates.Banner, Mode=OneWay}" Command="{Binding ShowUpdatesCommand}"
-                    Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
+        <Grid Margin="18,0">
+            <Border Width="45" Height="45" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,17,0,0">
+                <Border.Background>
+                    <ImageBrush ImageSource="{StaticResource Logo}" />
+                </Border.Background>
+            </Border>
+            <TextBlock Text="EvoMute" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold" VerticalAlignment="Top" Margin="56,23,120,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,24,0,0">
+                <Button x:Name="Minimize" Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionMinimize}" Click="OnMinimize"
+                        AutomationProperties.Name="{l:Text Window.Minimize}" ToolTip="{l:Text Window.Minimize}" />
+                <Button x:Name="Maximize" Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionMaximize}" Click="OnMaximize"
+                        AutomationProperties.Name="{l:Text Window.Maximize}" />
+                <Button Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionClose}" Command="{x:Static ApplicationCommands.Close}"
+                        AutomationProperties.Name="{l:Text Close}" ToolTip="{l:Text Close}" />
+            </StackPanel>
+            <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource Evo.Line}" />
+        </Grid>
+
+        <StackPanel Grid.Row="1" Margin="18,14,18,0">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Settings.SaveFailed}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Updates.HasUpdate, Mode=OneWay}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <Border Style="{StaticResource Notice}" Margin="0,0,0,8" Visibility="{Binding Settings.SaveFailed, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource Problem}" Text="{l:Text SaveFailed}" />
+            </Border>
+            <Border Style="{StaticResource Notice}" Margin="0,0,0,8" Visibility="{Binding Updates.HasUpdate, Mode=OneWay, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Content="{l:Text Updates.Show}" Command="{Binding OpenCommand}"
+                            CommandParameter="{x:Static vm:Section.Updates}" />
+                    <TextBlock Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding Updates.Banner, Mode=OneWay}" />
+                </DockPanel>
+            </Border>
         </StackPanel>
 
-        <pages:OnboardingPage DockPanel.Dock="Top" DataContext="{Binding Settings}"
-                              Visibility="{Binding IsOnboarding, Converter={StaticResource Visible}}" />
-        <CheckBox DockPanel.Dock="Bottom" Margin="20,4,0,8" HorizontalAlignment="Left" Content="{l:Text ShowAdvanced}"
-                  IsChecked="{Binding Settings.IsAdvanced}"
-                  Visibility="{Binding Settings.ShowPages, Converter={StaticResource Visible}}" />
-        <TabControl Style="{StaticResource Sidebar}" SelectedIndex="{Binding SelectedIndex}"
+        <!-- First start: the steps stand where the side bar will be. -->
+        <Grid Grid.Row="2" Visibility="{Binding Settings.IsOnboarding, Converter={StaticResource Visible}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <StackPanel Width="260" Margin="18,28,17,0">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <ContentControl Style="{StaticResource Step}" Tag="{Binding Settings.OnboardingAtScenario}" c:Look.Done="{Binding Settings.ScenarioDone, Mode=OneWay}" Content="{l:Text Onboarding.Title.1}" />
+                <ContentControl Style="{StaticResource Step}" Tag="{Binding Settings.OnboardingAtDevices}" c:Look.Done="{Binding Settings.DevicesDone, Mode=OneWay}" Content="{l:Text Onboarding.Title.2}" />
+                <ContentControl Style="{StaticResource Step}" Tag="{Binding Settings.OnboardingAtTest}" c:Look.Done="{Binding Settings.TestDone, Mode=OneWay}" Content="{l:Text Onboarding.Title.3}" />
+                <ContentControl Style="{StaticResource Step}" Tag="{Binding Settings.OnboardingAtEnd}" Content="{l:Text Onboarding.Title.4}" />
+            </StackPanel>
+            <pages:OnboardingPage Grid.Column="1" DataContext="{Binding Settings}">
+                <pages:OnboardingPage.Style>
+                    <Style TargetType="UserControl">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding DataContext.IsCompact, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                <Setter Property="Margin" Value="18,0,0,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </pages:OnboardingPage.Style>
+            </pages:OnboardingPage>
+        </Grid>
+
+        <TabControl x:Name="Pages" Grid.Row="2" Margin="18,0,0,0" Style="{StaticResource Sidebar}" SelectedIndex="{Binding SelectedIndex}"
                     AutomationProperties.Name="{l:Text Sections}"
                     Visibility="{Binding Settings.ShowPages, Converter={StaticResource Visible}}">
+            <TabControl.Tag>
+                <!-- What the overview says, on the pages that do not show it, when it is worth knowing. -->
+                <Button DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" Command="{Binding Overview.ShowOverviewCommand}"
+                        FocusVisualStyle="{StaticResource FocusButton}" AutomationProperties.Name="{Binding Overview.Hero.Title}"
+                        ToolTip="{Binding Overview.Hero.Text}" Margin="0,12,0,0">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border CornerRadius="{StaticResource RadiusButton}" Background="{DynamicResource Evo.Surface}" Padding="10,10" MinHeight="50"
+                                                BorderThickness="1" BorderBrush="{DynamicResource Evo.Line}">
+                                            <DockPanel>
+                                                <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Info}" Stroke="{DynamicResource Evo.Warning}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="Text" Style="{StaticResource Text}" FontSize="{StaticResource FontSizeNote}" Margin="11,0,0,0"
+                                                           VerticalAlignment="Center" Text="{Binding Overview.Hero.Title}" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                                <Setter TargetName="Text" Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsOverview}" Value="False" />
+                                        <Condition Binding="{Binding Overview.NeedsAttention}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </TabControl.Tag>
 
-            <TabItem Header="{l:Text Section.Overview}" AutomationProperties.Name="{l:Text Section.Overview}">
+            <TabItem Header="{l:Text Section.Overview}" c:Look.Icon="{StaticResource Icon.Overview}" AutomationProperties.Name="{l:Text Section.Overview}">
                 <pages:OverviewPage DataContext="{Binding Overview}" />
             </TabItem>
-            <TabItem Header="{l:Text AppRules}" AutomationProperties.Name="{l:Text AppRules}"
-                     Visibility="{Binding ShowApplicationsPage, Converter={StaticResource Visible}}">
+            <TabItem Header="{l:Text AppRules}" c:Look.Icon="{StaticResource Icon.Applications}" AutomationProperties.Name="{l:Text AppRules}">
                 <pages:ApplicationsPage DataContext="{Binding Applications}" />
             </TabItem>
-            <TabItem Header="{l:Text Profiles}" AutomationProperties.Name="{l:Text Profiles}"
-                     Visibility="{Binding ShowProfilesPage, Converter={StaticResource Visible}}">
+            <TabItem Header="{l:Text Profiles}" c:Look.Icon="{StaticResource Icon.Profiles}" AutomationProperties.Name="{l:Text Profiles}">
                 <pages:ProfilesPage DataContext="{Binding Profiles}" />
             </TabItem>
-            <TabItem Header="{l:Text Section.Audio}" AutomationProperties.Name="{l:Text Section.Audio}">
-                <pages:AudioPage DataContext="{Binding Settings}" />
-            </TabItem>
-            <TabItem Header="{l:Text Section.Automation}" AutomationProperties.Name="{l:Text Section.Automation}">
+            <TabItem Header="{l:Text Section.Automation}" c:Look.Icon="{StaticResource Icon.Automation}" AutomationProperties.Name="{l:Text Section.Automation}">
                 <pages:AutomationPage DataContext="{Binding Settings}" />
             </TabItem>
-            <TabItem Header="{l:Text Shortcuts}" AutomationProperties.Name="{l:Text Shortcuts}"
-                     Visibility="{Binding ShowShortcutsPage, Converter={StaticResource Visible}}">
-                <pages:ShortcutsPage DataContext="{Binding Settings}" />
+            <TabItem Header="{l:Text Devices}" c:Look.Icon="{StaticResource Icon.Devices}" AutomationProperties.Name="{l:Text Devices}">
+                <pages:DevicesPage DataContext="{Binding Settings}" />
             </TabItem>
-            <TabItem Header="{l:Text Section.Diagnostics}" AutomationProperties.Name="{l:Text Section.Diagnostics}"
-                     Visibility="{Binding ShowDiagnosticsPage, Converter={StaticResource Visible}}">
-                <pages:DiagnosticsPage DataContext="{Binding Settings}" />
-            </TabItem>
-            <TabItem Header="{l:Text Settings}" AutomationProperties.Name="{l:Text Settings}">
-                <pages:SettingsPage DataContext="{Binding Settings}" />
-            </TabItem>
-            <TabItem Header="{l:Text Updates}" AutomationProperties.Name="{l:Text Updates}">
-                <pages:UpdatesPage DataContext="{Binding Updates}" />
-            </TabItem>
-            <TabItem Header="{l:Text About}" AutomationProperties.Name="{l:Text About}">
-                <pages:AboutPage DataContext="{Binding Settings}" />
+            <TabItem Header="{l:Text Settings}" c:Look.Icon="{StaticResource Icon.Settings}" AutomationProperties.Name="{l:Text Settings}"
+                     PreviewMouseLeftButtonDown="OnSettingsEntry">
+                <ContentControl Content="{Binding}" Focusable="False">
+                    <ContentControl.Resources>
+                        <DataTemplate x:Key="Settings"><pages:SettingsPage DataContext="{Binding Settings}" /></DataTemplate>
+                        <DataTemplate x:Key="Shortcuts"><pages:ShortcutsPage DataContext="{Binding Settings}" /></DataTemplate>
+                        <DataTemplate x:Key="Diagnostics"><pages:DiagnosticsPage /></DataTemplate>
+                        <DataTemplate x:Key="Updates"><pages:UpdatesPage DataContext="{Binding Updates}" /></DataTemplate>
+                        <DataTemplate x:Key="About"><pages:AboutPage DataContext="{Binding Settings}" /></DataTemplate>
+                    </ContentControl.Resources>
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Setter Property="ContentTemplate" Value="{DynamicResource Settings}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Section}" Value="Shortcuts">
+                                    <Setter Property="ContentTemplate" Value="{DynamicResource Shortcuts}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Section}" Value="Diagnostics">
+                                    <Setter Property="ContentTemplate" Value="{DynamicResource Diagnostics}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Section}" Value="Updates">
+                                    <Setter Property="ContentTemplate" Value="{DynamicResource Updates}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Section}" Value="About">
+                                    <Setter Property="ContentTemplate" Value="{DynamicResource About}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
             </TabItem>
         </TabControl>
-    </DockPanel>
-</ui:FluentWindow>
+    </Grid>
+</Window>

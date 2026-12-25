@@ -13,6 +13,14 @@ public sealed record ProfileRow(string Name, bool IsActive, bool IsDefault)
 
     public bool IsCustom => !Profile.IsBuiltIn(Name);
 
+    /// <summary>What the profile is meant for; its settings are whatever the user chose.</summary>
+    public string Purpose => IsActive ? Strings.Get("Profiles.ActiveCard")
+        : IsCustom ? Strings.Get("Profiles.Custom")
+        : Strings.Get("Profile.Purpose." + Name);
+
+    /// <summary>The programs that switch it on.</summary>
+    public string Programs { get; init; } = "";
+
     /// <summary>What a screen reader says for the list item.</summary>
     public override string ToString() => string.Join(", ", new[]
     {
@@ -44,7 +52,7 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
     public ObservableCollection<ProfileRow> Rows { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Applications))]
+    [NotifyPropertyChangedFor(nameof(Applications), nameof(SelectedTitle), nameof(CanActivate), nameof(CanSetDefault), nameof(IsCustomSelected))]
     [NotifyCanExecuteChangedFor(
         nameof(ActivateCommand), nameof(SetDefaultCommand), nameof(DuplicateCommand), nameof(RenameCommand),
         nameof(DeleteCommand), nameof(ExportCommand))]
@@ -70,6 +78,15 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
     }
 
     public void Dispose() => _settings.Changed -= OnSettingsChanged;
+
+    public string SelectedTitle => Selected is { } row ? Strings.Format("Profiles.Selected", row.Display) : "";
+
+    // Not shown for what is so already.
+    public bool CanActivate => Selected is { IsActive: false };
+
+    public bool CanSetDefault => Selected is { IsDefault: false };
+
+    public bool IsCustomSelected => HasCustomSelection;
 
     private bool HasSelection => Selected is not null;
 
@@ -105,7 +122,7 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
     private void Delete()
     {
         var name = Selected!.Name;
-        if (_dialogs.Confirm(string.Format(Strings.Get("Profiles.ConfirmDelete"), name)))
+        if (_dialogs.Confirm(string.Format(Strings.Get("Profiles.ConfirmDelete"), name), Strings.Get("Profiles.Delete")))
         {
             _settings.Update(s => s.RemoveProfile(name));
         }
@@ -181,7 +198,10 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
         _loading = true;
         var settings = _settings.Current;
         var rows = settings.Profiles
-            .Select(p => new ProfileRow(p.Name, p.Name == settings.ActiveProfile, p.Name == settings.DefaultProfile))
+            .Select(p => new ProfileRow(p.Name, p.Name == settings.ActiveProfile, p.Name == settings.DefaultProfile)
+            {
+                Programs = string.Join(", ", p.Applications),
+            })
             .ToList();
         if (!rows.SequenceEqual(Rows))
         {

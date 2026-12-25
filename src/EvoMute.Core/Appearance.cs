@@ -14,11 +14,17 @@ public sealed partial record AppSettings
 {
     public AppTheme Theme { get; init; }
 
-    /// <summary>"#RRGGBB"; empty follows the accent colour of Windows.</summary>
+    /// <summary>The value of <see cref="AccentColor"/> that follows the accent colour of Windows.</summary>
+    public const string SystemAccent = "system";
+
+    /// <summary>"#RRGGBB", <see cref="SystemAccent"/>, or empty for the violet of EvoMute.</summary>
     public string AccentColor { get; init; } = "";
 
     private static string CleanColor(string? color) =>
-        color?.Trim() is { } text && HexColor().IsMatch(text) ? text.ToUpperInvariant() : "";
+        color?.Trim() is not { } text ? ""
+        : text.Equals(SystemAccent, StringComparison.OrdinalIgnoreCase) ? SystemAccent
+        : HexColor().IsMatch(text) ? text.ToUpperInvariant()
+        : "";
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
     private static partial Regex HexColor();

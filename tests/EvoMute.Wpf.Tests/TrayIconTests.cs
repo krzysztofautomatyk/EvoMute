@@ -42,11 +42,11 @@ public sealed class TrayIconTests
                 TrayIcons.Draw(g, glyph, 32);
             }
 
-            // Only what is covered, not in which colour.
+            // Only light on dark, not in which colour.
             return string.Concat(Enumerable.Range(0, 32 * 32).Select(i =>
             {
                 var pixel = bitmap.GetPixel(i % 32, i / 32);
-                return pixel.A < 128 ? '.' : pixel is { R: > 230, G: > 230, B: > 230 } ? 'w' : '#';
+                return pixel.A < 128 ? '.' : pixel.GetBrightness() > 0.45 ? 'w' : '#';
             }));
         }).ToList();
 

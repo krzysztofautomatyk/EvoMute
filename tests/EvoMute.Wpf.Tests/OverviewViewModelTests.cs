@@ -6,7 +6,7 @@ namespace EvoMute.Desktop.Tests;
 
 public sealed class OverviewViewModelTests
 {
-    private static OverviewViewModel Open(Harness h) => new(h.Controller, h.Settings, h.Devices, h.Tray);
+    private static OverviewViewModel Open(Harness h) => h.OpenOverview();
 
     [Fact]
     public void Still_meters_are_explained()
@@ -63,8 +63,10 @@ public sealed class OverviewViewModelTests
         using var h = new Harness();
         using var model = Open(h);
 
-        model.MuteNowCommand.Execute(null);
-        model.RestoreAudioCommand.Execute(null);
+        model.SwitchSoundCommand.Execute(null);
+        h.Controller.Report(s => s with { State = EvoMuteState.Muted });
+        model.Refresh();
+        model.SwitchSoundCommand.Execute(null); // the same button, now the way back
         model.TestMuteCommand.Execute(null);
         model.TogglePauseCommand.Execute(null);
 

@@ -8,29 +8,25 @@ $root = Split-Path $PSScriptRoot
 $assets = Join-Path $root 'assets/logo'
 New-Item -ItemType Directory -Force $assets | Out-Null
 
-# A microphone between sound waves on a 256 grid. The path language is shared by SVG and WPF.
-$capsule = 'M104,76 A24,24 0 0 1 152,76 L152,124 A24,24 0 0 1 104,124 Z'
+# White bars on a violet tile, on a grid of 64, measured in the approved picture of 3.0 (MASTER.webp). The window draws the
+# same bars from Icon.LogoBars in Themes/Icons.xaml. The path language is shared by SVG and WPF.
 $strokes = @(
-    'M84,118 L84,124 A44,44 0 0 0 172,124 L172,118'   # cradle
-    'M128,170 L128,204'                                # stem
-    'M100,206 L156,206'                                # base
-    'M60,92 L60,148'
-    'M36,108 L36,132'
-    'M196,92 L196,148'
-    'M220,108 L220,132'
+    'M16.1,29.8 L16.1,34.2'
+    'M22.8,23.2 L22.8,40.8'
+    'M28.9,17.9 L28.9,46.9'
+    'M36,26.6 L36,37.4'
+    'M42.7,21.3 L42.7,42.7'
+    'M49.3,29.8 L49.3,34.2'
 )
-$width = 14
-$blue = '#1D6FE8'
-$violet = '#6D3FE0'
-$ink = '#1B2A4A'
+$width = 3.6
+$violet = '#6948DC'
+$ink = '#6240C5'
 
 function Get-Svg([string]$Colour, [bool]$Background) {
-    $lines = @('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="EvoMute">')
+    $lines = @('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="EvoMute">')
     if ($Background) {
-        $lines += "  <defs><linearGradient id=`"b`" x1=`"0`" y1=`"0`" x2=`"1`" y2=`"1`"><stop offset=`"0`" stop-color=`"$blue`"/><stop offset=`"1`" stop-color=`"$violet`"/></linearGradient></defs>"
-        $lines += '  <rect width="256" height="256" rx="56" fill="url(#b)"/>'
+        $lines += "  <rect width=`"64`" height=`"64`" rx=`"17`" fill=`"$violet`"/>"
     }
-    $lines += "  <path d=`"$capsule`" fill=`"$Colour`"/>"
     $lines += "  <g fill=`"none`" stroke=`"$Colour`" stroke-width=`"$width`" stroke-linecap=`"round`">"
     $lines += $strokes | ForEach-Object { "    <path d=`"$_`"/>" }
     $lines += '  </g>', '</svg>'
@@ -40,18 +36,15 @@ function Get-Svg([string]$Colour, [bool]$Background) {
 function Get-Png([int]$Size, [string]$Colour, [bool]$Background) {
     $visual = [System.Windows.Media.DrawingVisual]::new()
     $dc = $visual.RenderOpen()
-    $dc.PushTransform([System.Windows.Media.ScaleTransform]::new($Size / 256, $Size / 256))
+    $dc.PushTransform([System.Windows.Media.ScaleTransform]::new($Size / 64, $Size / 64))
     if ($Background) {
-        $gradient = [System.Windows.Media.LinearGradientBrush]::new(
-            [System.Windows.Media.ColorConverter]::ConvertFromString($blue),
-            [System.Windows.Media.ColorConverter]::ConvertFromString($violet), 45)
-        $dc.DrawRoundedRectangle($gradient, $null, [System.Windows.Rect]::new(0, 0, 256, 256), 56, 56)
+        $tile = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString($violet))
+        $dc.DrawRoundedRectangle($tile, $null, [System.Windows.Rect]::new(0, 0, 64, 64), 17, 17)
     }
     $brush = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString($Colour))
     # At small sizes thin lines vanish, so they are drawn heavier.
-    $pen = [System.Windows.Media.Pen]::new($brush, $(if ($Size -le 32) { $width * 1.4 } else { $width }))
+    $pen = [System.Windows.Media.Pen]::new($brush, $(if ($Size -le 32) { $width * 1.35 } else { $width }))
     $pen.StartLineCap = $pen.EndLineCap = 'Round'
-    $dc.DrawGeometry($brush, $null, [System.Windows.Media.Geometry]::Parse($capsule))
     foreach ($stroke in $strokes) { $dc.DrawGeometry($null, $pen, [System.Windows.Media.Geometry]::Parse($stroke)) }
     $dc.Pop()
     $dc.Close()

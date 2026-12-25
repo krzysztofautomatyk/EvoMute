@@ -1,36 +1,83 @@
 <UserControl x:Class="EvoMute.Desktop.Views.Pages.OnboardingPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:EvoMute.Desktop.Controls"
+             xmlns:vm="clr-namespace:EvoMute.Desktop.ViewModels"
+             xmlns:core="clr-namespace:EvoMute.Core;assembly=EvoMute.Core"
              xmlns:l="clr-namespace:EvoMute.Desktop">
-    <Border Style="{StaticResource Card}" Margin="20,0,20,12">
+    <c:PageFrame Header="{Binding OnboardingTitle}">
         <StackPanel>
-            <StackPanel Visibility="{Binding OnboardingAtMicrophone, Converter={StaticResource Visible}}">
-                <TextBlock Style="{StaticResource Section}" Text="{l:Text Onboarding.Title1}" />
-                <TextBlock Text="{l:Text Onboarding.Mic}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                <ComboBox ItemsSource="{Binding Microphones}" SelectedValuePath="Value" SelectedValue="{Binding MicrophoneId}"
-                          AutomationProperties.Name="{l:Text Microphone}" />
-                <ProgressBar Maximum="1" Value="{Binding Level, Mode=OneWay}" Height="8" Margin="0,12,0,4"
-                             AutomationProperties.Name="{l:Text Level}" />
-                <TextBlock Text="{Binding SpeechText}" />
+            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,14" Text="{Binding OnboardingProgress}" />
+            <StackPanel Visibility="{Binding OnboardingAtScenario, Converter={StaticResource Visible}}">
+                <RadioButton Style="{StaticResource OptionCard}" GroupName="When" c:Look.Icon="{StaticResource Icon.Microphone}" Content="{l:Text Onboarding.Dictation}"
+                             c:Look.Label="{l:Text Onboarding.DictationHelp}" IsChecked="{Binding OperatingDictation}" />
+                <RadioButton Style="{StaticResource OptionCard}" GroupName="When" c:Look.Icon="{StaticResource Icon.Activity}" Content="{l:Text Onboarding.Always}"
+                             c:Look.Label="{l:Text Onboarding.AlwaysHelp}" IsChecked="{Binding OperatingAlways}" />
+                <RadioButton Style="{StaticResource OptionCard}" GroupName="When" c:Look.Icon="{StaticResource Icon.Devices}" Content="{l:Text Onboarding.Headset}"
+                             c:Look.Label="{l:Text Onboarding.HeadsetHelp}" IsChecked="{Binding OperatingHeadset}" />
             </StackPanel>
-            <StackPanel Visibility="{Binding OnboardingAtPrivacy, Converter={StaticResource Visible}}">
-                <TextBlock Style="{StaticResource Section}" Text="{l:Text Onboarding.Title2}" />
-                <TextBlock Text="{l:Text Onboarding.Privacy}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                <Button HorizontalAlignment="Left" Content="{l:Text MicrophonePrivacy}"
-                        Command="{Binding OpenMicrophonePrivacyCommand}" />
+            <StackPanel Visibility="{Binding OnboardingAtDevices, Converter={StaticResource Visible}}">
+                <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Microphone}" ItemsSource="{Binding Microphones}" SelectedValuePath="Value"
+                          SelectedValue="{Binding MicrophoneId}" AutomationProperties.Name="{l:Text Microphone}" />
+                <Border Style="{StaticResource Notice}" Visibility="{Binding HasMicrophoneProblem, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Problem}" Text="{Binding ProblemText}" />
+                        <Button Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,10,0,2" Content="{l:Text MicrophonePrivacy}"
+                                Command="{Binding OpenMicrophonePrivacyCommand}" Visibility="{Binding MicrophoneBlocked, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding SpeechText}" />
+                            <TextBlock Style="{StaticResource Note}" Text="{l:Text Onboarding.Mic}" />
+                        </DockPanel>
+                        <ProgressBar Style="{StaticResource Meter}" Maximum="1" Value="{Binding Level, Mode=OneWay}" AutomationProperties.Name="{l:Text Level}" />
+                    </StackPanel>
+                </Border>
+                <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Output}" ItemsSource="{Binding Outputs}" SelectedValuePath="Value"
+                          SelectedValue="{Binding OutputId}" AutomationProperties.Name="{l:Text Output}" />
+                <Border Style="{StaticResource Notice}" Visibility="{Binding ShowBluetoothWarning, Converter={StaticResource Visible}}">
+                    <TextBlock Style="{StaticResource Warning}" Text="{l:Text BluetoothWarning}" />
+                </Border>
+                <Border Style="{StaticResource Notice}" Visibility="{Binding ShowLoudspeakerWarning, Converter={StaticResource Visible}}">
+                    <TextBlock Style="{StaticResource Warning}" Text="{l:Text LoudspeakerWarning}" />
+                </Border>
             </StackPanel>
-            <StackPanel Visibility="{Binding OnboardingAtChoice, Converter={StaticResource Visible}}">
-                <TextBlock Style="{StaticResource Section}" Text="{l:Text Onboarding.Title3}" />
-                <RadioButton GroupName="When" Content="{l:Text Onboarding.Dictation}" IsChecked="{Binding OnlyInUse}" />
-                <TextBlock Style="{StaticResource Note}" Text="{l:Text Onboarding.DictationHelp}" />
-                <RadioButton GroupName="When" Content="{l:Text Onboarding.Always}" IsChecked="{Binding AlwaysListen}" />
-                <TextBlock Style="{StaticResource Note}" Text="{l:Text Onboarding.AlwaysHelp}" />
+            <StackPanel Visibility="{Binding OnboardingAtTest, Converter={StaticResource Visible}}">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Text}" Text="{l:Text Onboarding.TestHelp}" />
+                        <Button Style="{StaticResource Primary}" HorizontalAlignment="Left" MinWidth="300" Margin="0,18,0,0" Content="{l:Text TestMute}"
+                                Command="{Binding OnboardingTestCommand}" />
+                        <TextBlock Style="{StaticResource Text}" Margin="0,16,0,0" MinHeight="28" Foreground="{DynamicResource Evo.Green}" Text="{Binding TestText}"
+                                   AutomationProperties.LiveSetting="Assertive" l:Announce.Changes="True" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource Note}" Text="{l:Text Onboarding.TestNothing}" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                <Button Content="{l:Text Onboarding.Back}" Command="{Binding OnboardingBackCommand}" Margin="0,0,8,0"
+            <StackPanel Visibility="{Binding OnboardingAtEnd, Converter={StaticResource Visible}}">
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.CheckCircle}" Stroke="{DynamicResource Evo.Green}" Margin="0,0,16,0" VerticalAlignment="Top" />
+                        <TextBlock Style="{StaticResource Text}" Text="{Binding FirstRunText}" />
+                    </DockPanel>
+                </Border>
+                <CheckBox Style="{StaticResource SwitchRow}" Content="{l:Text StartWithWindows}" IsChecked="{Binding StartWithWindows}" />
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Shield}" Stroke="{DynamicResource Evo.AccentIcon}" Margin="0,0,16,0" VerticalAlignment="Top" />
+                        <TextBlock Style="{StaticResource Note}" Text="{l:Text Onboarding.Privacy}" />
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+            <DockPanel Margin="0,20,0,0" LastChildFill="False">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="200" IsDefault="True" Content="{Binding OnboardingNextText}" Command="{Binding OnboardingNextCommand}" />
+                <Button DockPanel.Dock="Right" MinWidth="140" Margin="0,0,12,0" Content="{l:Text Onboarding.Back}" Command="{Binding OnboardingBackCommand}"
                         Visibility="{Binding OnboardingCanGoBack, Converter={StaticResource Visible}}" />
-                <Button Content="{Binding OnboardingNextText}" Command="{Binding OnboardingNextCommand}" />
-            </StackPanel>
+                <Button DockPanel.Dock="Left" Style="{StaticResource Link}" VerticalAlignment="Center" Content="{l:Text Onboarding.Skip}" Command="{Binding OnboardingSkipCommand}"
+                        Visibility="{Binding OnboardingCanSkip, Converter={StaticResource Visible}}" />
+            </DockPanel>
         </StackPanel>
-    </Border>
+    </c:PageFrame>
 </UserControl>

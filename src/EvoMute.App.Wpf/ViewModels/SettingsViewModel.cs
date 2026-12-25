@@ -16,6 +16,7 @@ public sealed partial class ShortcutRow(ShortcutAction action) : ObservableObjec
     public ShortcutAction Action => action;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ClearName))]
     public partial string Label { get; set; } = "";
 
     [ObservableProperty]
@@ -26,6 +27,14 @@ public sealed partial class ShortcutRow(ShortcutAction action) : ObservableObjec
     public partial string Problem { get; set; } = "";
 
     public bool HasProblem => Problem.Length > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasKeys))]
+    public partial string Shown { get; set; } = "";
+
+    public bool HasKeys => Keys.Length > 0;
+
+    public string ClearName => $"{Label}: {Strings.Get("Shortcuts.Clear")}";
 }
 
 public sealed record Choice<T>(T Value, string Text)
@@ -48,7 +57,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IDebouncer _debouncer;
     private readonly IUiDispatcher _ui;
     private readonly Dictionary<string, Func<AppSettings, AppSettings>> _pending = [];
-    private IReadOnlyList<MuteEvent>? _shownEvents;
     private ShortcutAction? _rejected;
     private float _level;
     private bool _disposed;
@@ -71,7 +79,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _dialogs = dialogs;
         _debouncer = debouncer;
         _ui = ui;
-        IsFirstRun = settings.IsFirstRun;
         OnboardingStep = settings.Current.OnboardingPending ? 1 : 0;
 
         LoadChoices();
@@ -103,11 +110,23 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>What happens and when with the current settings, one step a line.</summary>
     public string BehaviourText { get; private set; } = "";
 
+    /// <summary>What happens to the sound, for "playing → this → back".</summary>
+    public string ActionText => Strings.Get(Shown is { MuteMode: MuteMode.AudioDucking } ? "Flow.Lower"
+        : Shown.PauseMedia ? "Flow.Pause" : "Flow.Mute");
+
+    /// <summary>When the sound is back, for the trigger in use.</summary>
+    public string ReturnText => Shown.Trigger == MuteTrigger.Speech
+        ? Strings.Format("Flow.AfterSpeech", (Shown.SpeechReleaseMs / 1000.0).ToString("0.0"))
+        : Strings.Get("Flow.AfterMicrophone");
+
     public bool HasProblem { get; private set; }
 
     public bool SaveFailed { get; private set; }
 
     public bool MicrophoneBlocked { get; private set; }
+
+    /// <summary>Something is wrong with the microphone, not with the output or the program.</summary>
+    public bool HasMicrophoneProblem { get; private set; }
 
     [RelayCommand]
     private void OpenMicrophonePrivacy() => _actions.OpenMicrophonePrivacy();
@@ -159,70 +178,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool ShowBluetoothWarning { get; private set; }
 
-    public bool IsFirstRun { get; }
-
-    public string FirstRunText => Strings.Get(OnlyInUse ? "FirstRun" : "FirstRun.Always");
-
-    // --- first start ----------------------------------------------------------
-
-    /// <summary>1 to 3 while the questions of the first start are shown, 0 otherwise.</summary>
-    public int OnboardingStep
-    {
-        get;
-        private set
-        {
-            field = value;
-            OnPropertyChanged(string.Empty);
-        }
-    }
-
-    public bool IsOnboarding => OnboardingStep > 0;
-
-    public bool ShowPages => !IsOnboarding;
-
-    public bool OnboardingAtMicrophone => OnboardingStep == 1;
-
-    public bool OnboardingAtPrivacy => OnboardingStep == 2;
-
-    public bool OnboardingAtChoice => OnboardingStep == 3;
-
-    public bool OnboardingCanGoBack => OnboardingStep > 1;
-
-    public string OnboardingNextText => Strings.Get(OnboardingStep < 3 ? "Onboarding.Next" : "Onboarding.Finish");
-
-    public bool ShowFirstRunNote => IsFirstRun && !IsOnboarding;
-
-    public bool AlwaysListen
-    {
-        get => !OnlyInUse;
-        set
-        {
-            if (value)
-            {
-                OnlyInUse = false;
-                OnPropertyChanged(nameof(OnlyInUse));
-            }
-        }
-    }
-
-    [RelayCommand]
-    private void OnboardingBack() => OnboardingStep = Math.Max(1, OnboardingStep - 1);
-
-    [RelayCommand]
-    private void OnboardingNext()
-    {
-        if (OnboardingStep < 3)
-        {
-            OnboardingStep++;
-            return;
-        }
-
-        Apply(s => s with { OnboardingPending = false });
-        OnboardingStep = 0;
-    }
-
-    public ObservableCollection<string> Activity { get; } = [];
-
     /// <summary>Called by the window about twenty times a second.</summary>
     public void Refresh()
     {
@@ -247,6 +202,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Set(HasProblem, status.Problem != StatusProblem.None, v => HasProblem = v, nameof(HasProblem));
         Set(MicrophoneBlocked, status.Problem == StatusProblem.MicrophoneAccessDenied, v => MicrophoneBlocked = v,
             nameof(MicrophoneBlocked));
+        Set(HasMicrophoneProblem,
+            status.Problem is StatusProblem.NoMicrophone or StatusProblem.MicrophoneAccessDenied or StatusProblem.MicrophoneFailed,
+            v => HasMicrophoneProblem = v, nameof(HasMicrophoneProblem));
         if (HasProblem)
         {
             Set(ProblemText, Strings.Get("Problem." + status.Problem), v => ProblemText = v, nameof(ProblemText));
@@ -263,6 +221,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
         ShowActivity(status.RecentMutes);
         ShowBehaviour();
+        RefreshOnboarding(status);
     }
 
     private void ShowBehaviour()
@@ -357,6 +316,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool SpeechTrigger => Trigger == MuteTrigger.Speech;
 
+    public bool HeadsetTrigger => !SpeechTrigger;
+
     public bool ShowTuning => SpeechTrigger && IsAdvanced;
 
     public string TriggerHelp => Strings.Get(SpeechTrigger ? "OnlyInUseHelp" : "Trigger.HeadsetHelp");
@@ -436,7 +397,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
             Queue(nameof(Mode), s => s with { MuteMode = value });
             OnPropertyChanged(nameof(ShowVolume));
-            OnPropertyChanged(nameof(ShowFade));
+            OnPropertyChanged(nameof(CanFade));
         }
     }
 
@@ -454,7 +415,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool ShowVolume => Mode == MuteMode.AudioDucking;
 
-    public bool ShowFade => IsAdvanced && Mode != MuteMode.ApplicationMuting;
+    /// <summary>Sessions of single applications are restored at once.</summary>
+    public bool CanFade => Mode != MuteMode.ApplicationMuting;
 
     public bool StartWithWindows
     {
@@ -471,13 +433,24 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public AppTheme Theme
     {
         get => Shown.Theme;
-        set => Change(value, Theme, s => s with { Theme = value });
+        set
+        {
+            Change(value, Theme, s => s with { Theme = value });
+            OnPropertyChanged(nameof(AppearanceText));
+        }
     }
 
     public string AccentColor
     {
         get => Shown.AccentColor;
-        set => Change(value, AccentColor, s => s with { AccentColor = value });
+        set
+        {
+            if (value is not null) // a list that is being replaced
+            {
+                Change(value, AccentColor, s => s with { AccentColor = value });
+                OnPropertyChanged(nameof(AppearanceText));
+            }
+        }
     }
 
     public IReadOnlyList<Choice<AppTheme>> Themes { get; private set; } = [];
@@ -488,13 +461,23 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public string ProfileText { get; private set; } = "";
 
-    public string Version => ProductInfo.Version;
+    public string VersionText => Strings.Format("About.Version", ProductInfo.Version);
 
     [RelayCommand]
     private void TogglePause() => _tray.TogglePause();
 
     [RelayCommand]
     private void ShowAbout() => _actions.ShowAbout();
+
+    [RelayCommand]
+    private void OpenProjectPage(ProjectPage page) => _actions.OpenProjectPage(page);
+
+    /// <summary>The chosen theme and accent in one line.</summary>
+    public string AppearanceText => string.Join(" · ", new[]
+    {
+        Themes.FirstOrDefault(t => t.Value == Theme)?.Text,
+        Accents.FirstOrDefault(a => a.Value == AccentColor)?.Text ?? AccentColor,
+    }.OfType<string>().Distinct());
 
     [RelayCommand]
     private void OpenLogs() => _actions.OpenLogs();
@@ -510,6 +493,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         var state = _tray.ShortcutStates.GetValueOrDefault(row.Action, ShortcutState.Off);
         row.Label = Strings.Get("Shortcut." + row.Action);
         row.Keys = Shown.ShortcutOf(row.Action);
+        row.Shown = row.HasKeys ? row.Keys.Replace("+", " + ") : Strings.Get("Shortcuts.None");
         row.Problem = row.Action == _rejected ? Strings.Get("Shortcut.Invalid")
             : state is ShortcutState.Active or ShortcutState.Off ? "" : Strings.Get("Shortcut." + state);
     }
@@ -560,6 +544,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void TestMute() => _controller.TestMute(TimeSpan.FromSeconds(2));
 
     [RelayCommand]
+    private void RestoreAudio() => _controller.RestoreAudio();
+
+    [RelayCommand]
     private void OpenApplications() => _tray.ShowApplications();
 
     [RelayCommand]
@@ -581,7 +568,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         var current = _settings.Current;
         if (_dialogs.Confirm(Strings.Format(
-            "ResetConfirm", current.Profiles.Count(p => !Profile.IsBuiltIn(p.Name)), current.Rules.Count)))
+            "ResetConfirm", current.Profiles.Count(p => !Profile.IsBuiltIn(p.Name)), current.Rules.Count), Strings.Get("Reset")))
         {
             _pending.Clear();
             _debouncer.Cancel();
@@ -682,7 +669,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Themes = Keep(Themes, [.. Enum.GetValues<AppTheme>().Select(t => new Choice<AppTheme>(t, Strings.Get("Theme." + t)))]);
         Accents = Keep(Accents,
         [
-            new("", Strings.Get("Accent.System")),
+            new("", Strings.Get("Accent.EvoMute")),
+            new(AppSettings.SystemAccent, Strings.Get("Accent.System")),
             new("#0078D4", Strings.Get("Accent.Blue")),
             new("#107C10", Strings.Get("Accent.Green")),
             new("#8764B8", Strings.Get("Accent.Purple")),
@@ -717,38 +705,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         return choices;
     }
-
-    private void ShowActivity(IReadOnlyList<MuteEvent> events)
-    {
-        // The language is part of the text, so a change of it rewrites the list too.
-        var language = Strings.Get("Activity.None");
-        if (ReferenceEquals(events, _shownEvents) && language == _shownLanguage)
-        {
-            return;
-        }
-
-        _shownEvents = events;
-        _shownLanguage = language;
-        Activity.Clear();
-        foreach (var mute in events)
-        {
-            var seconds = mute.Duration is { } duration ? duration.TotalSeconds.ToString("F1") : "...";
-            var start = mute.Start.ToString("T");
-            Activity.Add(Strings.Format(mute.Reason switch
-            {
-                MuteReason.Manual => "Activity.Manual",
-                MuteReason.HeadsetCallMode => "Activity.CallMode",
-                _ => "Activity.Speech",
-            }, start, seconds));
-        }
-
-        if (events.Count == 0)
-        {
-            Activity.Add(language);
-        }
-    }
-
-    private string _shownLanguage = "";
 
     private void Set<T>(T current, T value, Action<T> assign, string property)
     {

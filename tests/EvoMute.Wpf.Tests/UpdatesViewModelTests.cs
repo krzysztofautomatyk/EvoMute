@@ -114,7 +114,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         Assert.Equal(message, Assert.Single(_h.Dialogs.Shown));
     }
 
-    private sealed class Backend : IUpdateBackend
+    internal sealed class Backend : IUpdateBackend
     {
         public bool IsSupported { get; set; } = true;
         public SemVersion CurrentVersion => SemVersion.Parse("2.0.0");
@@ -148,7 +148,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         }
     }
 
-    private sealed class Host : IUpdateHost
+    internal sealed class Host : IUpdateHost
     {
         public bool Exited { get; private set; }
         public bool IsIdle => true;

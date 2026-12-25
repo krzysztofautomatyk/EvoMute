@@ -13,33 +13,65 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     private readonly SettingsService _settings;
     private readonly IAudioDeviceManager _devices;
     private readonly TrayViewModel _tray;
+    private readonly AppActions _actions;
     private IReadOnlyList<AudioDeviceInfo> _microphones = [];
     private IReadOnlyList<AudioDeviceInfo> _outputs = [];
-    private bool _stale = true;
+    private bool _connected;
+    private volatile bool _stale = true;
 
-    public OverviewViewModel(IEvoMuteController controller, SettingsService settings, IAudioDeviceManager devices, TrayViewModel tray)
+    public OverviewViewModel(
+        IEvoMuteController controller, SettingsService settings, IAudioDeviceManager devices, TrayViewModel tray, AppActions actions)
     {
         _controller = controller;
         _settings = settings;
         _devices = devices;
         _tray = tray;
+        _actions = actions;
+        Hero = Hero.Of(controller.Status, settings.Current);
         settings.Changed += OnSettingsChanged;
         devices.DevicesChanged += OnDevicesChanged;
         Refresh();
     }
 
-    [ObservableProperty]
-    public partial string Microphone { get; private set; } = "";
+    /// <summary>Set by the window; opens a page, the applications with a filter.</summary>
+    public Action<Section, ApplicationFilter?> Navigate { get; set; } = (_, _) => { };
+
+    // --- the large card -------------------------------------------------------
 
     [ObservableProperty]
-    public partial string Output { get; private set; } = "";
+    [NotifyPropertyChangedFor(nameof(ActionText), nameof(NeedsAttention))]
+    public partial Hero Hero { get; private set; }
+
+    /// <summary>Something other than "active and waiting"; the other pages then show it too.</summary>
+    public bool NeedsAttention => Hero.Tone != HeroTone.Active;
+
+    public string ActionText => Strings.Get("Hero.Action." + Hero.Action);
 
     [ObservableProperty]
-    public partial string ModeText { get; private set; } = "";
+    public partial bool CanAct { get; private set; }
+
+    public bool Enabled
+    {
+        get => _settings.Current.Enabled;
+        set
+        {
+            if (value != Enabled)
+            {
+                _settings.Update(s => s with { Enabled = value });
+            }
+        }
+    }
+
+    [ObservableProperty]
+    public partial string Profile { get; private set; } = "";
 
     /// <summary>0..1 on a logarithmic scale from -60 dB to 0 dB.</summary>
     [ObservableProperty]
     public partial double Level { get; private set; }
+
+    /// <summary>One more with every refresh, so that the picture of the level moves on.</summary>
+    [ObservableProperty]
+    public partial int Tick { get; private set; }
 
     /// <summary>How sure the detector is that it hears speech, 0..1.</summary>
     [ObservableProperty]
@@ -51,11 +83,68 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string SpeechText { get; private set; } = "";
 
+    /// <summary>Why the microphone meters stand still; empty while EvoMute listens.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Listening), nameof(NotListening))]
+    public partial string MicrophoneNote { get; private set; } = "";
+
+    public bool Listening => MicrophoneNote.Length == 0;
+
+    public bool NotListening => !Listening;
+
+    // --- the cards of the devices ---------------------------------------------
+
+    [ObservableProperty]
+    public partial string Microphone { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string MicrophoneState { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Output { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string SoundState { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string SoundDetail { get; private set; } = "";
+
+    /// <summary>EvoMute holds the sound down now, or could not give all of it back yet.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SoundActionText))]
+    public partial bool IsMuting { get; private set; }
+
+    public string SoundActionText => Strings.Get(IsMuting ? "RestoreAudio" : "MuteNow");
+
+    // --- mode, rules, recovery ------------------------------------------------
+
+    public IReadOnlyList<Choice<OperatingMode>> OperatingModeChoices { get; private set; } = [];
+
+    public OperatingMode OperatingMode
+    {
+        get => OperatingModes.Of(_settings.Current);
+        set
+        {
+            if (value != OperatingMode)
+            {
+                _settings.Update(s => OperatingModes.With(s, value));
+            }
+        }
+    }
+
     [ObservableProperty]
     public partial int ManagedCount { get; private set; }
 
     [ObservableProperty]
     public partial int ProtectedCount { get; private set; }
+
+    public bool HasRules => ManagedCount > 0;
+
+    public bool HasProtected => ProtectedCount > 0;
+
+    public string ManagedText => Strings.Format("Overview.Rules", ManagedCount);
+
+    public string ProtectedText => Strings.Format("Overview.ProtectedRules", ProtectedCount);
 
     [ObservableProperty]
     public partial string MutedText { get; private set; } = "0";
@@ -69,15 +158,6 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool CanPause { get; private set; }
 
-    /// <summary>Why the microphone meters stand still; empty while EvoMute listens.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Listening), nameof(NotListening))]
-    public partial string MicrophoneNote { get; private set; } = "";
-
-    public bool Listening => MicrophoneNote.Length == 0;
-
-    public bool NotListening => !Listening;
-
     /// <summary>Called by the window while it is visible.</summary>
     public void Refresh()
     {
@@ -88,26 +168,45 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             LoadSettings();
         }
 
-        Microphone = status.Microphone?.Name ?? NameOf(_microphones, _settings.Current.MicrophoneDeviceId);
+        var current = _settings.Current;
+        Hero = Hero.Of(status, current);
+        CanAct = Hero.Action != HeroAction.Test || (!status.Paused && status.SuspendedBy is null);
+
+        Microphone = status.Microphone?.Name ?? NameOf(_microphones, current.MicrophoneDeviceId);
+        MicrophoneState = Strings.Get(
+            status.Problem == StatusProblem.MicrophoneAccessDenied ? "Overview.MicrophoneBlocked"
+            : status.State == EvoMuteState.DeviceUnavailable || !_connected ? "Overview.MicrophoneMissing"
+            : "Overview.MicrophoneConnected");
+
         Level = Math.Round(Math.Clamp(1 + (20 * Math.Log10(Math.Max(status.Level, 1e-6)) / 60), 0, 1), 2);
         Probability = Math.Round(status.SpeechProbability, 2);
         IsSpeech = status.IsSpeech;
         SpeechText = Strings.Get(status.IsSpeech ? "SpeechYes" : "SpeechNo");
 
-        var current = _settings.Current;
         var note = !current.Enabled ? "Off"
             : status.Paused || status.SuspendedBy is not null ? "Paused"
             : current.Trigger == MuteTrigger.HeadsetCallMode ? "Headset"
             : status.InCall ? "Call"
+            : status.State is EvoMuteState.DeviceUnavailable or EvoMuteState.Error ? "Problem"
+            : status.State == EvoMuteState.Standby ? "Standby"
             : "";
         MicrophoneNote = note.Length == 0 ? "" : Strings.Get("NotListening." + note);
 
         var muting = status.State is EvoMuteState.Muted or EvoMuteState.ReleasePending or EvoMuteState.Restoring;
+        IsMuting = muting || status.RestorePending;
         MutedText = muting && status.MutedApplications == 0
             ? Strings.Get("Overview.WholeOutput")
             : status.MutedApplications.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        SoundState = Strings.Get(!muting ? "Overview.SoundPlaying"
+            : status.State == EvoMuteState.Restoring ? "Overview.SoundReturning"
+            : status.Mode == MuteMode.AudioDucking ? "Overview.SoundLowered"
+            : "Overview.SoundMuted");
+        SoundDetail = !muting ? Strings.Get(status.RestorePending ? "Overview.SoundPartly" : "Overview.SoundNormal")
+            : status.MutedApplications == 0 ? Strings.Get("Overview.WholeOutput")
+            : Strings.Format("Overview.SoundApplications", status.MutedApplications);
         RecoveryText = Strings.Get(status.RestorePending ? "Recovery.Pending" : muting ? "Recovery.Muting" : "Recovery.Clean");
         PauseText = Strings.Get(status.Paused ? "Resume" : "Pause");
+        Tick++;
     }
 
     public void Dispose()
@@ -117,10 +216,40 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void MuteNow() => _controller.MuteNow();
+    private void Act()
+    {
+        switch (Hero.Action)
+        {
+            case HeroAction.Restore:
+                _controller.RestoreAudio();
+                break;
+            case HeroAction.ChooseMicrophone:
+                Navigate(Section.Devices, null);
+                break;
+            case HeroAction.MicrophonePrivacy:
+                _actions.OpenMicrophonePrivacy();
+                break;
+            case HeroAction.Diagnostics:
+                Navigate(Section.Diagnostics, null);
+                break;
+            default:
+                TestMute();
+                break;
+        }
+    }
 
     [RelayCommand]
-    private void RestoreAudio() => _controller.RestoreAudio();
+    private void SwitchSound()
+    {
+        if (IsMuting)
+        {
+            _controller.RestoreAudio();
+        }
+        else
+        {
+            _controller.MuteNow();
+        }
+    }
 
     [RelayCommand]
     private void TestMute() => _controller.TestMute(TimeSpan.FromSeconds(2));
@@ -128,25 +257,58 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void TogglePause() => _tray.TogglePause();
 
+    [RelayCommand]
+    private void ShowOverview() => Navigate(Section.Overview, null);
+
+    [RelayCommand]
+    private void ShowProfiles() => Navigate(Section.Profiles, null);
+
+    [RelayCommand]
+    private void ShowRules() => Navigate(Section.Applications, ApplicationFilter.WithRule);
+
+    [RelayCommand]
+    private void ShowProtected() => Navigate(Section.Applications, ApplicationFilter.Protected);
+
     // Read on the next refresh: listing devices is too slow to do ten times a second, and they change rarely.
     private void OnDevicesChanged() => _stale = true;
 
-    private void OnSettingsChanged(AppSettings settings) => _stale = true;
+    private void OnSettingsChanged(AppSettings settings)
+    {
+        _stale = true;
+        OnPropertyChanged(nameof(Enabled));
+        OnPropertyChanged(nameof(OperatingMode));
+    }
 
     private void LoadSettings()
     {
         var settings = _settings.Current;
         CanPause = settings.Enabled;
+        Profile = ProfileRow.Label(settings.ActiveProfile);
         _microphones = _devices.GetMicrophones();
         _outputs = _devices.GetOutputs();
+        _connected = settings.MicrophoneDeviceId == AppSettings.DefaultDevice
+            ? _microphones.Count > 0
+            : _microphones.Any(m => m.Id == settings.MicrophoneDeviceId);
         Output = NameOf(_outputs, settings.OutputDeviceId);
-        ModeText = Strings.Get("Mode." + settings.MuteMode);
+        var modes = OperatingModes.Choices(settings.MuteMode);
+        if (!modes.SequenceEqual(OperatingModeChoices))
+        {
+            OperatingModeChoices = modes;
+            OnPropertyChanged(nameof(OperatingModeChoices));
+        }
+
+        OnPropertyChanged(nameof(OperatingMode));
         var enabled = settings.Rules.Where(r => r.Enabled).ToList();
         ManagedCount = enabled.Count;
         ProtectedCount = enabled.Count(r => r.Policy is RulePolicy.Exclude or RulePolicy.Suspend);
+        foreach (var name in new[] { nameof(HasRules), nameof(HasProtected), nameof(ManagedText), nameof(ProtectedText),
+            nameof(ActionText), nameof(SoundActionText) })
+        {
+            OnPropertyChanged(name);
+        }
     }
 
     private static string NameOf(IReadOnlyList<AudioDeviceInfo> devices, string id) =>
         devices.FirstOrDefault(d => id == AppSettings.DefaultDevice ? d.IsDefault : d.Id == id)?.Name
-            ?? Strings.Get("DefaultDevice");
+            ?? Strings.Get(id == AppSettings.DefaultDevice ? "DefaultDevice" : "MissingDevice");
 }

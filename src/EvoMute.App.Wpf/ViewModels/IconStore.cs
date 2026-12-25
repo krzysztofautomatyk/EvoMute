@@ -9,11 +9,16 @@ namespace EvoMute.Desktop.ViewModels;
 /// </summary>
 /// <param name="extract">The icon of a running program as PNG, or null.</param>
 /// <param name="toPng">A small PNG of a picture file, or null when the bytes are no picture.</param>
-public sealed class IconStore(string folder, Func<string, byte[]?> extract, Func<byte[], byte[]?> toPng, int maxEntries = 100)
+/// <param name="describe">The name the maker gave a running program, or null.</param>
+public sealed class IconStore(
+    string folder, Func<string, byte[]?> extract, Func<byte[], byte[]?> toPng, int maxEntries = 100, Func<string, string?>? describe = null)
 {
+    private const int MaxTitle = 80;
     private const int MaxSourceBytes = 1024 * 1024;
 
     private readonly Dictionary<string, byte[]?> _memory = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly Dictionary<string, string?> _titles = new(StringComparer.OrdinalIgnoreCase);
 
     private string CacheFolder => Path.Combine(folder, "cache");
 
@@ -33,6 +38,27 @@ public sealed class IconStore(string folder, Func<string, byte[]?> extract, Func
         }
 
         return _memory[application] = icon;
+    }
+
+    /// <summary>Kept like the icon, for when the program does not run.</summary>
+    public string? TitleOf(string application)
+    {
+        if (_titles.TryGetValue(application, out var known))
+        {
+            return known;
+        }
+
+        var path = CachePath(application) + ".txt";
+        var title = Clean(Read(path) is { } bytes ? Encoding.UTF8.GetString(bytes) : null);
+        if (title is null && Clean(describe?.Invoke(application)) is { } found)
+        {
+            title = found;
+            Store(path, Encoding.UTF8.GetBytes(found));
+        }
+
+        return _titles[application] = title;
+
+        static string? Clean(string? text) => text?.Trim() is { Length: > 0 and <= MaxTitle } name ? name : null;
     }
 
     public bool HasCustom(string application) => File.Exists(CustomPath(application));
@@ -110,9 +136,10 @@ public sealed class IconStore(string folder, Func<string, byte[]?> extract, Func
     {
         try
         {
-            foreach (var file in new DirectoryInfo(CacheFolder).GetFiles().OrderByDescending(f => f.LastWriteTimeUtc).Skip(maxEntries))
+            foreach (var file in new DirectoryInfo(CacheFolder).GetFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc).Skip(maxEntries))
             {
                 file.Delete();
+                File.Delete(file.FullName + ".txt");
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

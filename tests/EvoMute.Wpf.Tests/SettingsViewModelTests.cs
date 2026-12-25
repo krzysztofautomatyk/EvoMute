@@ -79,37 +79,16 @@ public sealed class SettingsViewModelTests
         using var model = h.OpenSettings();
         Assert.True(model.SpeechTrigger);
         Assert.False(model.ShowTuning);
-        Assert.False(model.ShowFade);
+        Assert.True(model.CanFade);
 
         model.IsAdvanced = true;
         Assert.True(h.Settings.Current.ShowAdvanced); // remembered
         Assert.True(model.ShowTuning);
-        Assert.True(model.ShowFade);
 
         model.Trigger = MuteTrigger.HeadsetCallMode;
         Assert.False(model.ShowTuning);
         Assert.Equal(Strings.Get("Trigger.HeadsetHelp"), model.TriggerHelp);
         Assert.Equal(MuteTrigger.HeadsetCallMode, h.Settings.Current.Trigger);
-    }
-
-    [Fact]
-    public void Advanced_pages_show_with_the_switch_or_while_opened()
-    {
-        using var h = new Harness();
-        using var settings = h.OpenSettings();
-        var model = new MainViewModel(null!, settings, null!, null!, null!); // only the side bar is looked at
-        model.Watch();
-        Assert.False(model.ShowApplicationsPage);
-        Assert.False(model.ShowDiagnosticsPage);
-
-        model.Show(Section.Applications);
-        Assert.True(model.ShowApplicationsPage);
-        Assert.False(model.ShowProfilesPage);
-
-        model.Show(Section.Overview);
-        model.Settings.IsAdvanced = true;
-        Assert.True(model.ShowProfilesPage);
-        Assert.True(model.ShowShortcutsPage);
     }
 
     [Fact]
@@ -152,19 +131,62 @@ public sealed class SettingsViewModelTests
     {
         using var h = new Harness(new AppSettings { OnboardingPending = true });
         using var model = h.OpenSettings();
-        Assert.True(model.OnboardingAtMicrophone);
+        Assert.True(model.OnboardingAtScenario);
+        Assert.True(model.OperatingDictation);
+        model.OperatingAlways = true;
 
         model.OnboardingNextCommand.Execute(null);
+        Assert.True(model.OnboardingAtDevices);
         model.OnboardingNextCommand.Execute(null);
-        Assert.True(model.OnboardingAtChoice);
+        Assert.True(model.OnboardingAtTest);
+        model.OnboardingNextCommand.Execute(null);
+        Assert.True(model.OnboardingAtEnd);
+        Assert.Equal(Strings.Get("FirstRun.Always"), model.FirstRunText);
         Assert.True(h.Settings.Current.OnboardingPending); // a window closed now asks again
 
-        model.AlwaysListen = true;
         model.OnboardingNextCommand.Execute(null);
 
         Assert.False(model.IsOnboarding);
         Assert.False(h.Settings.Current.OnboardingPending);
         Assert.False(h.Settings.Current.OnlyWhenMicrophoneInUse);
+    }
+
+    [Fact]
+    public void The_first_start_can_be_skipped_and_run_again_without_changing_anything()
+    {
+        using var h = new Harness(new AppSettings { OnboardingPending = true, SpeechReleaseMs = 900 });
+        using var model = h.OpenSettings();
+
+        model.OnboardingSkipCommand.Execute(null);
+        Assert.True(model.ShowPages);
+        Assert.False(h.Settings.Current.OnboardingPending);
+
+        var before = h.Settings.Current;
+        model.StartOnboardingCommand.Execute(null);
+        Assert.True(model.OnboardingAtScenario);
+        model.OnboardingNextCommand.Execute(null);
+        model.OnboardingBackCommand.Execute(null);
+        model.OnboardingSkipCommand.Execute(null);
+        Assert.Equal((before.Trigger, before.MicrophoneDeviceId, 900), (h.Settings.Current.Trigger, h.Settings.Current.MicrophoneDeviceId, h.Settings.Current.SpeechReleaseMs));
+    }
+
+    [Fact]
+    public void The_first_test_reports_what_the_engine_does_and_not_what_was_asked()
+    {
+        using var h = new Harness(new AppSettings { OnboardingPending = true });
+        using var model = h.OpenSettings();
+
+        model.OnboardingTestCommand.Execute(null);
+        model.Refresh();
+        Assert.Equal(("test 2", ""), (h.Controller.Calls.Single(), model.TestText)); // asked, but nothing is quiet yet
+
+        h.Controller.Report(s => s with { State = EvoMuteState.Muted });
+        model.Refresh();
+        Assert.Equal(Strings.Get("Onboarding.TestQuiet"), model.TestText);
+
+        h.Controller.Report(s => s with { State = EvoMuteState.Listening });
+        model.Refresh();
+        Assert.Equal(Strings.Get("Onboarding.TestBack"), model.TestText);
     }
 
     [Fact]
@@ -241,7 +263,7 @@ public sealed class SettingsViewModelTests
         using var h = new Harness();
         h.Hotkey.Succeeds = false;
         using var model = h.OpenSettings();
-        Assert.Equal([Strings.Get("Activity.None")], model.Activity);
+        Assert.True(model.HasNoActivity);
         Assert.Equal(Strings.Get("Shortcut.Taken"), model.Shortcuts[0].Problem);
 
         h.Controller.Report(s => s with
@@ -260,8 +282,14 @@ public sealed class SettingsViewModelTests
         Assert.Equal(1, model.Level);
         Assert.Equal(Strings.Get("SpeechYes"), model.SpeechText);
         Assert.True(model.ShowBluetoothWarning);
-        Assert.Single(model.Activity);
-        Assert.Contains("2", model.Activity[0]);
+        var entry = Assert.Single(model.Activity);
+        Assert.Equal((MuteReason.Manual, Strings.Get("Activity.Cause.Manual")), (entry.Reason, entry.Cause));
+        Assert.Contains("2", entry.Result);
+
+        model.ActivityFilter = MuteReason.Speech;
+        Assert.True(model.HasNoActivity);
+        model.ActivityFilter = null;
+        Assert.True(model.HasActivity);
     }
 
     [Fact]

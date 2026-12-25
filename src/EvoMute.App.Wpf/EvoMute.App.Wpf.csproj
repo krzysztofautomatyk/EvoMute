@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <!-- For the tray icon: only NotifyIcon offers notifications that can be clicked. -->
     <UseWindowsForms>true</UseWindowsForms>
-    <!-- EvoMute.exe is still the WinForms application; the name changes when this one replaces it. -->
+    <!-- The name stays: installed copies, autostart entries and the update feed know the program by it. -->
     <AssemblyName>EvoMute.Wpf</AssemblyName>
     <RootNamespace>EvoMute.Desktop</RootNamespace>
     <ApplicationIcon>EvoMute.ico</ApplicationIcon>
@@ -15,12 +15,10 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="..\..\assets\logo\evomute-256.png" Link="Assets\logo.png" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\EvoMute.Updates.Velopack\EvoMute.Updates.Velopack.csproj" />
     <AssemblyMetadata Include="UpdateRepository" Value="$(EvoMuteUpdateRepository)" />
     <AssemblyMetadata Include="UpdatePublicKey" Value="$(EvoMuteUpdatePublicKey)" />
+    <AssemblyMetadata Include="ProjectPage" Value="$(PackageProjectUrl)" />
   </ItemGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />

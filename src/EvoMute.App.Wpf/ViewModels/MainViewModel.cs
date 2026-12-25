@@ -3,87 +3,97 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace EvoMute.Desktop.ViewModels;
 
-/// <summary>The sections of the main window, in the order of the side bar.</summary>
+/// <summary>The pages of the main window: first those of the side bar in their order, then the ones inside Settings.</summary>
 public enum Section
 {
     Overview,
     Applications,
     Profiles,
-    Audio,
     Automation,
+    Devices,
+    Settings,
     Shortcuts,
     Diagnostics,
-    Settings,
     Updates,
     About,
 }
 
-public sealed partial class MainViewModel(
-    OverviewViewModel overview, SettingsViewModel settings, ApplicationsViewModel applications, ProfilesViewModel profiles,
-    UpdatesViewModel updates)
-    : ObservableObject, IDisposable
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
-    private bool _subscribed;
-
-    /// <summary>Call once the window shows the pages.</summary>
-    public void Watch()
+    public MainViewModel(
+        OverviewViewModel overview, SettingsViewModel settings, ApplicationsViewModel applications, ProfilesViewModel profiles,
+        UpdatesViewModel updates)
     {
-        if (!_subscribed)
+        (Overview, Settings, Applications, Profiles, Updates) = (overview, settings, applications, profiles, updates);
+        overview.Navigate = (section, filter) =>
         {
-            _subscribed = true;
-            settings.PropertyChanged += OnSettingsProperty;
-        }
+            if (filter is { } wanted)
+            {
+                applications.Search = "";
+                applications.Filter = wanted;
+            }
+
+            Show(section);
+        };
     }
 
-    public OverviewViewModel Overview => overview;
+    public OverviewViewModel Overview { get; }
 
-    public SettingsViewModel Settings => settings;
+    public SettingsViewModel Settings { get; }
 
-    public ApplicationsViewModel Applications => applications;
+    public ApplicationsViewModel Applications { get; }
 
-    public ProfilesViewModel Profiles => profiles;
+    public ProfilesViewModel Profiles { get; }
 
-    public UpdatesViewModel Updates => updates;
-
-    [RelayCommand]
-    private void ShowUpdates() => Show(Section.Updates);
+    public UpdatesViewModel Updates { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowApplicationsPage), nameof(ShowProfilesPage),
-        nameof(ShowShortcutsPage), nameof(ShowDiagnosticsPage))]
-    public partial int SelectedIndex { get; set; } = (int)Section.Overview;
+    [NotifyPropertyChangedFor(nameof(SelectedIndex), nameof(IsSubPage), nameof(IsOverview))]
+    public partial Section Section { get; set; } = Section.Overview;
 
-    // Advanced pages stay out of the side bar until asked for. One that was opened from elsewhere is shown while there.
-    public bool ShowApplicationsPage => Shows(Section.Applications);
-
-    public bool ShowProfilesPage => Shows(Section.Profiles);
-
-    public bool ShowShortcutsPage => Shows(Section.Shortcuts);
-
-    public bool ShowDiagnosticsPage => Shows(Section.Diagnostics);
-
-    private bool Shows(Section section) => settings.IsAdvanced || SelectedIndex == (int)section;
-
-    private void OnSettingsProperty(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    /// <summary>The entry of the side bar; a page inside Settings keeps "Settings" selected.</summary>
+    public int SelectedIndex
     {
-        if (string.IsNullOrEmpty(e.PropertyName))
+        get => Math.Min((int)Section, (int)Section.Settings);
+        set
         {
-            OnPropertyChanged(nameof(ShowApplicationsPage));
-            OnPropertyChanged(nameof(ShowProfilesPage));
-            OnPropertyChanged(nameof(ShowShortcutsPage));
-            OnPropertyChanged(nameof(ShowDiagnosticsPage));
+            // The list reports -1 while it is being built, and its own entry when a page inside Settings opens.
+            if (value >= 0 && value != SelectedIndex)
+            {
+                Section = (Section)value;
+            }
         }
     }
 
-    public void Show(Section section) => SelectedIndex = (int)section;
+    public bool IsSubPage => Section > Section.Settings;
+
+    public bool IsOverview => Section == Section.Overview;
+
+    /// <summary>The window is too narrow for the names in the side bar.</summary>
+    [ObservableProperty]
+    public partial bool IsCompact { get; set; }
+
+    [RelayCommand]
+    private void Open(Section section) => Show(section);
+
+    /// <summary>From a page inside Settings to Settings.</summary>
+    [RelayCommand]
+    private void Back()
+    {
+        if (IsSubPage)
+        {
+            Section = Section.Settings;
+        }
+    }
+
+    public void Show(Section section) => Section = section;
 
     public void Dispose()
     {
-        settings.PropertyChanged -= OnSettingsProperty;
-        overview.Dispose();
-        settings.Dispose();
-        applications.Dispose();
-        profiles.Dispose();
-        updates.Dispose();
+        Overview.Dispose();
+        Settings.Dispose();
+        Applications.Dispose();
+        Profiles.Dispose();
+        Updates.Dispose();
     }
 }

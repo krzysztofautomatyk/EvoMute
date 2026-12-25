@@ -1,108 +1,204 @@
 <UserControl x:Class="EvoMute.Desktop.Views.Pages.ApplicationsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             xmlns:l="clr-namespace:EvoMute.Desktop"
-             xmlns:core="clr-namespace:EvoMute.Core;assembly=EvoMute.Core">
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="Visible" />
-    </UserControl.Resources>
-
-    <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Margin="20,8,20,8" Text="{l:Text AppRules}" />
-        <StackPanel DockPanel.Dock="Top" Margin="20,6,20,8">
-            <TextBlock Text="{l:Text AppRules.Help}" TextWrapping="Wrap"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            <DockPanel Margin="0,10,0,0">
-                <Button DockPanel.Dock="Right" Content="{l:Text AppRules.Rescan}" Command="{Binding RescanCommand}" Margin="8,0,0,0" />
-                <ui:TextBox PlaceholderText="{l:Text AppRules.Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                            AutomationProperties.Name="{l:Text AppRules.Search}" />
+             xmlns:c="clr-namespace:EvoMute.Desktop.Controls"
+             xmlns:vm="clr-namespace:EvoMute.Desktop.ViewModels"
+             xmlns:core="clr-namespace:EvoMute.Core;assembly=EvoMute.Core"
+             xmlns:l="clr-namespace:EvoMute.Desktop">
+    <c:PageFrame Header="{l:Text AppRules}" Scrolls="False">
+        <!-- The list takes what is left, and no more than it needs: the buttons follow it. -->
+        <Grid VerticalAlignment="Top">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource Card}" Padding="16,0,10,0" Height="{StaticResource RowHeight}">
+                <DockPanel>
+                    <Path DockPanel.Dock="Left" Style="{StaticResource Icon}" Data="{StaticResource Icon.Search}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <ComboBox DockPanel.Dock="Right" Style="{StaticResource ChoiceSmall}" Width="170" Margin="12,0,6,0" SelectedValuePath="Value"
+                              SelectedValue="{Binding Sort}" ItemsSource="{Binding Sorts}" AutomationProperties.Name="{l:Text AppRules.Sort}" />
+                    <ComboBox DockPanel.Dock="Right" Style="{StaticResource ChoiceSmall}" Width="190" Margin="12,0,0,0" SelectedValuePath="Value"
+                              SelectedValue="{Binding Filter}" ItemsSource="{Binding Filters}" AutomationProperties.Name="{l:Text AppRules.Filter}" />
+                    <TextBox Style="{StaticResource Box}" VerticalAlignment="Center" c:Look.Label="{l:Text AppRules.Search}"
+                             Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:Text AppRules.Search}" />
+                </DockPanel>
+            </Border>
+            <DockPanel Grid.Row="1" Margin="2,-6,0,12">
+                <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsSelecting}" Focusable="True" FocusVisualStyle="{StaticResource FocusButton}"
+                              Content="{l:Text AppRules.SelectSeveral}" Cursor="Hand">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Back" CornerRadius="{StaticResource RadiusSmall}" Padding="10,5" Background="Transparent">
+                                <TextBlock x:Name="Text" Text="{TemplateBinding Content}" FontSize="{StaticResource FontSizeNote}" Foreground="{DynamicResource Evo.AccentIcon}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.Surface}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.Active}" />
+                                    <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Evo.ActiveText}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Text="{Binding ProfileText}" ToolTip="{l:Text AppRules.Help}" />
             </DockPanel>
-            <WrapPanel Margin="0,8,0,0">
-                <ComboBox Width="190" SelectedValuePath="Value" SelectedValue="{Binding Filter}" ItemsSource="{Binding Filters}"
-                          AutomationProperties.Name="{l:Text AppRules.Filter}" />
-                <ComboBox Width="190" Margin="8,0,0,0" SelectedValuePath="Value" SelectedValue="{Binding Sort}" ItemsSource="{Binding Sorts}"
-                          AutomationProperties.Name="{l:Text AppRules.Sort}" />
-                <Button Margin="8,0,0,0" Content="{l:Text AppRules.SelectAll}" Command="{Binding SelectAllCommand}" />
-                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding ProfileText}"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            </WrapPanel>
-            <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
-                <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" FontWeight="SemiBold" Text="{Binding SelectionText}" />
-                <Button Content="{l:Text Policy.Exclude}" Command="{Binding ApplyToSelectedCommand}" CommandParameter="{x:Static core:RulePolicy.Exclude}" />
-                <Button Margin="8,0,0,0" Content="{l:Text Policy.Mute}" Command="{Binding ApplyToSelectedCommand}" CommandParameter="{x:Static core:RulePolicy.Mute}" />
-                <Button Margin="8,0,0,0" Content="{l:Text Policy.Duck}" Command="{Binding ApplyToSelectedCommand}" CommandParameter="{x:Static core:RulePolicy.Duck}" />
-                <Button Margin="8,0,0,0" Content="{l:Text AppRules.Reset}" Command="{Binding ResetSelectedCommand}" />
-                <Button Margin="8,0,0,0" Content="{l:Text AppRules.ClearSelection}" Command="{Binding ClearSelectionCommand}" />
-            </WrapPanel>
-        </StackPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="20,8,20,16">
-            <Button DockPanel.Dock="Right" Content="{l:Text AppRules.ChooseFile}" Command="{Binding ChooseFileCommand}" Margin="8,0,0,0" />
-            <Button DockPanel.Dock="Right" Content="{l:Text AppRules.Add}" Command="{Binding AddCommand}" Margin="8,0,0,0" />
-            <ui:TextBox PlaceholderText="{l:Text AppRules.NewName}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
-                        AutomationProperties.Name="{l:Text AppRules.NewName}">
-                <ui:TextBox.InputBindings>
-                    <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
-                </ui:TextBox.InputBindings>
-            </ui:TextBox>
-        </DockPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl ItemsSource="{Binding Rows}" Margin="20,0" Focusable="False">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Margin="0,0,0,6" Padding="12,8" CornerRadius="6" BorderThickness="1"
-                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition />
-                                        <ColumnDefinition Width="270" />
-                                    </Grid.ColumnDefinitions>
-                                    <CheckBox MinWidth="0" HorizontalAlignment="Left" VerticalAlignment="Center" IsChecked="{Binding IsSelected}"
-                                              AutomationProperties.Name="{Binding SelectName}" />
-                                    <Grid Width="28" Height="28" Margin="34,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <Border CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                            <TextBlock Text="{Binding Letter}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
-                                        <Image Source="{Binding Icon}" />
-                                    </Grid>
-                                    <StackPanel VerticalAlignment="Center" Margin="74,0,8,0">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Status}" FontSize="12"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Grid Grid.Row="2">
+                <Border Style="{StaticResource Card}" Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Value}" Text="{l:Text AppRules.EmptyTitle}" />
+                        <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" Text="{Binding EmptyText}" />
+                    </StackPanel>
+                </Border>
+                <ScrollViewer Style="{StaticResource PageScroll}" Margin="0,0,-16,0" Padding="0">
+                    <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,16,0" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Padding="0">
+                                    <StackPanel>
+                                        <DockPanel Height="74" Margin="16,0,8,0">
+                                            <CheckBox Style="{StaticResource Tick}" VerticalAlignment="Center" Margin="0,0,8,0" IsChecked="{Binding IsSelected}"
+                                                      AutomationProperties.Name="{Binding SelectName}"
+                                                      Visibility="{Binding DataContext.IsSelecting, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Visible}}" />
+                                            <Grid Width="36" Height="36" Margin="0,0,14,0" VerticalAlignment="Center">
+                                                <Border CornerRadius="9" Background="{DynamicResource Evo.Secondary}">
+                                                    <TextBlock Text="{Binding Letter}" FontSize="{StaticResource FontSizeLabel}" Foreground="{DynamicResource Evo.SecondaryText}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Hidden" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                                <Image Source="{Binding Icon}" Margin="3" />
+                                            </Grid>
+                                            <ToggleButton DockPanel.Dock="Right" Width="40" Height="40" VerticalAlignment="Center" IsChecked="{Binding IsExpanded}"
+                                                          FocusVisualStyle="{StaticResource FocusButton}" AutomationProperties.Name="{Binding DetailsName}"
+                                                          Visibility="{Binding HasRule, Converter={StaticResource Visible}}">
+                                                <ToggleButton.Template>
+                                                    <ControlTemplate TargetType="ToggleButton">
+                                                        <Border x:Name="Back" CornerRadius="{StaticResource RadiusSmall}" Background="Transparent">
+                                                            <Path x:Name="Arrow" Style="{StaticResource Icon}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                  Data="{StaticResource Icon.ChevronRight}" />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.SurfaceHover}" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsChecked" Value="True">
+                                                                <Setter TargetName="Arrow" Property="Data" Value="{StaticResource Icon.ChevronDown}" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </ToggleButton.Template>
+                                            </ToggleButton>
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="250" Margin="12,0,8,0" VerticalAlignment="Center" Text="{Binding Detail}" ToolTip="{Binding Detail}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource Label}" Text="{Binding Title}" />
+                                                <ComboBox Style="{StaticResource ChoiceInCard}" Height="28" FontWeight="SemiBold" HorizontalAlignment="Left" MaxWidth="330"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding Policy}"
+                                                          ItemsSource="{Binding DataContext.Policies, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                          AutomationProperties.Name="{Binding PolicyName}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Margin="18,0,18,14" Visibility="{Binding ShowVolume, Converter={StaticResource Visible}}">
+                                            <TextBlock Style="{StaticResource Note}" Text="{l:Text AppRules.Volume}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Width="52" TextAlignment="Right" VerticalAlignment="Center"
+                                                       Text="{Binding VolumePercent, StringFormat={}{0}%}" />
+                                            <Slider Style="{StaticResource Tuner}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                                    Value="{Binding VolumePercent}" AutomationProperties.Name="{Binding VolumeName}" />
+                                        </DockPanel>
+                                        <StackPanel Margin="18,0,18,14">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsExpanded}" Value="True" />
+                                                                <Condition Binding="{Binding HasRule}" Value="True" />
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </MultiDataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <WrapPanel>
+                                                <CheckBox Style="{StaticResource Tick}" Content="{l:Text AppRules.Enabled}" IsChecked="{Binding Enabled}"
+                                                          AutomationProperties.Name="{Binding EnabledName}" Margin="0,0,24,8" />
+                                                <TextBlock Style="{StaticResource Note}" Text="{l:Text AppRules.Priority}" VerticalAlignment="Center" Margin="0,0,10,8" />
+                                                <TextBox Width="70" Margin="0,0,0,8" Text="{Binding Priority, UpdateSourceTrigger=LostFocus}"
+                                                         AutomationProperties.Name="{Binding PriorityName}" />
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <Button Style="{StaticResource Small}" Content="{l:Text AppRules.Remove}" Command="{Binding RemoveCommand}"
+                                                        AutomationProperties.Name="{Binding RemoveName}" Margin="0,0,8,0" />
+                                                <Button Style="{StaticResource Small}" Content="{l:Text AppRules.ChooseIcon}" Command="{Binding ChooseIconCommand}"
+                                                        AutomationProperties.Name="{Binding ChooseIconName}" Margin="0,0,8,0" />
+                                                <Button Style="{StaticResource Small}" Content="{l:Text AppRules.DefaultIcon}" Command="{Binding DefaultIconCommand}"
+                                                        AutomationProperties.Name="{Binding DefaultIconName}"
+                                                        Visibility="{Binding HasCustomIcon, Converter={StaticResource Visible}}" />
+                                            </WrapPanel>
+                                        </StackPanel>
                                     </StackPanel>
-                                    <ComboBox Grid.Column="1" SelectedValuePath="Value" SelectedValue="{Binding Policy}"
-                                              ItemsSource="{Binding DataContext.Policies, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                              AutomationProperties.Name="{Binding PolicyName}" />
-                                </Grid>
-                                <DockPanel Margin="0,6,0,0" Visibility="{Binding ShowVolume, Converter={StaticResource Visible}}">
-                                    <TextBlock Text="{l:Text AppRules.Volume}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <TextBlock DockPanel.Dock="Right" Width="48" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding VolumePercent, StringFormat={}{0}%}" />
-                                    <Slider Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
-                                            IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Value="{Binding VolumePercent}"
-                                            AutomationProperties.Name="{Binding VolumeName}" />
-                                </DockPanel>
-                                <Expander Margin="0,6,0,0" Header="{l:Text AppRules.Details}" IsExpanded="{Binding IsExpanded}"
-                                          AutomationProperties.Name="{Binding DetailsName}"
-                                          Visibility="{Binding HasRule, Converter={StaticResource Visible}}">
-                                <WrapPanel>
-                                    <CheckBox Content="{l:Text AppRules.Enabled}" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding EnabledName}" MinWidth="0" />
-                                    <TextBlock Text="{l:Text AppRules.Priority}" VerticalAlignment="Center" Margin="20,0,8,0" />
-                                    <TextBox Width="56" Text="{Binding Priority, UpdateSourceTrigger=LostFocus}"
-                                             AutomationProperties.Name="{Binding PriorityName}" />
-                                    <Button Content="{l:Text AppRules.Remove}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding RemoveName}" Margin="20,0,0,0" />
-                                    <Button Content="{l:Text AppRules.ChooseIcon}" Command="{Binding ChooseIconCommand}" AutomationProperties.Name="{Binding ChooseIconName}" Margin="8,0,0,0" />
-                                    <Button Content="{l:Text AppRules.DefaultIcon}" Command="{Binding DefaultIconCommand}" AutomationProperties.Name="{Binding DefaultIconName}" Margin="8,0,0,0"
-                                            Visibility="{Binding HasCustomIcon, Converter={StaticResource Visible}}" />
-                                </WrapPanel>
-                                </Expander>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
-    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+            <StackPanel Grid.Row="3" Margin="0,6,0,0">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,12" Visibility="{Binding IsSelecting, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Text}" FontWeight="SemiBold" Text="{Binding SelectionText}" Margin="0,0,0,8" />
+                        <WrapPanel>
+                            <Button Style="{StaticResource Small}" Margin="0,0,8,8" Content="{l:Text AppRules.SelectAll}" Command="{Binding SelectAllCommand}" />
+                            <Button Style="{StaticResource Small}" Margin="0,0,8,8" Content="{l:Text AppRules.ClearSelection}" Command="{Binding ClearSelectionCommand}"
+                                    IsEnabled="{Binding HasSelection}" />
+                            <Button Style="{StaticResource Small}" Margin="0,0,8,8" Content="{l:Text Policy.Exclude}" Command="{Binding ApplyToSelectedCommand}"
+                                    CommandParameter="{x:Static core:RulePolicy.Exclude}" IsEnabled="{Binding HasSelection}" />
+                            <Button Style="{StaticResource Small}" Margin="0,0,8,8" Content="{l:Text Policy.Mute}" Command="{Binding ApplyToSelectedCommand}"
+                                    CommandParameter="{x:Static core:RulePolicy.Mute}" IsEnabled="{Binding HasSelection}" />
+                            <Button Style="{StaticResource Small}" Margin="0,0,8,8" Content="{l:Text Policy.Duck}" Command="{Binding ApplyToSelectedCommand}"
+                                    CommandParameter="{x:Static core:RulePolicy.Duck}" IsEnabled="{Binding HasSelection}" />
+                            <Button Style="{StaticResource Small}" Margin="0,0,0,8" Content="{l:Text AppRules.Reset}" Command="{Binding ResetSelectedCommand}"
+                                    IsEnabled="{Binding HasSelection}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,12" Visibility="{Binding IsAdding, Converter={StaticResource Visible}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Height="42" Content="{l:Text AppRules.ChooseFile}" Command="{Binding ChooseFileCommand}" Margin="8,0,0,0" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Height="42" Content="{l:Text AppRules.Add}" Command="{Binding AddCommand}" Margin="8,0,0,0" />
+                        <TextBox x:Name="NewName" c:Look.Label="{l:Text AppRules.NewName}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{l:Text AppRules.NewName}" IsVisibleChanged="OnNewNameShown">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                    </DockPanel>
+                </Border>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="360*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="391*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource Primary}" Content="{l:Text AppRules.Rescan}" Command="{Binding RescanCommand}" />
+                    <Button Grid.Column="2" Content="{l:Text AppRules.AddRule}" Click="OnAddRule" />
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </c:PageFrame>
 </UserControl>
