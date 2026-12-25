@@ -42,7 +42,9 @@
             <Border Style="{StaticResource Card}" Visibility="{Binding HasNotes, Converter={StaticResource Visible}}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Section}" Text="{l:Text Updates.Notes}" />
-                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="{Binding Notes, Mode=OneWay}" />
+                    <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding Notes, Mode=OneWay}" />
+                    </ScrollViewer>
                 </StackPanel>
             </Border>
             <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Updates.ChannelLabel}" ItemsSource="{Binding Channels}" SelectedValuePath="Value"
@@ -50,21 +52,37 @@
             <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Updates.ModeLabel}" ItemsSource="{Binding Modes}" SelectedValuePath="Value"
                       SelectedValue="{Binding Mode}" AutomationProperties.Name="{l:Text Updates.ModeLabel}" />
             <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="{Binding PublisherTitle, Mode=OneWay}" TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource Value}">
-                                <Setter Property="Foreground" Value="{DynamicResource Evo.Warning}" />
+                <DockPanel>
+                    <Path DockPanel.Dock="Left" Margin="0,2,14,0" VerticalAlignment="Top">
+                        <Path.Style>
+                            <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                                <Setter Property="Data" Value="{StaticResource Icon.Warning}" />
+                                <Setter Property="Stroke" Value="{DynamicResource Evo.Warning}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ChecksPublisher}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource Evo.Green}" />
+                                        <Setter Property="Data" Value="{StaticResource Icon.Shield}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource Evo.Green}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" Text="{Binding PublisherText, Mode=OneWay}" />
-                </StackPanel>
+                        </Path.Style>
+                    </Path>
+                    <StackPanel>
+                        <TextBlock Text="{Binding PublisherTitle, Mode=OneWay}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Value}">
+                                    <Setter Property="Foreground" Value="{DynamicResource Evo.Warning}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ChecksPublisher}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Evo.Green}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" Text="{Binding PublisherText, Mode=OneWay}" />
+                    </StackPanel>
+                </DockPanel>
             </Border>
             <Button HorizontalAlignment="Left" MinWidth="350" Margin="0,0,0,18" Content="{l:Text Updates.RollBack}" Command="{Binding RollBackCommand}"
                     Visibility="{Binding CanRollBack, Converter={StaticResource Visible}}" />

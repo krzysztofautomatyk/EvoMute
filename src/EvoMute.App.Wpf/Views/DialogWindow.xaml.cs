@@ -19,9 +19,10 @@ public partial class DialogWindow : Window
     public DialogWindow(string text, DialogKind kind, string? action = null)
     {
         InitializeComponent();
-        var scale = TextScale.Factor;
+        var scale = Math.Max(0.5, TextScale.Factor);
         Root.LayoutTransform = new ScaleTransform(scale, scale);
-        Width *= scale;
+        Width = Math.Min(Width * scale, Math.Max(320, SystemParameters.WorkArea.Width - 32));
+        MaxHeight = Math.Min(MaxHeight * scale, Math.Max(240, SystemParameters.WorkArea.Height - 32));
         Message.Text = text;
         Yes.Content = action ?? Strings.Get("Dialog.Ok");
         Yes.IsCancel = kind != DialogKind.Question; // Esc closes a message too

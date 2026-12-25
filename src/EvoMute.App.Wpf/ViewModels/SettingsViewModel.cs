@@ -120,7 +120,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>When the sound is back, for the trigger in use.</summary>
     public string ReturnText => Shown.Trigger == MuteTrigger.Speech
-        ? Strings.Format("Flow.AfterSpeech", (Shown.SpeechReleaseMs / 1000.0).ToString("0.0"))
+        ? Strings.Format("Flow.AfterSpeech", (Shown.SpeechReleaseMs / 1000.0).ToString("0.0", Strings.CurrentCulture))
         : Strings.Get("Flow.AfterMicrophone");
 
     public bool HasProblem { get; private set; }

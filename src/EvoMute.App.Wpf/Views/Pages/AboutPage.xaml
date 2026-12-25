@@ -26,6 +26,8 @@
                     c:Look.Icon="{StaticResource Icon.External}" />
             <Button Style="{StaticResource Tile}" Margin="0,0,0,15" Content="{l:Text About.Issue}" Command="{Binding OpenProjectPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Issue}"
                     c:Look.Icon="{StaticResource Icon.External}" />
+            <Button Style="{StaticResource Tile}" Margin="0,0,0,15" Content="{l:Text About.Licence}" Command="{Binding OpenProjectPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Licence}"
+                    c:Look.Icon="{StaticResource Icon.External}" />
             <Button Style="{StaticResource Tile}" Margin="0,0,0,15" Content="{l:Text About.Privacy}" Command="{Binding OpenProjectPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Privacy}"
                     c:Look.Icon="{StaticResource Icon.External}" />
             <Button Style="{StaticResource Tile}" Margin="0,0,0,15" Content="{l:Text About.Changes}" Command="{Binding OpenProjectPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Changes}"

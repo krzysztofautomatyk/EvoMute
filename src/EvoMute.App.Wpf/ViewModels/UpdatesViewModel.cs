@@ -15,6 +15,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     private readonly SettingsService _settings;
     private readonly IDialogs _dialogs;
     private readonly IUiDispatcher _ui;
+    private string _language;
 
     /// <param name="signed">This build installs only releases that the publisher signed.</param>
     public UpdatesViewModel(
@@ -25,10 +26,27 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         _settings = settings;
         _dialogs = dialogs;
         _ui = ui;
+        _language = Strings.CurrentCode;
         updates.Changed += OnChanged;
+        settings.Changed += OnSettingsChanged;
     }
 
-    public void Dispose() => _updates.Changed -= OnChanged;
+    public void Dispose()
+    {
+        _updates.Changed -= OnChanged;
+        _settings.Changed -= OnSettingsChanged;
+    }
+
+    private void OnSettingsChanged(AppSettings settings)
+    {
+        if (Strings.CurrentCode != _language)
+        {
+            _language = Strings.CurrentCode;
+            Modes = BuildModes();
+            Channels = BuildChannels();
+            _ui.Post(() => OnPropertyChanged(string.Empty));
+        }
+    }
 
     private UpdateState State => _updates.State;
 
@@ -52,7 +70,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     public bool HasNotes => Notes.Length > 0;
 
     public string SizeText => State.Release is { Size: > 0 } release
-        ? string.Format(CultureInfo.CurrentCulture, "{0:0.#} MB", release.Size / (1024.0 * 1024.0))
+        ? string.Format(Strings.CurrentCulture, "{0:0.#} MB", release.Size / (1024.0 * 1024.0))
         : "";
 
     public int Progress => State.Progress;
@@ -92,10 +110,14 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public string Banner => Strings.Format("Updates.Phase.Available", Available);
 
-    public IReadOnlyList<Choice<UpdateMode>> Modes { get; } =
+    public IReadOnlyList<Choice<UpdateMode>> Modes { get; private set; } = BuildModes();
+
+    public IReadOnlyList<Choice<UpdateChannel>> Channels { get; private set; } = BuildChannels();
+
+    private static IReadOnlyList<Choice<UpdateMode>> BuildModes() =>
         [.. Enum.GetValues<UpdateMode>().Select(m => new Choice<UpdateMode>(m, Strings.Get("Updates.Mode." + m)))];
 
-    public IReadOnlyList<Choice<UpdateChannel>> Channels { get; } =
+    private static IReadOnlyList<Choice<UpdateChannel>> BuildChannels() =>
         [.. Enum.GetValues<UpdateChannel>().Select(c => new Choice<UpdateChannel>(c, Strings.Get("Updates.Channel." + c)))];
 
     public UpdateMode Mode
@@ -170,7 +192,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static string Time(DateTimeOffset? time) => time?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "-";
+    private static string Time(DateTimeOffset? time) => time?.ToLocalTime().ToString("g", Strings.CurrentCulture) ?? "-";
 
     private void OnChanged(UpdateState state) => _ui.Post(() => OnPropertyChanged(string.Empty));
 }

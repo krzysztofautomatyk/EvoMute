@@ -7,13 +7,13 @@
         xmlns:pages="clr-namespace:EvoMute.Desktop.Views.Pages"
         Title="EvoMute" Width="1076" Height="920" MinWidth="640" MinHeight="420" WindowStartupLocation="CenterScreen"
         FontFamily="{StaticResource Font}" FontSize="{StaticResource FontSizeNote}" UseLayoutRounding="True"
+        PreviewKeyDown="OnWindowPreviewKeyDown"
         Background="{DynamicResource Evo.Bg}" Foreground="{DynamicResource Evo.Text}">
     <!-- The header is drawn here; the frame, the shadow and the rounded corners stay those of Windows. -->
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="88" CornerRadius="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
     <Window.InputBindings>
-        <KeyBinding Key="Escape" Command="{x:Static ApplicationCommands.Close}" />
         <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}" />
         <KeyBinding Key="BrowserBack" Command="{Binding BackCommand}" />
     </Window.InputBindings>
@@ -49,8 +49,8 @@
                 <Button x:Name="Minimize" Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionMinimize}" Click="OnMinimize"
                         AutomationProperties.Name="{l:Text Window.Minimize}" ToolTip="{l:Text Window.Minimize}" />
                 <Button x:Name="Maximize" Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionMaximize}" Click="OnMaximize"
-                        AutomationProperties.Name="{l:Text Window.Maximize}" />
-                <Button Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionClose}" Command="{x:Static ApplicationCommands.Close}"
+                        AutomationProperties.Name="{l:Text Window.Maximize}" ToolTip="{l:Text Window.Maximize}" />
+                <Button Style="{StaticResource CaptionClose}" c:Look.Icon="{StaticResource Icon.CaptionClose}" Command="{x:Static ApplicationCommands.Close}"
                         AutomationProperties.Name="{l:Text Close}" ToolTip="{l:Text Close}" />
             </StackPanel>
             <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource Evo.Line}" />
@@ -71,13 +71,15 @@
                 </Style>
             </StackPanel.Style>
             <Border Style="{StaticResource Notice}" Margin="0,0,0,8" Visibility="{Binding Settings.SaveFailed, Converter={StaticResource Visible}}">
-                <TextBlock Style="{StaticResource Problem}" Text="{l:Text SaveFailed}" />
+                <TextBlock Style="{StaticResource Problem}" Text="{l:Text SaveFailed}"
+                           AutomationProperties.LiveSetting="Assertive" l:Announce.Changes="True" />
             </Border>
             <Border Style="{StaticResource Notice}" Margin="0,0,0,8" Visibility="{Binding Updates.HasUpdate, Mode=OneWay, Converter={StaticResource Visible}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Content="{l:Text Updates.Show}" Command="{Binding OpenCommand}"
                             CommandParameter="{x:Static vm:Section.Updates}" />
-                    <TextBlock Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding Updates.Banner, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource Text}" VerticalAlignment="Center" Text="{Binding Updates.Banner, Mode=OneWay}"
+                               AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
                 </DockPanel>
             </Border>
         </StackPanel>

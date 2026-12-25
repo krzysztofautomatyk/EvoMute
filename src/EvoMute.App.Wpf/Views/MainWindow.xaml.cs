@@ -167,22 +167,91 @@ public partial class MainWindow : Window
         Look.SetIcon(Maximize, (Geometry)FindResource(maximized ? "Icon.CaptionRestore" : "Icon.CaptionMaximize"));
 
         // Windows lets a maximized window reach over the edges of the screen by the width of its border.
+        var scale = Math.Max(0.5, TextScale.Factor);
         var border = SystemParameters.WindowResizeBorderThickness;
         var padding = maximized ? GetSystemMetrics(92) / VisualTreeHelper.GetDpi(this).DpiScaleX : 0;
         Root.Margin = maximized
-            ? new Thickness(border.Left + padding, border.Top + padding, border.Right + padding, border.Bottom + padding)
+            ? new Thickness(
+                (border.Left + padding) / scale,
+                (border.Top + padding) / scale,
+                (border.Right + padding) / scale,
+                (border.Bottom + padding) / scale)
             : default;
     }
 
     // "Settings" is selected already while one of its pages is open; a click then leads back to it.
     private void OnSettingsEntry(object sender, MouseButtonEventArgs e)
     {
-        if (_model.IsSubPage && e.OriginalSource is DependencyObject source && Pages.ItemContainerGenerator.ContainerFromIndex(5) is Visual entry
+        if (_model.IsSubPage && e.OriginalSource is DependencyObject source
+            && Pages.ItemContainerGenerator.ContainerFromIndex((int)Section.Settings) is Visual entry
             && source is Visual visual && entry.IsAncestorOf(visual))
         {
             _model.BackCommand.Execute(null);
         }
     }
+
+    private void OnWindowPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (_settings.IsOnboarding && (key == Key.BrowserBack || (key == Key.Left && Keyboard.Modifiers == ModifierKeys.Alt)))
+        {
+            if (_settings.OnboardingCanGoBack)
+            {
+                _settings.OnboardingBackCommand.Execute(null);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        if (_settings.IsOnboarding)
+        {
+            e.Handled = true; // never accidentally dismiss onboarding on Escape
+            return;
+        }
+
+        if (_model.Section == Section.Shortcuts && _settings.Shortcuts.Any(s => s.Recording))
+        {
+            return; // let ShortcutsPage cancel active recording instead of navigating back
+        }
+
+        if (_model.Section == Section.Applications)
+        {
+            if (_model.Applications.IsAdding)
+            {
+                _model.Applications.IsAdding = false;
+                e.Handled = true;
+                return;
+            }
+
+            if (_model.Applications.IsSelecting)
+            {
+                _model.Applications.IsSelecting = false;
+                e.Handled = true;
+                return;
+            }
+
+            if (_model.Applications.Search.Length > 0)
+            {
+                _model.Applications.Search = "";
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (_model.IsSubPage)
+        {
+            _model.BackCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private bool _maximizePressed;
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
@@ -202,13 +271,24 @@ public partial class MainWindow : Window
                 return OnMaximizeButton;
             case HitTest or NonClientLeave:
                 Maximize.Tag = null;
+                if (message == NonClientLeave)
+                {
+                    _maximizePressed = false;
+                }
+
                 break;
             case NonClientDown when word == OnMaximizeButton:
+                _maximizePressed = true;
                 handled = true;
                 break;
             case NonClientUp when word == OnMaximizeButton:
                 handled = true;
-                OnMaximize(this, new RoutedEventArgs());
+                if (_maximizePressed)
+                {
+                    _maximizePressed = false;
+                    OnMaximize(this, new RoutedEventArgs());
+                }
+
                 break;
         }
 

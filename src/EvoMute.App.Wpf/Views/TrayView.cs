@@ -25,12 +25,14 @@ internal sealed class TrayView : IDisposable
     private readonly TrayViewModel _model;
     private readonly NotifyIcon _tray;
     private readonly ContextMenuStrip _menu = new();
-    private readonly Dictionary<TrayGlyph, Icon> _icons;
+    private Dictionary<TrayGlyph, Icon> _icons;
+    private int _iconSize;
 
     public TrayView(TrayViewModel model)
     {
         _model = model;
-        _icons = Enum.GetValues<TrayGlyph>().ToDictionary(g => g, g => TrayIcons.Create(g, SystemInformation.SmallIconSize.Width));
+        _iconSize = SystemInformation.SmallIconSize.Width;
+        _icons = CreateIcons(_iconSize);
         _menu.Opening += (_, e) =>
         {
             Build();
@@ -41,20 +43,43 @@ internal sealed class TrayView : IDisposable
         _tray.BalloonTipClicked += (_, _) => model.NotificationClicked();
         model.Changed += Update;
         model.Notify += Notify;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
     }
 
-    /// <summary>Runs the "Exit" entry, so that there is one way out.</summary>
-    public void Exit() => _model.BuildMenu()[^1].Run!();
+    /// <summary>Exits directly without rebuilding the entire context menu.</summary>
+    public void Exit() => _model.RequestExit();
 
     public void Hide() => _tray.Visible = false;
 
     public void Dispose()
     {
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         _model.Changed -= Update;
         _model.Notify -= Notify;
         _tray.Dispose();
         _menu.Dispose();
         foreach (var icon in _icons.Values)
+        {
+            icon.Dispose();
+        }
+    }
+
+    private static Dictionary<TrayGlyph, Icon> CreateIcons(int size) =>
+        Enum.GetValues<TrayGlyph>().ToDictionary(g => g, g => TrayIcons.Create(g, size));
+
+    private void OnDisplayChanged(object? sender, EventArgs e)
+    {
+        var size = SystemInformation.SmallIconSize.Width;
+        if (size == _iconSize)
+        {
+            return;
+        }
+
+        var old = _icons;
+        _iconSize = size;
+        _icons = CreateIcons(size);
+        Update();
+        foreach (var icon in old.Values)
         {
             icon.Dispose();
         }

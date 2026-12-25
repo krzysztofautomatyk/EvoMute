@@ -11,11 +11,14 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
 
     private void OnHotkeyFocused(object sender, KeyboardFocusChangedEventArgs e)
     {
+        // Do not auto-enter recording mode on Tab focus; wait for click, Enter, or Space.
+    }
+
+    private void OnHotkeyClicked(object sender, MouseButtonEventArgs e)
+    {
         Record(sender, true);
         Model.CaptureShortcuts(true);
     }
-
-    private void OnHotkeyClicked(object sender, MouseButtonEventArgs e) => Record(sender, true);
 
     private static void Record(object box, bool on)
     {
@@ -32,8 +35,11 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
         Model.CaptureShortcuts(false);
     }
 
-    private void OnClear(object sender, System.Windows.RoutedEventArgs e) =>
+    private void OnClear(object sender, System.Windows.RoutedEventArgs e)
+    {
+        Model.CaptureShortcuts(false);
         Model.SetShortcut((ShortcutAction)((System.Windows.FrameworkElement)sender).Tag, "");
+    }
 
     private void OnHotkeyKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -45,10 +51,11 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
 
         if (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
         {
-            // Ends the recording and changes nothing; the next Esc closes the window as usual.
+            // Ends the recording and changes nothing, re-enabling global hotkeys immediately.
             if (((System.Windows.FrameworkElement)sender).DataContext is EvoMute.Desktop.ViewModels.ShortcutRow { Recording: true } row)
             {
                 row.Recording = false;
+                Model.CaptureShortcuts(false);
                 e.Handled = true;
             }
 
@@ -58,15 +65,22 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
         e.Handled = true;
         if (((System.Windows.FrameworkElement)sender).DataContext is EvoMute.Desktop.ViewModels.ShortcutRow { Recording: false } idle)
         {
-            // After Esc or a new shortcut the box still has the focus; Enter or Space records again, other keys do nothing.
-            idle.Recording = key is Key.Enter or Key.Space;
+            // Enter or Space begins recording; other keys do nothing.
+            if (key is Key.Enter or Key.Space)
+            {
+                idle.Recording = true;
+                Model.CaptureShortcuts(true);
+            }
+
             return;
         }
 
         var action = (ShortcutAction)((System.Windows.FrameworkElement)sender).Tag;
-        if (key is Key.Back or Key.Delete)
+        if (key is Key.Back or Key.Delete && Keyboard.Modifiers == ModifierKeys.None)
         {
             Model.SetShortcut(action, "");
+            Record(sender, false);
+            Model.CaptureShortcuts(false);
             return;
         }
 
@@ -87,9 +101,16 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
         }
 
         var text = EvoMute.App.Hotkey.Format(new System.Windows.Forms.KeyEventArgs(pressed));
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Windows))
+        {
+            text = "Win+" + text;
+        }
+
         if (EvoMute.App.Hotkey.TryParse(text, out _))
         {
             Model.SetShortcut(action, text);
+            Record(sender, false);
+            Model.CaptureShortcuts(false);
         }
         else if (key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
             or Key.LWin or Key.RWin))

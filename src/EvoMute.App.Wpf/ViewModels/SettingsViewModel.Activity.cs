@@ -63,15 +63,16 @@ public sealed partial class SettingsViewModel
             ];
             OnPropertyChanged(nameof(ActivityFilters));
             OnPropertyChanged(nameof(ActivityFilter));
+            OnPropertyChanged(nameof(SpeechText));
         }
 
         _shownEvents = events;
         Activity.Clear();
         foreach (var mute in events.Where(e => ActivityFilter is not { } wanted || e.Reason == wanted))
         {
-            Activity.Add(new(mute.Reason, mute.Start.ToLocalTime().ToString("T"), Strings.Get("Activity.Cause." + mute.Reason),
+            Activity.Add(new(mute.Reason, mute.Start.ToLocalTime().ToString("T", Strings.CurrentCulture), Strings.Get("Activity.Cause." + mute.Reason),
                 mute.Duration is { } duration
-                    ? Strings.Format("Activity.Restored", duration.TotalSeconds.ToString("F1"))
+                    ? Strings.Format("Activity.Restored", duration.TotalSeconds.ToString("F1", Strings.CurrentCulture))
                     : Strings.Get("Activity.Running")));
         }
 

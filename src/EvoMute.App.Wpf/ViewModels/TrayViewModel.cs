@@ -90,13 +90,15 @@ public sealed class TrayViewModel : IDisposable
     {
         if (version is not null && version != _update && _settings.Current.ShowNotifications)
         {
-            Raise(Strings.Format("Updates.Phase.Available", version), warning: false, ShowSettings);
+            Raise(Strings.Format("Updates.Phase.Available", version), warning: false, () => UpdatesRequested?.Invoke());
         }
 
         _update = version;
     }
 
     public event Action? ExitRequested;
+
+    public void RequestExit() => ExitRequested?.Invoke();
 
     /// <summary>Shows the current status; call after subscribing to the events.</summary>
     public void Refresh() => Show(_controller.Status);
@@ -278,7 +280,7 @@ public sealed class TrayViewModel : IDisposable
     {
         Glyph = TrayIcons.GlyphOf(status);
         var text = "EvoMute - " + StatusPresentation.Text(status);
-        Tooltip = text.Length <= MaxTooltip ? text : text[..MaxTooltip];
+        Tooltip = text.Length <= MaxTooltip ? text : text[..(MaxTooltip - 1)] + "…";
         Changed?.Invoke();
 
         if (status.Problem != _notifiedProblem)

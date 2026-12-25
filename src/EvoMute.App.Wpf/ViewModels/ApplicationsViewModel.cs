@@ -325,13 +325,24 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IDisposabl
         {
             foreach (var endpoint in _outputs.OpenTargets(_settings.Current.OutputDeviceId))
             {
-                foreach (var session in _outputs.OpenSessions(endpoint.Id))
+                using (endpoint)
                 {
-                    _sound.TryAdd(session.Application, (int)Math.Round(session.Volume * 100));
-                    session.Dispose();
+                    var sessions = _outputs.OpenSessions(endpoint.Id);
+                    try
+                    {
+                        foreach (var session in sessions)
+                        {
+                            _sound.TryAdd(session.Application, (int)Math.Round(session.Volume * 100));
+                        }
+                    }
+                    finally
+                    {
+                        foreach (var session in sessions)
+                        {
+                            session.Dispose();
+                        }
+                    }
                 }
-
-                endpoint.Dispose();
             }
         }
         catch (COMException)

@@ -26,7 +26,7 @@
                                                         <TextBlock Style="{StaticResource Label}" FontWeight="Normal" Text="{Binding Label}" />
                                                         <Grid>
                                                             <TextBlock x:Name="Prompt" Style="{StaticResource Value}" Foreground="{DynamicResource Evo.AccentIcon}" Text="{l:Text Shortcuts.Press}"
-                                                                       Visibility="Hidden" />
+                                                                       Visibility="Hidden" AutomationProperties.LiveSetting="Assertive" l:Announce.Changes="True" />
                                                             <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="-2,0,0,0" />
                                                         </Grid>
                                                     </StackPanel>

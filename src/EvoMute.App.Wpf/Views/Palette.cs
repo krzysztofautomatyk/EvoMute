@@ -26,7 +26,7 @@ internal static class Palette
             colors["OnPrimary"] = Contrast(Colors.White, chosen) >= TextContrast ? Colors.White : Better(chosen);
             // Away from the text, so that it stays readable under the pointer.
             colors["PrimaryHover"] = Mix(chosen, colors["OnPrimary"] == Colors.White ? Colors.Black : Colors.White, 0.12);
-            colors["Switch"] = chosen;
+            colors["Switch"] = ReadableNonText(chosen, dark, colors["Surface"]);
             colors["Active"] = active;
             colors["ActiveText"] = Readable(chosen, dark, active);
             colors["ActiveIcon"] = colors["ActiveText"];
@@ -151,13 +151,20 @@ internal static class Palette
         Contrast(Colors.White, background) >= Contrast(Rgb(0x131519), background) ? Colors.White : Rgb(0x131519);
 
     // Lighter on dark and darker on light, until it can be read on all of them.
-    private static Color Readable(Color color, bool dark, params Color[] backgrounds)
+    private static Color Readable(Color color, bool dark, params Color[] backgrounds) =>
+        ReadableRatio(color, dark, TextContrast, backgrounds);
+
+    // Non-text UI controls (switches, indicators) require at least 3:1 contrast (WCAG 1.4.11).
+    private static Color ReadableNonText(Color color, bool dark, params Color[] backgrounds) =>
+        ReadableRatio(color, dark, 3.0, backgrounds);
+
+    private static Color ReadableRatio(Color color, bool dark, double ratio, params Color[] backgrounds)
     {
         var goal = dark ? Colors.White : Colors.Black;
         for (var share = 0.0; share < 1; share += 0.05)
         {
             var mixed = Mix(color, goal, share);
-            if (backgrounds.All(b => Contrast(mixed, b) >= TextContrast))
+            if (backgrounds.All(b => Contrast(mixed, b) >= ratio))
             {
                 return mixed;
             }

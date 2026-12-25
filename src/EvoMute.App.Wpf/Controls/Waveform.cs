@@ -36,7 +36,10 @@ public sealed class Waveform : FrameworkElement
     /// <summary>"Animation effects" of Windows; tests answer for themselves.</summary>
     internal static Func<bool> Moves { get; set; } = () => SystemParameters.ClientAreaAnimation;
 
+    private const int OpacityBuckets = 8;
     private readonly double[] _levels = new double[Bars];
+    private Brush? _cachedSource;
+    private Brush[]? _cachedBrushes;
 
     /// <summary>0..1.</summary>
     public double Level
@@ -70,6 +73,31 @@ public sealed class Waveform : FrameworkElement
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
+    private Brush[] GetBrushes(Brush fill)
+    {
+        if (ReferenceEquals(_cachedSource, fill) && _cachedBrushes is not null)
+        {
+            return _cachedBrushes;
+        }
+
+        var brushes = new Brush[OpacityBuckets];
+        for (var i = 0; i < OpacityBuckets; i++)
+        {
+            var clone = fill.Clone();
+            clone.Opacity = 0.72 + (0.28 * i / (OpacityBuckets - 1));
+            if (clone.CanFreeze)
+            {
+                clone.Freeze();
+            }
+
+            brushes[i] = clone;
+        }
+
+        _cachedSource = fill;
+        _cachedBrushes = brushes;
+        return brushes;
+    }
+
     protected override void OnRender(DrawingContext context)
     {
         if (Fill is not { } fill || ActualWidth < BarWidth)
@@ -77,24 +105,22 @@ public sealed class Waveform : FrameworkElement
             return;
         }
 
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        double Snap(double value) => Math.Round(value * dpi) / dpi;
+
         var pitch = (ActualWidth - BarWidth) / (Bars - 1);
-        var width = Math.Min(BarWidth, pitch * 0.6);
+        var width = Math.Max(1 / dpi, Snap(Math.Min(BarWidth, pitch * 0.6)));
+        var brushes = IsLive ? GetBrushes(fill) : null;
         for (var i = 0; i < Bars; i++)
         {
             var level = IsLive ? _levels[i] : 0;
             var height = Flat + (level * Math.Max(0, ActualHeight - Flat));
-            if (IsLive)
-            {
-                // Quiet moments step back, as in the approved picture.
-                context.PushOpacity(0.55 + (0.45 * Math.Min(1, level * 2)));
-            }
+            var barBrush = brushes is null
+                ? fill
+                : brushes[Math.Clamp((int)Math.Round(Math.Min(1, level * 2) * (OpacityBuckets - 1)), 0, OpacityBuckets - 1)];
 
             context.DrawRoundedRectangle(
-                fill, null, new Rect(i * pitch, (ActualHeight - height) / 2, width, height), width / 2, Math.Min(width, height) / 2);
-            if (IsLive)
-            {
-                context.Pop();
-            }
+                barBrush, null, new Rect(Snap(i * pitch), Snap((ActualHeight - height) / 2), width, height), width / 2, Math.Min(width, height) / 2);
         }
     }
 
