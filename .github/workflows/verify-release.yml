@@ -1,5 +1,4 @@
-# Passed for 2.2.0 with a token; it says nothing about what a user without access to the repository can do.
-# After the owner publishes a release: download it as a user would, check it, and ask the update library to find it.
+# After the owner publishes a release: download it anonymously (as a user would), verify integrity, and test update discovery.
 name: Verify published release
 
 on:
@@ -12,8 +11,11 @@ permissions:
 jobs:
   verify:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -25,17 +27,21 @@ jobs:
           gh release download $env:GITHUB_REF_NAME -D release
           if ($LASTEXITCODE) { throw 'download failed' }
           scripts/verify-release.ps1 -Directory release -RequireSignature
-      - name: Update discovery
+      - name: Update discovery (anonymous)
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           dotnet tool restore
-          $pre = if ($env:GITHUB_REF_NAME.Contains('-')) { '--pre' }
+          if ($LASTEXITCODE) { throw 'tool restore failed' }
+          $preArgs = if ($env:GITHUB_REF_NAME.Contains('-')) { @('--pre') } else { @() }
           $version = $env:GITHUB_REF_NAME.TrimStart('v')
-          foreach ($feed in Get-ChildItem release -Filter 'releases.*.json') {
-              $channel = $feed.BaseName -replace '^releases\.', ''
-              dotnet vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --channel $channel -o "found/$channel" --token $env:GH_TOKEN $pre
+          $expectedChannels = if ($env:GITHUB_REF_NAME.Contains('-')) {
+              @('win-x64-beta', 'win-arm64-beta')
+          } else {
+              @('win-x64-stable', 'win-x64-beta', 'win-arm64-stable', 'win-arm64-beta')
+          }
+          foreach ($channel in $expectedChannels) {
+              if (-not (Test-Path "release/releases.$channel.json")) { throw "missing expected feed releases.$channel.json" }
+              dotnet vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --channel $channel -o "found/$channel" @preArgs
               if ($LASTEXITCODE) { throw "nothing found on $channel" }
               if (-not (Get-ChildItem "found/$channel" -Filter "*-$version-*full.nupkg")) { throw "$channel does not offer $version" }
           }

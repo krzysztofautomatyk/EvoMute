@@ -7,7 +7,7 @@
       "commands": [
         "dotnet-CycloneDX"
       ],
-      "rollForward": true
+      "rollForward": false
     },
     "vpk": {
       "version": "1.2.161",

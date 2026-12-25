@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: runner.environment == 'github-hosted'
         with:
@@ -42,6 +43,8 @@ jobs:
 
       - name: Restore
         run: dotnet restore EvoMute.slnx --locked-mode
+      - name: Format
+        run: dotnet format whitespace EvoMute.slnx --verify-no-changes --no-restore
       - name: Build
         run: dotnet build EvoMute.slnx -c Release --no-restore
       # One step each: a step fails only with the exit code of its last command.
@@ -51,6 +54,25 @@ jobs:
         run: dotnet test --project tests/EvoMute.Wpf.Tests -c Release --no-build
       - name: Integration tests (without audio hardware)
         run: dotnet test --project tests/EvoMute.IntegrationTests -c Release --no-build --filter-not-trait "Category=Hardware"
+
+      - name: Dependency vulnerability audit
+        shell: pwsh
+        run: |
+          $raw = dotnet list EvoMute.slnx package --vulnerable --include-transitive --format json | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "dotnet list package --vulnerable failed (exit $LASTEXITCODE)" }
+          $raw
+          $json = $raw | ConvertFrom-Json
+          $found = @()
+          foreach ($project in @($json.projects)) {
+              foreach ($fw in @($project.frameworks)) {
+                  foreach ($pkg in @($fw.topLevelPackages) + @($fw.transitivePackages)) {
+                      if ($pkg -and $pkg.PSObject.Properties['vulnerabilities'] -and $pkg.vulnerabilities) {
+                          $found += "$($project.path): $($pkg.id) $($pkg.resolvedVersion)"
+                      }
+                  }
+              }
+          }
+          if ($found) { throw "Vulnerable packages found:`n$($found -join "`n")" }
 
       - name: Publish, pack, SBOM, notes and checksums
         shell: pwsh
@@ -65,17 +87,21 @@ jobs:
           name: release
           path: artifacts/release/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   draft:
     needs: build
-    runs-on: ${{ vars.RUNNER || 'windows-latest' }}
+    # Privileged job always runs on a clean GitHub-hosted runner, never on a developer workstation.
+    runs-on: windows-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -102,7 +128,7 @@ jobs:
           gh release create $tag @flags
           if ($LASTEXITCODE) { throw 'the release was not created' }
           # One file at a time: files sent together over a slow line stall each other until GitHub gives up (HTTP 408).
-          foreach ($file in Get-ChildItem release) {
+          foreach ($file in Get-ChildItem release -File) {
               foreach ($attempt in 1..5) {
                   gh release upload $tag $file.FullName --clobber
                   if (-not $LASTEXITCODE) { break }
@@ -111,7 +137,7 @@ jobs:
               }
           }
           $uploaded = (gh release view $tag --json assets | ConvertFrom-Json).assets
-          foreach ($file in Get-ChildItem release) {
+          foreach ($file in Get-ChildItem release -File) {
               $asset = $uploaded | Where-Object name -eq $file.Name
               if (-not $asset -or $asset.size -ne $file.Length) { throw "$($file.Name) is missing or incomplete" }
           }

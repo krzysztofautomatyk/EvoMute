@@ -27,6 +27,15 @@
 - Sound that an earlier run left muted on a device that is not connected is now also restored when the program was closed again
   in the meantime.
 - The diagnostic report removes user names with letters such as "ł" from the settings too.
+- Hardened Core Audio COM/handle lifetime, VAD `NaN`/`Infinity` input/output handling, cross-device session ownership tracking,
+  coarse non-Bluetooth volume rounding tolerance, recovery journal rollback on write failure, and media resume on shutdown.
+- Hardened watchdog restart backoff, single-instance handle cleanup, hang recovery clock handling, and non-blocking background GC
+  working-set trimming (re-enabling concurrent GC and tiered PGO).
+- Hardened UI chrome, layered `Escape` handling, keyboard and screen-reader accessibility, non-text contrast (≥3:1), DPI pixel
+  snapping, `ShortcutsPage` recording behavior, and Polish culture formatting/runtime language switching.
+- Tightened security and supply chain: `System32` DLL search paths on P/Invokes, strict hotkey parsing, diagnostic redaction of
+  forward-slash paths and domains, P-256 curve validation and post-prepare re-verification of signed updates, SHA-256 integrity
+  manifest for rollback packages, ReDoS regex timeouts, and strict SBOM/license/release verification.
 
 ## 2.5.0
 

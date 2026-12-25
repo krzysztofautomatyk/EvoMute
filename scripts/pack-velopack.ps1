@@ -1,5 +1,6 @@
+#requires -Version 7.0
 # Builds the WPF application and packs it with Velopack into a local folder. Publishes nothing.
-#   pwsh scripts/pack-velopack.ps1 -Version 2.0.0-beta.1 -Channel beta
+#   pwsh scripts/pack-velopack.ps1 -Version 3.0.0 -Channel stable
 param(
     [Parameter(Mandatory)][string]$Version,
     [ValidateSet('stable', 'beta')][string]$Channel = 'stable',
@@ -12,7 +13,9 @@ param(
     # Files copied next to the program (licence, notices).
     [string[]]$Include = @(),
     [string]$ReleaseNotes = '',
-    [string[]]$Define = @()
+    [string[]]$Define = @(),
+    # Reuse an already-published folder (avoids compiling the same architecture twice for stable+beta).
+    [string]$PublishDirectory = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -23,16 +26,25 @@ $env:MSBUILDTERMINALLOGGER = 'off'
 if ($PackId -eq 'EvoMute') { throw 'The id must not be EvoMute: that folder holds settings and the recovery journal.' }
 
 $root = Split-Path $PSScriptRoot
-$publish = Join-Path $root "artifacts/velopack-publish/$PackId-$Arch"
-if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
+if ($PublishDirectory) {
+    $publish = $PublishDirectory
+}
+else {
+    $publish = Join-Path $root "artifacts/velopack-publish/$PackId-$Arch"
+    if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 
-$properties = @("-p:Version=$Version")
-if ($UpdateRepository) { $properties += "-p:EvoMuteUpdateRepository=$UpdateRepository" }
-if ($Define) { $properties += "-p:ExtraDefine=$($Define -join '%3B')" }
-dotnet publish (Join-Path $root 'src/EvoMute.App.Wpf') -c Release -r "win-$Arch" --self-contained -o $publish @properties
-if ($LASTEXITCODE) { throw 'publish failed' }
-Get-ChildItem $publish -Recurse -Include *.pdb, *.lib | Remove-Item # not needed at run time
-foreach ($file in $Include) { Copy-Item $file $publish }
+    $project = Join-Path $root 'src/EvoMute.App.Wpf'
+    dotnet restore $project --locked-mode -r "win-$Arch"
+    if ($LASTEXITCODE) { throw 'restore failed' }
+
+    $properties = @("-p:Version=$Version", '-p:ContinuousIntegrationBuild=true')
+    if ($UpdateRepository) { $properties += "-p:EvoMuteUpdateRepository=$UpdateRepository" }
+    if ($Define) { $properties += "-p:ExtraDefine=$($Define -join '%3B')" }
+    dotnet publish $project -c Release -r "win-$Arch" --self-contained --no-restore -o $publish @properties
+    if ($LASTEXITCODE) { throw 'publish failed' }
+    Get-ChildItem $publish -Recurse -Include *.pdb, *.lib | Remove-Item # not needed at run time
+    foreach ($file in $Include) { Copy-Item $file $publish }
+}
 $notes = if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
 
 # Authenticode, when you have a certificate: EVOMUTE_SIGN_PARAMS holds the parameters of signtool.exe, or
@@ -44,6 +56,7 @@ elseif ($env:EVOMUTE_AZURE_SIGN_FILE) { $signing = @('--azureTrustedSignFile', $
 Push-Location $root
 try {
     dotnet tool restore
+    if ($LASTEXITCODE) { throw 'tool restore failed' }
     dotnet vpk pack --packId $PackId --packVersion $Version --packDir $publish --mainExe EvoMute.Wpf.exe `
         --packTitle ($PackId -eq 'EvoMuteApp' ? 'EvoMute' : $PackId) --packAuthors 'EvoMute contributors' `
         --channel "win-$Arch-$Channel" --runtime "win-$Arch" --outputDir $Output `

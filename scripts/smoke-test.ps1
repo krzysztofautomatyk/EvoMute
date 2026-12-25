@@ -1,13 +1,9 @@
 <#
 .SYNOPSIS
-  Starts the packaged program from a portable zip, checks that it stays up without errors, and stops it.
-.DESCRIPTION
-  A test copy with its own data folder and instance name, switched off in its settings, so it neither listens nor mutes.
-  The speech model and the audio libraries are loaded all the same, which is what a broken package fails on.
-.EXAMPLE
-  pwsh scripts/smoke-test.ps1 -Zip artifacts/release/EvoMute-2.4.2-Portable-win-x64.zip
+  Starts the packaged program from a portable zip, checks that it stays up without errors (both tray-only and
+  with the WPF window open) and that the watchdog starts, then stops it cleanly.
 #>
-param([Parameter(Mandatory)][string]$Zip, [int]$Seconds = 10)
+param([Parameter(Mandatory)][string]$Zip, [int]$Seconds = 8)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -21,17 +17,25 @@ if (-not $exe) { throw "no EvoMute.Wpf.exe in $Zip" }
 
 $env:EVOMUTE_DATA_DIR = $data
 $env:EVOMUTE_INSTANCE = 'EvoMuteSmoke'
-$program = $null
 try {
-    $program = Start-Process $exe '--minimized' -PassThru
-    Start-Sleep -Seconds $Seconds
-    if ($program.HasExited) { throw "the program ended by itself with code $($program.ExitCode)" }
-    Start-Process $exe '--exit' -Wait
-    if (-not $program.WaitForExit(30000)) { throw 'the program did not exit when told to' }
+    foreach ($mode in @('--minimized', '--settings')) {
+        $program = Start-Process $exe $mode -PassThru
+        try {
+            Start-Sleep -Seconds $Seconds
+            if ($program.HasExited) { throw "the program ($mode) ended by itself with code $($program.ExitCode)" }
+            $watchdogs = @(Get-CimInstance Win32_Process -Filter "Name='EvoMute.Wpf.exe'" |
+                Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -match '--watchdog' })
+            if (-not $watchdogs) { throw "watchdog did not start alongside ($mode)" }
+            Start-Process $exe '--exit' -Wait
+            if (-not $program.WaitForExit(30000)) { throw "the program ($mode) did not exit when told to" }
+        }
+        finally {
+            if ($program -and -not $program.HasExited) { Stop-Process -Id $program.Id -Force }
+        }
+    }
 }
 finally {
-    if ($program -and -not $program.HasExited) { Stop-Process -Id $program.Id -Force }
-    Remove-Item Env:EVOMUTE_DATA_DIR, Env:EVOMUTE_INSTANCE
+    Remove-Item Env:EVOMUTE_DATA_DIR, Env:EVOMUTE_INSTANCE -ErrorAction SilentlyContinue
 }
 
 $log = Get-Content (Join-Path $data 'logs/evomute.log')
@@ -48,4 +52,4 @@ for ($i = 0; $i -lt 20; $i++) {
 }
 if ($left) { $left | Stop-Process -Force; throw 'a process of the test copy stayed behind' }
 Remove-Item $work -Recurse -Force
-"Smoke test passed: $(Split-Path $Zip -Leaf)"
+"Smoke test passed (tray + WPF window + watchdog): $(Split-Path $Zip -Leaf)"

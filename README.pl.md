@@ -15,14 +15,14 @@ komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzani
 > **Stan: 3.0.0, jeszcze niewydana.** Testy automatyczne przechodzą. Słuchawki, gry, rozmowy, uśpienie i długa praca **nie zostały sprawdzone na
 > prawdziwym sprzęcie**. Zobacz [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md). Zmiany: [CHANGELOG.md](CHANGELOG.md).
 
-**[⬇ Pobierz dla Windows](../../releases/latest)** (wybierz `EvoMute-<version>-Setup-win-x64.exe`)
+**[⬇ Pobierz dla Windows](https://github.com/krzysztofautomatyk/EvoMute/releases/latest)** (wybierz `EvoMute-<version>-Setup-win-x64.exe`)
 
 **Z myślą o słuchawkach i dyktowaniu.** Przy głośnikach głosy w muzyce mogą uruchamiać wyciszanie.
 
 | | |
 |---|---|
-| ![Profile](assets/screenshots/profiles.png) | ![Automatyka](assets/screenshots/automation.png) |
-| ![Skróty klawiszowe](assets/screenshots/shortcuts.png) | |
+| ![Przegląd](assets/screenshots/overview.png) | ![Automatyka](assets/screenshots/automation.png) |
+| ![Profile](assets/screenshots/profiles.png) | ![Skróty klawiszowe](assets/screenshots/shortcuts.png) |
 
 ## Funkcje
 
@@ -42,7 +42,7 @@ komputera: bez nagrywania, konta i telemetrii. Sieć służy tylko do sprawdzani
 
 Windows 11 x64. Wersje dla Windows 10 22H2 i ARM64 są budowane, ale **nieprzetestowane**. Nie trzeba .NET ani administratora.
 
-1. Pobierz `EvoMute-<version>-Setup-win-x64.exe` z [Releases](../../releases). `EvoMute-<version>-Portable-win-x64.zip` działa bez instalacji, ale
+1. Pobierz `EvoMute-<version>-Setup-win-x64.exe` z [Releases](https://github.com/krzysztofautomatyk/EvoMute/releases). `EvoMute-<version>-Portable-win-x64.zip` działa bez instalacji, ale
    sam się nie aktualizuje.
 2. Pliki **nie są podpisane**, więc Windows może ostrzec. Kontynuuj tylko, gdy pochodzą z tego repozytorium; porównaj
    `Get-FileHash <plik>` z `SHA256SUMS.txt`, potem **Więcej informacji > Uruchom mimo to**.
@@ -83,13 +83,18 @@ omija problem.
 
 ## Aktualizacje i powrót
 
-Zainstalowana kopia może sprawdzać [GitHub Releases](../../releases): powiadamiaj (domyślnie), pobieraj, instaluj w bezczynności,
+Zainstalowana kopia może sprawdzać [GitHub Releases](https://github.com/krzysztofautomatyk/EvoMute/releases): powiadamiaj (domyślnie), pobieraj, instaluj w bezczynności,
 tylko na żądanie albo wyłączone; kanał stabilny lub beta. Przed instalacją dźwięk jest przywracany. *Przywróć poprzednią wersję*
 cofa aktualizację, a wersja, która się nie uruchamia, jest cofana sama. Zainstalowana kopia sama zaktualizowała się z GitHuba
 z 2.4.1 do 2.4.2 (jeden komputer).
 
-## Prywatność, pomoc, licencja
+## Prywatność, pomoc, dokumentacja i licencja
 
-Co jest zapisywane: [PRIVACY.md](PRIVACY.md). Dźwięk został wyciszony na stałe: [RECOVERY_GUIDE.md](RECOVERY_GUIDE.md).
-Zgłoszenia: [GitHub Issues](../../issues), [SUPPORT.md](SUPPORT.md). Budowanie: [BUILD.md](BUILD.md).
+Co jest zapisywane: [PRIVACY.md](PRIVACY.md). Bezpieczeństwo: [SECURITY.md](SECURITY.md) i [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md).
+Dźwięk został wyciszony na stałe: [RECOVERY_GUIDE.md](RECOVERY_GUIDE.md).
+Zgłoszenia: [GitHub Issues](https://github.com/krzysztofautomatyk/EvoMute/issues), [SUPPORT.md](SUPPORT.md).
+
+Budowanie ze źródeł: [BUILD.md](BUILD.md). Zobacz także [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md),
+[wyniki testów](docs/TEST_REPORT.md), [ROADMAP.md](ROADMAP.md) oraz [RELEASE.md](RELEASE.md) dla opiekunów projektu.
+
 Licencja [MIT](LICENSE); składniki innych autorów: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

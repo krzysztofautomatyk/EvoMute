@@ -15,7 +15,7 @@ memory: no recording, no account, no telemetry. The only use of the network is l
 > **Status: 3.0.0, not released yet.** Automated tests pass. Headsets, games, calls, sleep and long runs have **not been validated on real
 > hardware**. See [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
-**[⬇ Download for Windows](../../releases/latest)** (take `EvoMute-<version>-Setup-win-x64.exe`)
+**[⬇ Download for Windows](https://github.com/krzysztofautomatyk/EvoMute/releases/latest)** (take `EvoMute-<version>-Setup-win-x64.exe`)
 
 **Made for headphones and dictation.** With loudspeakers, voices in the music can trigger it.
 
@@ -42,7 +42,7 @@ memory: no recording, no account, no telemetry. The only use of the network is l
 
 Windows 11 x64. Windows 10 22H2 and ARM64 are built but **not tested**. No .NET and no administrator rights are needed.
 
-1. Download `EvoMute-<version>-Setup-win-x64.exe` from [Releases](../../releases). `EvoMute-<version>-Portable-win-x64.zip` runs without installing
+1. Download `EvoMute-<version>-Setup-win-x64.exe` from [Releases](https://github.com/krzysztofautomatyk/EvoMute/releases). `EvoMute-<version>-Portable-win-x64.zip` runs without installing
    but does not update itself.
 2. The files are **not signed**, so Windows may warn. Continue only if you got them from this repository; compare
    `Get-FileHash <file>` with `SHA256SUMS.txt`, then **More info > Run anyway**.
@@ -91,7 +91,7 @@ separate microphone avoids the switch.
 
 ## Updates and going back
 
-Installed copies can check [GitHub Releases](../../releases) (*Updates*): notify (default), download, install when idle, only on
+Installed copies can check [GitHub Releases](https://github.com/krzysztofautomatyk/EvoMute/releases) (*Updates*): notify (default), download, install when idle, only on
 request, or off; stable or beta channel. Audio is restored before anything is installed. *Restore previous version* goes back, and a
 version that does not start is undone by itself. See [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md). An installed copy has updated itself from GitHub from 2.4.1 to 2.4.2
 (one computer).
@@ -103,7 +103,7 @@ Sound stays muted? [RECOVERY_GUIDE.md](RECOVERY_GUIDE.md).
 
 ## Help and development
 
-Problems and ideas: [GitHub Issues](../../issues), see [SUPPORT.md](SUPPORT.md). Security: [SECURITY.md](SECURITY.md).
+Problems and ideas: [GitHub Issues](https://github.com/krzysztofautomatyk/EvoMute/issues), see [SUPPORT.md](SUPPORT.md). Security: [SECURITY.md](SECURITY.md).
 
 Build from source: [BUILD.md](BUILD.md). Also [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md),
 [test results](docs/TEST_REPORT.md), [ROADMAP.md](ROADMAP.md), [RELEASE.md](RELEASE.md) for maintainers.
