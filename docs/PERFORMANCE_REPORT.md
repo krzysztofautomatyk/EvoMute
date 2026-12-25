@@ -10,7 +10,8 @@
 | CPU in the tray, both at the same time, 4 x 30 s | 31 to 62 ms | 62 to 109 ms (at most 0.4 % of one core) |
 
 The computer was in use, so start times and CPU vary by more than the versions differ. Single runs showed up to 1047 ms of CPU in 40 s for
-3.0.0 and 219 ms for 2.5.0; it did not repeat when both ran side by side. CPU while the overview shows a live level: NOT MEASURED.
+3.0.0 and 219 ms for 2.5.0; it did not repeat when both ran side by side. Overview open without a microphone, 30 s, two runs each:
+297 and 734 ms for 2.5.0, 531 and 500 ms for 3.0.0; private memory 87 MB for both. With a live level: NOT MEASURED.
 
 # Performance report, EvoMute 2.2.0
 

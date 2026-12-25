@@ -25,7 +25,7 @@ hardware or a person was missing. Test classes are in `tests/EvoMute.Wpf.Tests` 
 | UI-03 Profiles | PASS | `ProfilesViewModelTests`; selected and active differ also in contrast themes; import checked before saving |
 | UI-04 Devices | PASS in software, BLOCKED for hardware | missing microphone, missing output and denied access have words of their own; unplugging real devices not tried |
 | UI-05 Automation | PASS | controls depend on the trigger (`SettingsViewModelTests`); a change of the trigger restores (`CoordinatorTests`) |
-| UI-06 Shortcuts | PASS | conflicts, removal, reset; real keys pressed: NOT RUN |
+| UI-06 Shortcuts | PASS | conflicts, removal, reset; real keys: BLOCKED in this session, `scripts/shortcut-test.ps1` |
 | UI-07 Diagnostics | PARTLY | cause, time, result, filter, honest texts. The history has mutes only: no errors and no correlation id, because the engine reports none |
 | UI-08 Settings | PASS | saved at once and kept (`SettingsViewModelTests`); no cut text in either language |
 | UI-09 Updates | PASS for the interface | states told apart; damaged and unsigned packages refused (`UpdateTests`, `VelopackFeedTests`); update of an installed 3.0: NOT RUN |
@@ -51,5 +51,6 @@ hardware or a person was missing. Test classes are in `tests/EvoMute.Wpf.Tests` 
 | Focus visible, follows into pages and back | PASS | templates; `The_focus_follows_into_a_page_of_settings_and_back` |
 | Contrast themes | PASS for the colours | `A_contrast_theme_uses_only_its_own_colours`; Windows itself switched to one: NOT RUN |
 | Polish and English complete, same values, no cut text | PASS | `AccessibilityTests`, `No_label_of_the_side_bar_or_a_button_is_cut` |
-| Reduced motion, text size of Windows | implemented, NOT RUN with the settings changed | `Waveform`, `TextScale` |
+| Reduced motion | PASS | `ContractTests.Without_animations_the_level_stands_still_in_the_middle` |
+| Text size of Windows | implemented, NOT RUN with the setting changed | `TextScale` |
 | Narrator used by a person | NOT RUN | - |

@@ -19,6 +19,7 @@
 | Settings written by the released 2.5.0 read by 3.0.0 | PASS | profile, rules, accent and times unchanged |
 | Portable x64 package (`scripts/smoke-test.ps1`), packages x64 and ARM64 (`scripts/publish.ps1`) | PASS | checksums, SBOM and notices verified by the script |
 | Speech with a real microphone, Bluetooth headsets, calls, sleep, 24 hours | BLOCKED | no such device connected; `MANUAL_TEST_PLAN.md` |
+| Real global shortcuts (`scripts/shortcut-test.ps1`) | BLOCKED | in this session simulated keys did not reach even a minimal test program; the actions themselves pass in `ShortcutTests` |
 | Narrator, a real contrast theme, a display at another scale, Windows 10, ARM64 at run time | NOT RUN | - |
 | Study of the first start with 10 people | BLOCKED | needs the owner |
 
