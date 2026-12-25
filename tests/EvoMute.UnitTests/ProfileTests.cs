@@ -185,4 +185,47 @@ public sealed class ProfileTests
         Assert.Equal("Gaming", settings.SwitchProfile("Gaming").ActiveProfile);
         Assert.Null(selector.Next(settings.SwitchProfile("Gaming"), ["game"]));
     }
+
+    [Fact]
+    public void Profile_settings_value_equality_compares_lists_by_content()
+    {
+        var a = new ProfileSettings
+        {
+            MuteMode = MuteMode.AudioDucking,
+            MutedVolumePercent = 25,
+            CallApplications = ["Teams", "Zoom"],
+            Rules = [Rule("spotify", RulePolicy.Duck)],
+        };
+        var b = new ProfileSettings
+        {
+            MuteMode = MuteMode.AudioDucking,
+            MutedVolumePercent = 25,
+            CallApplications = ["teams", "ZOOM"],
+            Rules = [Rule("spotify", RulePolicy.Duck)],
+        };
+        var c = b with { Rules = [Rule("spotify", RulePolicy.Exclude)] };
+
+        Assert.True(a.ValueEquals(b));
+        Assert.False(a.ValueEquals(c));
+    }
+
+    [Fact]
+    public void Configuration_state_distinguishes_default_unconfigured_same_as_default_and_customized()
+    {
+        var settings = New();
+
+        Assert.Equal(ProfileConfigurationState.Default, settings.GetConfigurationState(settings.FindProfile("Default")!));
+        Assert.Equal(ProfileConfigurationState.Unconfigured, settings.GetConfigurationState(settings.FindProfile("Gaming")!));
+
+        // Visiting Gaming and returning without changes leaves it saved but identical to Default.
+        var visited = settings.SwitchProfile("Gaming").SwitchProfile("Default");
+        Assert.Equal(ProfileConfigurationState.SameAsDefault, visited.GetConfigurationState(visited.FindProfile("Gaming")!));
+
+        // Changing a setting while Gaming is active marks it Customized (both while active and after leaving).
+        var customActive = visited.SwitchProfile("Gaming") with { MuteMode = MuteMode.AudioDucking, MutedVolumePercent = 20 };
+        Assert.Equal(ProfileConfigurationState.Customized, customActive.GetConfigurationState(customActive.FindProfile("Gaming")!));
+
+        var back = customActive.Normalize().SwitchProfile("Default");
+        Assert.Equal(ProfileConfigurationState.Customized, back.GetConfigurationState(back.FindProfile("Gaming")!));
+    }
 }

@@ -35,6 +35,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             Show(section);
         };
+        profiles.Navigate = Show;
     }
 
     public OverviewViewModel Overview { get; }

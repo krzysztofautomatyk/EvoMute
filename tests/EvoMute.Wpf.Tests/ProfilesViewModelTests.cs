@@ -5,7 +5,7 @@ namespace EvoMute.Desktop.Tests;
 
 public sealed class ProfilesViewModelTests
 {
-    private static ProfilesViewModel Open(Harness h) => new(h.Settings, h.Dialogs);
+    private static ProfilesViewModel Open(Harness h) => new(h.Settings, h.Dialogs, h.Devices, new ImmediateUi());
 
     private static void Select(ProfilesViewModel model, string name) => model.Selected = model.Rows.Single(r => r.Name == name);
 
@@ -128,5 +128,50 @@ public sealed class ProfilesViewModelTests
         rules.Flush();
 
         Assert.Empty(h.Settings.Current.Rules);
+    }
+
+    [Fact]
+    public void Selected_profile_summary_reflects_state_settings_devices_and_updates_when_devices_change()
+    {
+        using var h = new Harness();
+        using var model = Open(h);
+
+        // Unused built-in profile clearly states it mirrors Default.
+        Select(model, "Gaming");
+        Assert.Equal("Same as Default (not customised)", model.Selected!.Purpose);
+        Assert.Equal("Profile settings (currently same as Default)", model.SummaryHeading);
+        Assert.Contains("USB microphone", model.SummaryDevices);
+        Assert.Contains("Headphones", model.SummaryDevices);
+        Assert.False(model.IsSelectedActive);
+
+        // Customising Gaming updates summary (ducking %, pause media, calls, enabled rules).
+        model.ActivateCommand.Execute(null);
+        Assert.True(model.IsSelectedActive);
+        h.Settings.Update(s => s with
+        {
+            MuteMode = MuteMode.AudioDucking,
+            MutedVolumePercent = 25,
+            PauseMedia = true,
+            PauseDuringCalls = false,
+            Rules = [new ApplicationRule { Application = "spotify", Policy = RulePolicy.Duck, Enabled = true }],
+        });
+
+        Assert.Equal("Profile settings", model.SummaryHeading);
+        Assert.Contains("25%", model.SummaryMuting);
+        Assert.Contains("pause players", model.SummaryMuting);
+        Assert.Equal("Mute during calls too", model.SummaryCalls);
+        Assert.Equal("1 enabled", model.SummaryRules);
+
+        // Changing connected devices refreshes SummaryDevices.
+        h.Devices.Microphones.Clear();
+        h.Devices.Microphones.Add(new AudioDeviceInfo("m2", "Studio Mic", false, true));
+        h.Devices.Change();
+        Assert.Contains("Studio Mic", model.SummaryDevices);
+
+        // Quick-edit navigation routes to requested section.
+        Section? navigated = null;
+        model.Navigate = s => navigated = s;
+        model.EditInCommand.Execute(Section.Devices);
+        Assert.Equal(Section.Devices, navigated);
     }
 }

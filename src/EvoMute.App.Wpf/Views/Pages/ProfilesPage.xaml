@@ -7,6 +7,7 @@
              xmlns:l="clr-namespace:EvoMute.Desktop">
     <c:PageFrame Header="{l:Text Profiles}">
         <StackPanel>
+            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,14" Text="{l:Text Profiles.Intro}" />
             <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{l:Text Profiles}" Margin="0,0,-11,2"
                      Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.Template>
@@ -23,40 +24,52 @@
                     <Style TargetType="ListBoxItem">
                         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusCard}" />
                         <Setter Property="Margin" Value="0,0,11,16" />
-                        <Setter Property="Height" Value="126" />
+                        <Setter Property="MinHeight" Value="126" />
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Grid>
-                                    <Border x:Name="Back" CornerRadius="{StaticResource RadiusCard}" BorderThickness="{DynamicResource Evo.CardBorder}" Padding="18,18,16,10"
+                                    <Border x:Name="Back" CornerRadius="{StaticResource RadiusCard}" BorderThickness="{DynamicResource Evo.CardBorder}" Padding="18,16,16,12"
                                             BorderBrush="{DynamicResource Evo.CardStroke}" Background="{DynamicResource Evo.Surface}">
                                         <StackPanel>
                                             <DockPanel>
+                                                <Path x:Name="Icon" DockPanel.Dock="Left" Style="{StaticResource Icon}" Width="20" Height="20" Stretch="Uniform"
+                                                      VerticalAlignment="Center" Margin="0,0,10,0" Data="{StaticResource Icon.Profiles}" />
                                                 <Path x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource Icon}" Data="{StaticResource Icon.CheckCircle}"
                                                       Stroke="{DynamicResource Evo.ActiveIcon}" Margin="8,0,0,0" Visibility="Collapsed" />
                                                 <TextBlock x:Name="Title" Text="{Binding Display}" FontSize="{StaticResource FontSizeHero}" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource Evo.Text}" TextTrimming="CharacterEllipsis" />
+                                                           Foreground="{DynamicResource Evo.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                             </DockPanel>
-                                            <TextBlock x:Name="Purpose" Style="{StaticResource Label}" Margin="0,5,0,0" Text="{Binding Purpose}" />
-                                            <TextBlock x:Name="Start" Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" Margin="0,3,0,0"
-                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{l:Text Profiles.DefaultCard}" Visibility="Collapsed" />
+                                            <TextBlock x:Name="Purpose" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding Purpose}" />
+                                            <TextBlock x:Name="Start" Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" Margin="0,4,0,0"
+                                                       TextWrapping="Wrap" Text="{Binding Footer}" Visibility="{Binding HasFooter, Converter={StaticResource Visible}}" />
                                         </StackPanel>
                                     </Border>
                                     <Border x:Name="Ring" CornerRadius="{StaticResource RadiusCard}" BorderThickness="3" BorderBrush="{DynamicResource Evo.Selected}" Visibility="Collapsed" />
                                     </Grid>
                                     <ControlTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Name}" Value="Gaming">
+                                            <Setter TargetName="Icon" Property="Data" Value="{StaticResource Icon.Game}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Name}" Value="Work">
+                                            <Setter TargetName="Icon" Property="Data" Value="{StaticResource Icon.Work}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Name}" Value="Meetings">
+                                            <Setter TargetName="Icon" Property="Data" Value="{StaticResource Icon.Meeting}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Name}" Value="Streaming">
+                                            <Setter TargetName="Icon" Property="Data" Value="{StaticResource Icon.Stream}" />
+                                        </DataTrigger>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.SurfaceHover}" />
                                         </Trigger>
                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                             <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.Active}" />
+                                            <Setter TargetName="Icon" Property="Stroke" Value="{DynamicResource Evo.ActiveIcon}" />
                                             <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                                             <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Evo.ActiveText}" />
                                             <Setter TargetName="Purpose" Property="Foreground" Value="{DynamicResource Evo.ActiveText}" />
                                             <Setter TargetName="Start" Property="Foreground" Value="{DynamicResource Evo.ActiveText}" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsDefault}" Value="True">
-                                            <Setter TargetName="Start" Property="Visibility" Value="Visible" />
                                         </DataTrigger>
                                         <!-- Chosen for the commands below, which is not the same as active. -->
                                         <Trigger Property="IsSelected" Value="True">
@@ -73,8 +86,10 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Section}" Text="{Binding SelectedTitle}" />
+                    <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" Text="{Binding SelectedStatus}" />
                     <WrapPanel Margin="0,12,0,0">
-                        <Button Style="{StaticResource Small}" Content="{l:Text Profiles.Activate}" Command="{Binding ActivateCommand}" Margin="0,0,8,8"
+                        <Button Style="{StaticResource Primary}" Height="38" Padding="16,0" FontSize="{StaticResource FontSizeNote}"
+                                Content="{l:Text Profiles.Activate}" Command="{Binding ActivateCommand}" Margin="0,0,8,8"
                                 Visibility="{Binding CanActivate, Converter={StaticResource Visible}}" />
                         <Button Style="{StaticResource Small}" Content="{l:Text Profiles.SetDefault}" Command="{Binding SetDefaultCommand}" Margin="0,0,8,8"
                                 Visibility="{Binding CanSetDefault, Converter={StaticResource Visible}}" />
@@ -83,6 +98,51 @@
                         <Button Style="{StaticResource Small}" Content="{l:Text Profiles.Delete}" Command="{Binding DeleteCommand}" Margin="0,0,8,8"
                                 Visibility="{Binding IsCustomSelected, Converter={StaticResource Visible}}" />
                     </WrapPanel>
+
+                    <Border CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Evo.Bg}" BorderThickness="1"
+                            BorderBrush="{DynamicResource Evo.Line}" Padding="14,12" Margin="0,6,0,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SummaryHeading}" Margin="0,0,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Note}" Margin="0,0,0,4" Text="{l:Text Profiles.Summary.Trigger}" />
+                                <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource Note}" Foreground="{DynamicResource Evo.Text}" Margin="0,0,0,4" Text="{Binding SummaryTrigger}" />
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource Note}" Margin="0,0,0,4" Text="{l:Text Profiles.Summary.Muting}" />
+                                <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Note}" Foreground="{DynamicResource Evo.Text}" Margin="0,0,0,4" Text="{Binding SummaryMuting}" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource Note}" Margin="0,0,0,4" Text="{l:Text Profiles.Summary.Devices}" />
+                                <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Note}" Foreground="{DynamicResource Evo.Text}" Margin="0,0,0,4" Text="{Binding SummaryDevices}" />
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource Note}" Margin="0,0,0,4" Text="{l:Text Profiles.Summary.Calls}" />
+                                <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource Note}" Foreground="{DynamicResource Evo.Text}" Margin="0,0,0,4" Text="{Binding SummaryCalls}" />
+
+                                <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource Note}" Text="{l:Text Profiles.Summary.Rules}" />
+                                <TextBlock Grid.Row="4" Grid.Column="2" Style="{StaticResource Note}" Foreground="{DynamicResource Evo.Text}" Text="{Binding SummaryRules}" />
+                            </Grid>
+                            <WrapPanel Margin="0,10,0,0" Visibility="{Binding IsSelectedActive, Converter={StaticResource Visible}}">
+                                <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,4,0" Text="{l:Text Profiles.EditIn}" />
+                                <Button Style="{StaticResource Link}" Content="{l:Text Section.Automation}" Command="{Binding EditInCommand}"
+                                        CommandParameter="{x:Static vm:Section.Automation}" />
+                                <Button Style="{StaticResource Link}" Content="{l:Text Devices}" Command="{Binding EditInCommand}"
+                                        CommandParameter="{x:Static vm:Section.Devices}" />
+                                <Button Style="{StaticResource Link}" Content="{l:Text AppRules}" Command="{Binding EditInCommand}"
+                                        CommandParameter="{x:Static vm:Section.Applications}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
                     <DockPanel Margin="0,4,0,8" Visibility="{Binding IsCustomSelected, Converter={StaticResource Visible}}">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Height="42" Margin="8,0,0,0" Content="{l:Text Profiles.Rename}" Command="{Binding RenameCommand}" />
                         <TextBox c:Look.Label="{l:Text Profiles.OtherName}" Text="{Binding OtherName, UpdateSourceTrigger=PropertyChanged}"
@@ -94,7 +154,7 @@
                     </DockPanel>
                     <HeaderedContentControl Style="{StaticResource Field}" Header="{l:Text Profiles.Programs}">
                         <TextBox Text="{Binding Applications, UpdateSourceTrigger=LostFocus}" c:Look.Label="{l:Text Profiles.ProgramsHint}"
-                                 AutomationProperties.Name="{l:Text Profiles.Programs}" />
+                                 AutomationProperties.Name="{l:Text Profiles.Programs}" KeyDown="OnProgramsKeyDown" />
                     </HeaderedContentControl>
                     <TextBlock Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" Text="{l:Text Profiles.ProgramsHelp}" />
                 </StackPanel>
@@ -113,9 +173,9 @@
                         <Button Style="{StaticResource Primary}" Content="{l:Text Profiles.Add}" Command="{Binding AddCommand}" Margin="0,0,12,0" />
                         <Button Content="{l:Text Profiles.Import}" Command="{Binding ImportCommand}" Margin="0,0,12,0" />
                     </UniformGrid>
+                    <TextBlock Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" Margin="0,10,0,0" Text="{l:Text Profiles.NewHelp}" />
                 </StackPanel>
             </Border>
-            <TextBlock Style="{StaticResource Note}" Text="{l:Text Profiles.Help}" />
         </StackPanel>
     </c:PageFrame>
 </UserControl>

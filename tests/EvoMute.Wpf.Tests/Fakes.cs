@@ -263,7 +263,7 @@ internal sealed class Harness : IDisposable
         OpenOverview(),
         OpenSettings(),
         OpenApplications(),
-        new ProfilesViewModel(Settings, Dialogs),
+        new ProfilesViewModel(Settings, Dialogs, Devices, new ImmediateUi()),
         new UpdatesViewModel(
             new EvoMute.Updates.UpdateCoordinator(
                 new UpdatesViewModelTests.Backend(),

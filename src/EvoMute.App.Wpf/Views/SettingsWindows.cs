@@ -69,7 +69,7 @@ internal sealed class SettingsWindows : IDisposable
                     dialogs,
                     new TimerDebouncer(),
                     new IconStore(Path.Combine(AppPaths.DataDirectory, "icons"), ProgramIcons.Extract, ProgramIcons.ToPng, describe: ProgramIcons.Describe)),
-                new ProfilesViewModel(_settings, dialogs),
+                new ProfilesViewModel(_settings, dialogs, _services.GetRequiredService<IAudioDeviceManager>(), _ui),
                 new UpdatesViewModel(_services.GetRequiredService<UpdateCoordinator>(), _settings, dialogs, _ui, Updating.ChecksPublisher));
             var window = new MainWindow(model);
             window.Closed += (_, _) =>

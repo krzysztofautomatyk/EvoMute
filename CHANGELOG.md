@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.6.0
+
+### Changed
+
+- Redesigned the Profiles page so every profile's state and configuration are visible at a glance:
+  - Added a concise introduction at the top explaining that profiles store separate settings and that changes on other tabs always apply to the active profile.
+  - Added icons (`Game`, `Work`, `Meetings`, `Streaming`, `Profiles`) and honest status subtitles on profile cards (unused built-in profiles clearly show *Same as Default (not customised)*).
+  - Added a compact **Profile settings** summary block in the selected profile card showing trigger, muting mode (with ducking percentage and media pause status), resolved microphone and output devices, call protection, and enabled application rules count.
+  - Promoted the **Activate** button to primary style, added quick-edit links (*Automation*, *Devices*, *Applications*) for the active profile, and allowed committing activating programs with `Enter`.
+- Added an **Editing profile: {name}** bar with a **Change profile** link at the top of the **Automation** and **Devices** pages, matching **Applications**.
+- Added `ProfileSettings.ValueEquals`, `ProfileConfigurationState`, and `AppSettings.GetConfigurationState` in `EvoMute.Core` with unit and WPF ViewModel tests and updated approved visual baselines.
+
 ## 3.1.0
 
 ### Added

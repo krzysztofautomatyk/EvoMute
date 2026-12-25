@@ -60,9 +60,39 @@ public sealed record ProfileSettings
         Rules = Rules,
     };
 
+    public bool ValueEquals(ProfileSettings other) =>
+        MicrophoneDeviceId == other.MicrophoneDeviceId
+        && OutputDeviceId == other.OutputDeviceId
+        && Trigger == other.Trigger
+        && MuteMode == other.MuteMode
+        && PauseMedia == other.PauseMedia
+        && VoiceSensitivity.Equals(other.VoiceSensitivity)
+        && MinimumLevelDb == other.MinimumLevelDb
+        && OnlyWhenMicrophoneInUse == other.OnlyWhenMicrophoneInUse
+        && SpeechActivationMs == other.SpeechActivationMs
+        && SpeechReleaseMs == other.SpeechReleaseMs
+        && MutedVolumePercent == other.MutedVolumePercent
+        && RestoreFadeMs == other.RestoreFadeMs
+        && PauseDuringCalls == other.PauseDuringCalls
+        && CallApplications.SequenceEqual(other.CallApplications, StringComparer.OrdinalIgnoreCase)
+        && Rules.SequenceEqual(other.Rules);
+
     // The same limits as for the settings themselves.
     internal ProfileSettings Normalize() =>
         From(ApplyTo(new AppSettings { SettingsVersion = AppSettings.CurrentVersion }).NormalizeValues());
+}
+
+/// <summary>How a profile relates to the built-in Default profile.</summary>
+public enum ProfileConfigurationState
+{
+    /// <summary>The built-in Default profile.</summary>
+    Default,
+    /// <summary>Never activated or saved; inherits Default when first used.</summary>
+    Unconfigured,
+    /// <summary>Saved or active, but all settings match Default.</summary>
+    SameAsDefault,
+    /// <summary>Differs from Default in at least one setting.</summary>
+    Customized,
 }
 
 public sealed record Profile
@@ -109,6 +139,26 @@ public sealed partial record AppSettings
             ?? (FindProfile(Profile.Default) is { } standard && standard.Name != profile.Name
                 ? SettingsOf(standard)
                 : ProfileSettings.From(this));
+
+    public ProfileConfigurationState GetConfigurationState(Profile profile)
+    {
+        if (profile.Name.Equals(Profile.Default, StringComparison.OrdinalIgnoreCase))
+        {
+            return ProfileConfigurationState.Default;
+        }
+
+        if (!IsActiveProfile(profile) && profile.Settings is null)
+        {
+            return ProfileConfigurationState.Unconfigured;
+        }
+
+        var baseline = FindProfile(Profile.Default) is { } standard
+            ? SettingsOf(standard)
+            : ProfileSettings.From(this);
+        return SettingsOf(profile).ValueEquals(baseline)
+            ? ProfileConfigurationState.SameAsDefault
+            : ProfileConfigurationState.Customized;
+    }
 
     public AppSettings SwitchProfile(string name)
     {

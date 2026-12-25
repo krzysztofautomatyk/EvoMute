@@ -7,6 +7,10 @@
              xmlns:l="clr-namespace:EvoMute.Desktop">
     <c:PageFrame Header="{l:Text Devices}">
         <StackPanel>
+            <DockPanel Margin="2,-4,0,10">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{l:Text Profile.Change}" Command="{Binding OpenProfilesCommand}" />
+                <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Text="{Binding EditingProfileText}" />
+            </DockPanel>
             <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Microphone}" ItemsSource="{Binding Microphones}" SelectedValuePath="Value"
                       SelectedValue="{Binding MicrophoneId}" AutomationProperties.Name="{l:Text Microphone}" />
             <Border Style="{StaticResource Notice}" Visibility="{Binding HasMicrophoneProblem, Converter={StaticResource Visible}}">

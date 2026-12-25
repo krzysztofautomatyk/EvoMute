@@ -229,8 +229,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Set(ShowBluetoothWarning, status.Microphone?.IsBluetooth == true, v => ShowBluetoothWarning = v, nameof(ShowBluetoothWarning));
         Set(SaveFailed, _settings.SaveFailed, v => SaveFailed = v, nameof(SaveFailed));
         Set(PauseText, Strings.Get(status.Paused ? "Resume" : "Pause"), v => PauseText = v, nameof(PauseText));
-        var profile = Strings.Format("Profiles.Menu", ProfileRow.Label(_settings.Current.ActiveProfile));
-        Set(ProfileText, profile, v => ProfileText = v, nameof(ProfileText));
+        var activeLabel = ProfileRow.Label(_settings.Current.ActiveProfile);
+        Set(ProfileText, Strings.Format("Profiles.Menu", activeLabel), v => ProfileText = v, nameof(ProfileText));
+        Set(EditingProfileText, Strings.Format("Profile.Editing", activeLabel), v => EditingProfileText = v, nameof(EditingProfileText));
         foreach (var row in Shortcuts)
         {
             Fill(row);
@@ -476,6 +477,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public string PauseText { get; private set; } = "";
 
     public string ProfileText { get; private set; } = "";
+
+    public string EditingProfileText { get; private set; } = "";
 
     public string VersionText => Strings.Format("About.Version", ProductInfo.Version);
 

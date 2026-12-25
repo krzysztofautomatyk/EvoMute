@@ -7,6 +7,10 @@
              xmlns:l="clr-namespace:EvoMute.Desktop">
     <c:PageFrame Header="{l:Text Section.Automation}">
         <StackPanel>
+            <DockPanel Margin="2,-4,0,10">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{l:Text Profile.Change}" Command="{Binding OpenProfilesCommand}" />
+                <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Text="{Binding EditingProfileText}" />
+            </DockPanel>
             <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Trigger}" ItemsSource="{Binding Triggers}" SelectedValuePath="Value"
                       SelectedValue="{Binding Trigger}" AutomationProperties.Name="{l:Text Trigger}" />
             <Expander Style="{StaticResource DetailRow}" AutomationProperties.Name="{l:Text Behaviour}">
