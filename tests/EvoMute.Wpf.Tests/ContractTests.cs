@@ -55,6 +55,22 @@ public sealed class ContractTests
         });
     }
 
+    // The theme manager of WPF-UI replaced the background of open windows with a colour of its own.
+    [Fact]
+    public void A_change_of_the_theme_keeps_the_background_of_the_palette()
+    {
+        using var h = Scenes.Create(AppTheme.Dark, "en");
+        Ui.Show(h, (window, _) =>
+        {
+            foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+            {
+                Appearance.Apply(new AppSettings { Theme = theme }, false, true, Ui.SystemAccent);
+                Ui.Settle();
+                Assert.Same(window.FindResource("Evo.Bg"), window.Background);
+            }
+        });
+    }
+
     [Fact]
     public void Nothing_measured_means_no_picture_of_a_signal()
     {

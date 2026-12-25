@@ -188,7 +188,7 @@
   "AppRules.IconFailed": "Tego pliku nie można użyć jako ikony. Wybierz PNG lub ICO o rozmiarze do 1 MB.",
   "Sections": "Sekcje",
   "Updates": "Aktualizacje",
-  "Updates.NotInstalled": "niezainstalowany",
+  "Updates.NotInstalled": "{0} (bez instalacji)",
   "Updates.Progress": "Postęp pobierania",
   "Updates.CannotCheck": "Ta kopia nie aktualizuje się sama. Wersja: {0}. Zbudowano ją bez adresu wydań albo jest wersją przenośną. Zainstaluj nowszą wersję ręcznie.",
   "Updates.Newest": "Masz najnowszą wersję, {0}.",

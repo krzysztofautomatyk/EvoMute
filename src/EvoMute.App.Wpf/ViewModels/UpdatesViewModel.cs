@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EvoMute.App;
 using EvoMute.Core;
+using EvoMute.Infrastructure;
 using EvoMute.Updates;
 
 namespace EvoMute.Desktop.ViewModels;
@@ -31,7 +32,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     private UpdateState State => _updates.State;
 
-    public string Installed => _updates.CurrentVersion == default ? Strings.Get("Updates.NotInstalled") : _updates.CurrentVersion.ToString();
+    public string Installed => _updates.CurrentVersion == default ? Strings.Format("Updates.NotInstalled", ProductInfo.Version) : _updates.CurrentVersion.ToString();
 
     public string Available => State.Version?.ToString() ?? "-";
 

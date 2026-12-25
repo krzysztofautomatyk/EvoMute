@@ -22,9 +22,11 @@ Add-Type -Name Native -Namespace Capture -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(System.IntPtr h, int a, out RECT r, int size);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int w, int ht, uint f);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr c);
+[System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint state);
 public struct RECT { public int L, T, R, B; }
 '@
 [void][Capture.Native]::SetProcessDpiAwarenessContext([IntPtr]-4)
+[void][Capture.Native]::SetThreadExecutionState([uint32]2147483651) # WPF draws nothing while the display sleeps
 
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
@@ -62,6 +64,9 @@ try {
         $dc = $graphics.GetHdc(); [void][Capture.Native]::PrintWindow($handle, $dc, 2); $graphics.ReleaseHdc($dc); $graphics.Dispose()
         $area = [System.Drawing.Rectangle]::new($seen.L - $full.L, $seen.T - $full.T, $seen.R - $seen.L, $seen.B - $seen.T)
         $cut = $bitmap.Clone($area, $bitmap.PixelFormat)
+        # An empty picture means that Windows did not draw, for example because the display sleeps.
+        $first = $cut.GetPixel(300, 300).ToArgb()
+        if (-not (0..40 | Where-Object { $cut.GetPixel(18 + $_, 40).ToArgb() -ne $first })) { throw "$Name is empty: is the display on?" }
         $cut.Save((Join-Path $Out "$Name.png")); $cut.Dispose(); $bitmap.Dispose()
         "$Name $($area.Width)x$($area.Height)"
     }

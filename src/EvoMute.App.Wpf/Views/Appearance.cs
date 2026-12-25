@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
 using Wpf.Ui.Appearance;
-using Wpf.Ui.Controls;
 using Wpf.Ui.Markup;
 using EvoMute.Core;
 using Color = System.Windows.Media.Color;
@@ -18,11 +17,17 @@ internal static class Appearance
 {
     private const string Personalize = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
+    /// <summary>
+    /// The colours of the WPF-UI controls that are used as they are: sliders, scroll bars, menus, tool tips. Changed here and
+    /// not through ApplicationThemeManager, which also replaces the background of every open window.
+    /// </summary>
+    private static readonly ResourceDictionary Library = new();
+
     /// <summary>The styles of all windows. Once, for the application object.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Load(System.Windows.Application app)
     {
-        app.Resources.MergedDictionaries.Add(new ThemesDictionary());
+        app.Resources.MergedDictionaries.Add(Library);
         app.Resources.MergedDictionaries.Add(new ControlsDictionary());
         app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
@@ -44,13 +49,18 @@ internal static class Appearance
             var chosen => (Color)System.Windows.Media.ColorConverter.ConvertFromString(chosen),
         };
 
-        // The controls of WPF-UI that are used as they are: sliders, scroll bars, menus, tool tips.
-        var theme = highContrast ? ApplicationTheme.HighContrast : dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
-        ApplicationThemeManager.Apply(theme, WindowBackdropType.None, updateAccent: false);
         var colors = highContrast ? Palette.HighContrast() : Palette.Of(dark, accent);
+        var onDark = Palette.Contrast(colors["Bg"], Colors.White) > Palette.Contrast(colors["Bg"], Colors.Black);
+        var source = new Uri("pack://application:,,,/Wpf.Ui;component/Resources/Theme/"
+            + (highContrast ? onDark ? "HCBlack" : "HCWhite" : dark ? "Dark" : "Light") + ".xaml");
+        if (Library.Source != source)
+        {
+            Library.Source = source;
+        }
+
         if (!highContrast)
         {
-            ApplicationAccentColorManager.Apply(colors["Switch"], theme);
+            ApplicationAccentColorManager.Apply(colors["Switch"], dark ? ApplicationTheme.Dark : ApplicationTheme.Light);
         }
 
         var resources = System.Windows.Application.Current.Resources;

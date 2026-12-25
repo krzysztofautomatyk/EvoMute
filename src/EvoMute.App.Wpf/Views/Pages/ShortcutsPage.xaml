@@ -23,7 +23,7 @@
                                                 <Border x:Name="Back" CornerRadius="{StaticResource RadiusButton}" Padding="6,5" Margin="-8,6,4,6" Background="Transparent" BorderThickness="2"
                                                         BorderBrush="Transparent">
                                                     <StackPanel>
-                                                        <TextBlock Style="{StaticResource Label}" Text="{Binding Label}" />
+                                                        <TextBlock Style="{StaticResource Label}" FontWeight="Normal" Text="{Binding Label}" />
                                                         <Grid>
                                                             <TextBlock x:Name="Prompt" Style="{StaticResource Value}" Foreground="{DynamicResource Evo.AccentIcon}" Text="{l:Text Shortcuts.Press}"
                                                                        Visibility="Hidden" />

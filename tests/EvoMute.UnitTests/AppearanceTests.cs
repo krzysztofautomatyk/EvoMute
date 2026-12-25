@@ -15,6 +15,7 @@ public sealed class AppearanceTests
     [Theory]
     [InlineData("#0a7BFF", "#0A7BFF")]
     [InlineData(" #000000 ", "#000000")]
+    [InlineData(" System ", AppSettings.SystemAccent)]
     [InlineData("red", "")]
     [InlineData("#12345", "")]
     [InlineData("#GGGGGG", "")]

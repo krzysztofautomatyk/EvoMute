@@ -57,6 +57,8 @@ internal static class Ui
                 ShowActivated = false,
                 ShowInTaskbar = false,
             };
+            // As the program does it: the look is applied to a window that exists already.
+            Appearance.Apply(h.Settings.Current, highContrast, systemIsDark: true, SystemAccent);
             try
             {
                 window.Show();
