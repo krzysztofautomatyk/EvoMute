@@ -99,8 +99,17 @@ jobs:
           $tag = $env:GITHUB_REF_NAME
           $flags = @('--draft', '--verify-tag', '--title', $tag, '--notes-file', 'release/RELEASE_NOTES.md')
           if ($tag.Contains('-')) { $flags += '--prerelease' }
-          gh release create $tag (Get-ChildItem release).FullName @flags
+          gh release create $tag @flags
           if ($LASTEXITCODE) { throw 'the release was not created' }
+          # One file at a time: files sent together over a slow line stall each other until GitHub gives up (HTTP 408).
+          foreach ($file in Get-ChildItem release) {
+              foreach ($attempt in 1..5) {
+                  gh release upload $tag $file.FullName --clobber
+                  if (-not $LASTEXITCODE) { break }
+                  if ($attempt -eq 5) { throw "$($file.Name) was not uploaded" }
+                  Start-Sleep -Seconds 15
+              }
+          }
           $uploaded = (gh release view $tag --json assets | ConvertFrom-Json).assets
           foreach ($file in Get-ChildItem release) {
               $asset = $uploaded | Where-Object name -eq $file.Name
