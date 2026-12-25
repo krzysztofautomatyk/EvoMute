@@ -23,8 +23,9 @@ internal static class Palette
             var bg = colors["Bg"];
             var active = Mix(bg, chosen, dark ? 0.24 : 0.14);
             colors["Primary"] = chosen;
-            colors["PrimaryHover"] = Mix(chosen, dark ? Colors.White : Colors.Black, 0.1);
             colors["OnPrimary"] = Contrast(Colors.White, chosen) >= TextContrast ? Colors.White : Better(chosen);
+            // Away from the text, so that it stays readable under the pointer.
+            colors["PrimaryHover"] = Mix(chosen, colors["OnPrimary"] == Colors.White ? Colors.Black : Colors.White, 0.12);
             colors["Switch"] = chosen;
             colors["Active"] = active;
             colors["ActiveText"] = Readable(chosen, dark, active);

@@ -23,19 +23,29 @@
 
     <Grid x:Name="Root">
         <Grid.RowDefinitions>
-            <RowDefinition Height="92" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
 
         <Grid Margin="18,0">
-            <Border Width="45" Height="45" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,17,0,0">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Height" Value="92" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsShort}" Value="True">
+                            <Setter Property="Height" Value="66" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Border Width="45" Height="45" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,-12,0,0">
                 <Border.Background>
                     <ImageBrush ImageSource="{StaticResource Logo}" />
                 </Border.Background>
             </Border>
-            <TextBlock Text="EvoMute" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold" VerticalAlignment="Top" Margin="56,23,120,0" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,24,0,0">
+            <TextBlock Text="EvoMute" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,-10,120,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-11,0,0">
                 <Button x:Name="Minimize" Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionMinimize}" Click="OnMinimize"
                         AutomationProperties.Name="{l:Text Window.Minimize}" ToolTip="{l:Text Window.Minimize}" />
                 <Button x:Name="Maximize" Style="{StaticResource Caption}" c:Look.Icon="{StaticResource Icon.CaptionMaximize}" Click="OnMaximize"

@@ -64,4 +64,45 @@ public sealed class RenderTests
             }
         });
     }
+
+    /// <summary>A small screen at 200 %, a contrast theme, and an accent of the user with everything opened.</summary>
+    [Fact]
+    public void Unusual_conditions_are_drawn()
+    {
+        void Pages(string name, AppSettings look, double width, double height, double scale, bool highContrast)
+        {
+            using var h = Scenes.Create(look.Theme, "pl", s => s with
+            {
+                AccentColor = look.AccentColor,
+                ShowAdvanced = true,
+                MuteMode = MuteMode.AudioDucking,
+                MutedVolumePercent = 20,
+                Rules = [new() { Application = "chrome", Policy = RulePolicy.Duck }, new() { Application = "ms-teams", Policy = RulePolicy.Exclude }],
+            });
+            Ui.Show(h, (window, model) =>
+            {
+                foreach (var section in Enum.GetValues<Section>())
+                {
+                    model.Show(section);
+                    model.Applications.IsSelecting = model.Applications.IsAdding = section == Section.Applications;
+                    foreach (var row in model.Applications.Rows)
+                    {
+                        row.IsExpanded = true;
+                    }
+
+                    var picture = Ui.Render(window, scale);
+                    Assert.True(picture.PixelWidth > 0);
+                    if (Folder is not null)
+                    {
+                        Ui.Save(picture, Path.Combine(Folder, name, $"{(int)section + 1:00}-{section}.png"));
+                    }
+                }
+            }, width, height, highContrast);
+        }
+
+        Pages("small-200", new AppSettings { Theme = AppTheme.Dark }, 940, 510, 2, false);
+        Pages("narrow", new AppSettings { Theme = AppTheme.Light }, 640, 700, 1, false);
+        Pages("contrast", new AppSettings { Theme = AppTheme.Dark }, 1076, 920, 1, true);
+        Pages("orange", new AppSettings { Theme = AppTheme.Dark, AccentColor = "#C94F12" }, 1076, 920, 1, false);
+    }
 }

@@ -73,6 +73,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsCompact { get; set; }
 
+    /// <summary>The window is too low for the generous spacing; every entry must stay in sight.</summary>
+    [ObservableProperty]
+    public partial bool IsShort { get; set; }
+
     [RelayCommand]
     private void Open(Section section) => Show(section);
 

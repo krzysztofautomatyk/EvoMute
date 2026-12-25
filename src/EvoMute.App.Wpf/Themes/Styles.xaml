@@ -767,6 +767,10 @@
                             <Setter TargetName="Mark" Property="Margin" Value="17,0" />
                             <Setter Property="ToolTip" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding IsShort}" Value="True">
+                            <Setter Property="Height" Value="46" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -782,7 +786,7 @@
                             <ColumnDefinition x:Name="Side" Width="277" />
                             <ColumnDefinition />
                         </Grid.ColumnDefinitions>
-                        <DockPanel Margin="0,28,17,18">
+                        <DockPanel x:Name="Entries" Margin="0,28,17,18">
                             <ContentPresenter DockPanel.Dock="Bottom" Content="{TemplateBinding Tag}" />
                             <ScrollViewer Style="{StaticResource PageScroll}">
                                 <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once"
@@ -796,6 +800,9 @@
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsCompact}" Value="True">
                             <Setter TargetName="Side" Property="Width" Value="75" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsShort}" Value="True">
+                            <Setter TargetName="Entries" Property="Margin" Value="0,12,17,8" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

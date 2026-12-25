@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using EvoMute.Desktop.Controls;
 using EvoMute.Desktop.ViewModels;
@@ -14,6 +15,9 @@ public partial class MainWindow : Window
 {
     /// <summary>Below this width the side bar shows icons only.</summary>
     private const double CompactWidth = 900;
+
+    /// <summary>Below this height the header and the side bar move together.</summary>
+    private const double ShortHeight = 640;
 
     private const int HitTest = 0x84;
     private const int NonClientDown = 0xA1;
@@ -45,7 +49,12 @@ public partial class MainWindow : Window
             RunMeter();
             ShowState();
         };
-        SizeChanged += (_, _) => _model.IsCompact = ActualWidth / scale < CompactWidth;
+        SizeChanged += (_, _) =>
+        {
+            _model.IsCompact = ActualWidth / scale < CompactWidth;
+            _model.IsShort = ActualHeight / scale < ShortHeight;
+            ((WindowChrome)GetValue(WindowChrome.WindowChromeProperty)).CaptionHeight = (_model.IsShort ? 62 : 88) * scale;
+        };
     }
 
     protected override void OnSourceInitialized(EventArgs e)

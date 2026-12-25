@@ -6,7 +6,14 @@ namespace EvoMute.Desktop.Views.Pages;
 
 public partial class ApplicationsPage : System.Windows.Controls.UserControl
 {
-    public ApplicationsPage() => InitializeComponent();
+    /// <summary>Below this height the list would be squeezed between the lines above and below; then the whole page scrolls.</summary>
+    private const double RoomForList = 660;
+
+    public ApplicationsPage()
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) => Frame.Scrolls = e.NewSize.Height < RoomForList;
+    }
 
     private void OnAddRule(object sender, RoutedEventArgs e)
     {

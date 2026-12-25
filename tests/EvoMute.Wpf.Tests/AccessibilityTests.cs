@@ -10,7 +10,7 @@ namespace EvoMute.Desktop.Tests;
 public sealed partial class AccessibilityTests
 {
     // Not [CallerFilePath]: builds map source paths, so the folder is searched from where the tests run.
-    private static string Source()
+    internal static string Source()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(folder!.FullName, "EvoMute.slnx")))
@@ -21,7 +21,7 @@ public sealed partial class AccessibilityTests
         return Path.Combine(folder.FullName, "src");
     }
 
-    private static IEnumerable<string> Files(string pattern) => Directory
+    internal static IEnumerable<string> Files(string pattern) => Directory
         .EnumerateFiles(Path.Combine(Source(), "EvoMute.App.Wpf"), pattern, SearchOption.AllDirectories)
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"));
 

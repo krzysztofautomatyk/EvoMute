@@ -61,13 +61,15 @@ public static class Look
     public static void SetQuietWheel(DependencyObject o, bool value) => o.SetValue(QuietWheelProperty, value);
 
     // The wheel over a closed list would change the device or the mode while the user only scrolls the page.
+    // A list that has nothing to scroll would swallow the wheel as well.
     private static void OnQuietWheel(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is System.Windows.Controls.ComboBox box && e.NewValue is true)
+        if (d is FrameworkElement box && e.NewValue is true)
         {
             box.PreviewMouseWheel += (_, wheel) =>
             {
-                if (box.IsDropDownOpen || VisualParent(box) is not { } parent)
+                if (box is System.Windows.Controls.ComboBox { IsDropDownOpen: true } or ScrollViewer { ScrollableHeight: > 0 }
+                    || VisualParent(box) is not { } parent)
                 {
                     return;
                 }
