@@ -9,7 +9,8 @@ for a problem that is not fixed yet. If the button is missing, open an issue tha
 
 | Version | Supported |
 |---|---|
-| `3.0.x` | Yes |
+| `3.1.x` | Yes |
+| `3.0.x` | No |
 | `< 3.0` | No |
 
 Fixes go into the newest release.

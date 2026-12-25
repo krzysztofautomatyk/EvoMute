@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.1.0
+
+### Added
+
+- Microsoft Store / MSIX packaging pipeline (`packaging/msix/AppxManifest.template.xml`, `scripts/make-store-assets.ps1`,
+  `scripts/pack-msix.ps1`, and `docs/MICROSOFT_STORE.md`) with Store-managed updates (external updater disabled) and
+  `windows.startupTask` declaration.
+- Independent v3 production readiness audit reports in `docs/audit/v3/`.
+
+### Fixed
+
+- Single-job ephemeral runner flow in `scripts/setup-runner.ps1 -ForOneRelease`, matching the release workflow where the
+  privileged `draft` job runs on `windows-latest`.
+- Multi-RID locked restore in `scripts/pack-velopack.ps1` and ASCII regex escapes in `scripts/verify-release.ps1` for
+  PowerShell 7 compatibility.
+- Updated `UPDATE_SECURITY.md` rollback integrity table entry to reflect `rollback.sha256` verification.
+
 ## 3.0.0
 
 ### Added

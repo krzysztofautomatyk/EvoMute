@@ -7,9 +7,10 @@
   with the rights of the user who started it.
   Never keep a runner registered on a public repository: a pull request from a fork could run code on this computer.
   -ForOneRelease allows a public repository for the time of one release. It requires approval for the workflows of all
-  external contributors; approve none while the runner is registered. The runner is registered for one job at a time
-  (ephemeral), twice: for the build and the draft of one release. Then it unregisters and removes RUNNER by itself.
-  Start it, then push the tag; push nothing else meanwhile, another job would take one of the two places.
+  external contributors; approve none while the runner is registered. The runner is registered for one ephemeral job
+  (the build job of the release; the privileged draft job stays on GitHub's windows-latest). Then it unregisters and
+  removes RUNNER by itself.
+  Start it, then push the tag; push nothing else meanwhile, another job would take the runner's place.
 .EXAMPLE
   pwsh scripts/setup-runner.ps1            # install, register and start (Ctrl+C stops it)
   pwsh scripts/setup-runner.ps1 -ForOneRelease   # public repository: two jobs, then gone
@@ -66,23 +67,10 @@ function Clear-Registration {
 if ($ForOneRelease) {
     try {
         gh variable set RUNNER --body self-hosted
-        foreach ($job in 'build', 'draft') {
-            Clear-Registration
-            Register-Runner '--ephemeral'
-            "Waiting for the $job job of the release. Ctrl+C gives up and removes RUNNER."
-            & "$Folder\run.cmd"
-            if ($job -eq 'build') {
-                # A failed build skips the draft job; a runner waiting for it would take whatever job comes next.
-                $run = @(gh run list --workflow Release --limit 1 --json databaseId | ConvertFrom-Json)[0].databaseId
-                $result = ''
-                for ($i = 0; $i -lt 12 -and -not $result; $i++) {
-                    Start-Sleep 5
-                    $result = (gh run view $run --json jobs | ConvertFrom-Json).jobs |
-                        Where-Object name -eq 'build' | ForEach-Object conclusion
-                }
-                if ($result -ne 'success') { "The build job did not succeed ($result); no runner for a draft."; break }
-            }
-        }
+        Clear-Registration
+        Register-Runner '--ephemeral'
+        'Waiting for the build job of the release (draft stays on windows-latest). Ctrl+C gives up and removes RUNNER.'
+        & "$Folder\run.cmd"
     }
     finally {
         gh variable delete RUNNER

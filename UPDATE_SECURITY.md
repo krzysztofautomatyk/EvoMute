@@ -41,5 +41,5 @@ the service or on a token, never in the repository. `scripts/pack-velopack.ps1` 
 | Stolen GitHub account, after a release was signed | refused by builds that carry the public key, once there is one |
 | Package exchanged in the draft **before** the owner signs it | **not detected**: `sign-release.ps1` signs what the draft holds. Compare the hashes with a build of your own first |
 | An older signed release offered as new, or new ones held back | not detected; there is no downgrade below the installed version |
-| The package kept for the way back, changed on disk | not checked; needs the rights of the same user |
+| The package kept for the way back, changed on disk | detected by `rollback.sha256` integrity manifest outside `rollback/` (same-user malware remains out of scope) |
 | Malware already running as the user | out of scope; it can change the program directly |
