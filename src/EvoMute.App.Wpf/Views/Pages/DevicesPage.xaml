@@ -21,6 +21,9 @@
             </Border>
             <ComboBox Style="{StaticResource ChoiceRow}" c:Look.Label="{l:Text Output}" ItemsSource="{Binding Outputs}" SelectedValuePath="Value"
                       SelectedValue="{Binding OutputId}" AutomationProperties.Name="{l:Text Output}" />
+            <Border Style="{StaticResource Notice}" Visibility="{Binding HasOutputProblem, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource Problem}" Text="{Binding ProblemText}" />
+            </Border>
             <Border Style="{StaticResource Notice}" Visibility="{Binding ShowLoudspeakerWarning, Converter={StaticResource Visible}}">
                 <TextBlock Style="{StaticResource Warning}" Text="{l:Text LoudspeakerWarning}" />
             </Border>
@@ -42,9 +45,11 @@
                     <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="451*" />
                 </Grid.ColumnDefinitions>
-                <Button Style="{StaticResource Primary}" Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" />
+                <Button Style="{StaticResource Primary}" Content="{l:Text TestMute}" Command="{Binding TestMuteCommand}" IsEnabled="{Binding CanTest}"
+                        ToolTip="{l:Text Test.Help}" AutomationProperties.HelpText="{l:Text Test.Help}" />
                 <Button Grid.Column="2" HorizontalAlignment="Left" Content="{l:Text RestoreAudio}" Command="{Binding RestoreAudioCommand}" />
             </Grid>
+            <TextBlock Style="{StaticResource Note}" Margin="0,-6,0,18" Text="{l:Text Test.Paused}" Visibility="{Binding CannotTest, Converter={StaticResource Visible}}" />
             <Border Style="{StaticResource Card}" Visibility="{Binding SpeechTrigger, Converter={StaticResource Visible}}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">

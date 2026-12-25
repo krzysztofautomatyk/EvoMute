@@ -34,6 +34,10 @@ public sealed partial class ShortcutRow(ShortcutAction action) : ObservableObjec
 
     public bool HasKeys => Keys.Length > 0;
 
+    /// <summary>Waits for the keys; ends with the first ones, so that they are seen.</summary>
+    [ObservableProperty]
+    public partial bool Recording { get; set; }
+
     public string ClearName => $"{Label}: {Strings.Get("Shortcuts.Clear")}";
 }
 
@@ -125,6 +129,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool MicrophoneBlocked { get; private set; }
 
+    public bool HasOutputProblem { get; private set; }
+
+    /// <summary>The engine ignores a test while it is paused.</summary>
+    public bool CanTest { get; private set; } = true;
+
+    public bool CannotTest { get; private set; }
+
+    private void OnTestPossible() => Set(CannotTest, !CanTest, v => CannotTest = v, nameof(CannotTest));
+
     /// <summary>Something is wrong with the microphone, not with the output or the program.</summary>
     public bool HasMicrophoneProblem { get; private set; }
 
@@ -202,6 +215,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Set(HasProblem, status.Problem != StatusProblem.None, v => HasProblem = v, nameof(HasProblem));
         Set(MicrophoneBlocked, status.Problem == StatusProblem.MicrophoneAccessDenied, v => MicrophoneBlocked = v,
             nameof(MicrophoneBlocked));
+        Set(HasOutputProblem, status.Problem == StatusProblem.NoOutput, v => HasOutputProblem = v, nameof(HasOutputProblem));
+        Set(CanTest, !status.Paused && status.SuspendedBy is null, v => CanTest = v, nameof(CanTest));
+        OnTestPossible();
         Set(HasMicrophoneProblem,
             status.Problem is StatusProblem.NoMicrophone or StatusProblem.MicrophoneAccessDenied or StatusProblem.MicrophoneFailed,
             v => HasMicrophoneProblem = v, nameof(HasMicrophoneProblem));
@@ -503,6 +519,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         _rejected = null;
         Queue("Shortcut." + action, s => s.WithShortcut(action, keys));
+        Shortcuts.First(r => r.Action == action).Recording = false;
         Fill(Shortcuts.First(r => r.Action == action));
     }
 

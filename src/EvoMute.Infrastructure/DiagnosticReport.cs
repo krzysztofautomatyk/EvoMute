@@ -39,7 +39,10 @@ internal static partial class DiagnosticReport
     public static string Redact(string text, string userName, string machineName)
     {
         text = ProfilePath().Replace(text, "$1<user>");
-        foreach (var (name, label) in new[] { (userName, "<user>"), (machineName, "<computer>") })
+        // JSON writes letters such as "ł" as an escape, so both forms are looked for.
+        static string Json(string name) => System.Text.Json.JsonEncodedText.Encode(name).ToString();
+        foreach (var (name, label) in new[]
+            { (userName, "<user>"), (Json(userName), "<user>"), (machineName, "<computer>"), (Json(machineName), "<computer>") })
         {
             if (name.Length > 2)
             {

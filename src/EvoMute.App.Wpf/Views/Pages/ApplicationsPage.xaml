@@ -102,8 +102,19 @@
                                                     </ControlTemplate>
                                                 </ToggleButton.Template>
                                             </ToggleButton>
-                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                       MaxWidth="250" Margin="12,0,8,0" VerticalAlignment="Center" Text="{Binding Detail}" ToolTip="{Binding Detail}" />
+                                            <TextBlock DockPanel.Dock="Right" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                       Margin="12,0,8,0" VerticalAlignment="Center" Text="{Binding Detail}" ToolTip="{Binding Detail}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Note}">
+                                                        <Setter Property="MaxWidth" Value="250" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.IsCompact, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                <Setter Property="MaxWidth" Value="120" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Style="{StaticResource Label}" Text="{Binding Title}" />
                                                 <ComboBox Style="{StaticResource ChoiceInCard}" Height="28" FontWeight="SemiBold" HorizontalAlignment="Left" MaxWidth="330"

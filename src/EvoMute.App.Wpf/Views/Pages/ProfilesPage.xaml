@@ -27,7 +27,8 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Back" CornerRadius="{StaticResource RadiusCard}" BorderThickness="2" Padding="16,16,14,8"
+                                    <Grid>
+                                    <Border x:Name="Back" CornerRadius="{StaticResource RadiusCard}" BorderThickness="{DynamicResource Evo.CardBorder}" Padding="18,18,16,10"
                                             BorderBrush="{DynamicResource Evo.CardStroke}" Background="{DynamicResource Evo.Surface}">
                                         <StackPanel>
                                             <DockPanel>
@@ -41,6 +42,8 @@
                                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{l:Text Profiles.DefaultCard}" Visibility="Collapsed" />
                                         </StackPanel>
                                     </Border>
+                                    <Border x:Name="Ring" CornerRadius="{StaticResource RadiusCard}" BorderThickness="3" BorderBrush="{DynamicResource Evo.Selected}" Visibility="Collapsed" />
+                                    </Grid>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Back" Property="Background" Value="{DynamicResource Evo.SurfaceHover}" />
@@ -57,7 +60,7 @@
                                         </DataTrigger>
                                         <!-- Chosen for the commands below, which is not the same as active. -->
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Evo.AccentIcon}" />
+                                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -80,6 +83,15 @@
                         <Button Style="{StaticResource Small}" Content="{l:Text Profiles.Delete}" Command="{Binding DeleteCommand}" Margin="0,0,8,8"
                                 Visibility="{Binding IsCustomSelected, Converter={StaticResource Visible}}" />
                     </WrapPanel>
+                    <DockPanel Margin="0,4,0,8" Visibility="{Binding IsCustomSelected, Converter={StaticResource Visible}}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Height="42" Margin="8,0,0,0" Content="{l:Text Profiles.Rename}" Command="{Binding RenameCommand}" />
+                        <TextBox c:Look.Label="{l:Text Profiles.OtherName}" Text="{Binding OtherName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{l:Text Profiles.OtherName}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding RenameCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                    </DockPanel>
                     <HeaderedContentControl Style="{StaticResource Field}" Header="{l:Text Profiles.Programs}">
                         <TextBox Text="{Binding Applications, UpdateSourceTrigger=LostFocus}" c:Look.Label="{l:Text Profiles.ProgramsHint}"
                                  AutomationProperties.Name="{l:Text Profiles.Programs}" />
@@ -99,8 +111,6 @@
                     </TextBox>
                     <UniformGrid Rows="1" Margin="0,12,-12,0">
                         <Button Style="{StaticResource Primary}" Content="{l:Text Profiles.Add}" Command="{Binding AddCommand}" Margin="0,0,12,0" />
-                        <Button Content="{l:Text Profiles.Rename}" Command="{Binding RenameCommand}" Margin="0,0,12,0"
-                                Visibility="{Binding IsCustomSelected, Converter={StaticResource Visible}}" />
                         <Button Content="{l:Text Profiles.Import}" Command="{Binding ImportCommand}" Margin="0,0,12,0" />
                     </UniformGrid>
                 </StackPanel>

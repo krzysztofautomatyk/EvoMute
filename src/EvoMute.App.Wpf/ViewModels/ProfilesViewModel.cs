@@ -18,9 +18,6 @@ public sealed record ProfileRow(string Name, bool IsActive, bool IsDefault)
         : IsCustom ? Strings.Get("Profiles.Custom")
         : Strings.Get("Profile.Purpose." + Name);
 
-    /// <summary>The programs that switch it on.</summary>
-    public string Programs { get; init; } = "";
-
     /// <summary>What a screen reader says for the list item.</summary>
     public override string ToString() => string.Join(", ", new[]
     {
@@ -59,7 +56,17 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
     public partial ProfileRow? Selected { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     public partial string NewName { get; set; } = "";
+
+    /// <summary>The other name for the selected profile.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RenameCommand))]
+    public partial string OtherName { get; set; } = "";
+
+    private bool HasNewName => !string.IsNullOrWhiteSpace(NewName);
+
+    private bool CanRename => HasCustomSelection && !string.IsNullOrWhiteSpace(OtherName);
 
     /// <summary>The programs of the selected profile, separated by commas; saved at once.</summary>
     public string Applications
@@ -98,7 +105,7 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void SetDefault() => _settings.Update(s => s.SetDefaultProfile(Selected!.Name));
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasNewName))]
     private void Add() => Added(s => s.AddProfile(NewName));
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -108,14 +115,14 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
         Added(s => s.DuplicateProfile(source, NewName.Trim().Length > 0 ? NewName : source));
     }
 
-    [RelayCommand(CanExecute = nameof(HasCustomSelection))]
+    [RelayCommand(CanExecute = nameof(CanRename))]
     private void Rename()
     {
         var old = Selected!.Name;
         var at = Rows.IndexOf(Selected);
-        _settings.Update(s => s.RenameProfile(old, NewName));
+        _settings.Update(s => s.RenameProfile(old, OtherName));
         Selected = Rows.ElementAtOrDefault(at);
-        NewName = "";
+        OtherName = "";
     }
 
     [RelayCommand(CanExecute = nameof(HasCustomSelection))]
@@ -198,10 +205,7 @@ public sealed partial class ProfilesViewModel : ObservableObject, IDisposable
         _loading = true;
         var settings = _settings.Current;
         var rows = settings.Profiles
-            .Select(p => new ProfileRow(p.Name, p.Name == settings.ActiveProfile, p.Name == settings.DefaultProfile)
-            {
-                Programs = string.Join(", ", p.Applications),
-            })
+            .Select(p => new ProfileRow(p.Name, p.Name == settings.ActiveProfile, p.Name == settings.DefaultProfile))
             .ToList();
         if (!rows.SequenceEqual(Rows))
         {

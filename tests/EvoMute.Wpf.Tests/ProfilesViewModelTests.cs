@@ -33,7 +33,7 @@ public sealed class ProfilesViewModelTests
         model.NewName = "Night";
         model.AddCommand.Execute(null);
         Assert.Equal("Night", model.Selected!.Name);
-        model.NewName = "Late";
+        model.OtherName = "Late";
         model.RenameCommand.Execute(null);
         model.DuplicateCommand.Execute(null);
         Assert.Equal(["Late", "Late (2)"], model.Rows.Skip(5).Select(r => r.Name));

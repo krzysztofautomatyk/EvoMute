@@ -23,6 +23,8 @@ public enum HeroAction
     ChooseMicrophone,
     MicrophonePrivacy,
     Diagnostics,
+    ChooseOutput,
+    ConnectHeadset,
 }
 
 /// <summary>
@@ -31,7 +33,8 @@ public enum HeroAction
 /// </summary>
 public sealed record Hero(HeroTone Tone, string Title, string Text, HeroAction Action = HeroAction.Test)
 {
-    public static Hero Of(CoordinatorStatus status, AppSettings settings)
+    /// <param name="hasMicrophone">Whether any microphone is connected; the headset mode has nothing to wait for without.</param>
+    public static Hero Of(CoordinatorStatus status, AppSettings settings, bool hasMicrophone = true)
     {
         var state = status.State;
 
@@ -53,6 +56,12 @@ public sealed record Hero(HeroTone Tone, string Title, string Text, HeroAction A
             return new(HeroTone.Error, Get("Hero.Error"), Problem(status), HeroAction.Diagnostics);
         }
 
+        // The engine is in its muted state then, but there is no output that could be muted.
+        if (status.Problem == StatusProblem.NoOutput)
+        {
+            return new(HeroTone.Warning, Get("Hero.NoOutput"), Problem(status), HeroAction.ChooseOutput);
+        }
+
         if (state is EvoMuteState.Muted or EvoMuteState.ReleasePending)
         {
             var title = Get(status.Mode == MuteMode.AudioDucking ? "Hero.Lowered" : "Hero.Muted");
@@ -67,7 +76,8 @@ public sealed record Hero(HeroTone Tone, string Title, string Text, HeroAction A
             };
         }
 
-        if (status.RestorePending)
+        // What waits for a closed application can take days; until then the automation works as always.
+        if (status is { RestorePending: true, WaitsForApplication: false })
         {
             return new(HeroTone.Restoring, Get("State.Restoring"), Get("Recovery.Pending"), HeroAction.Restore);
         }
@@ -92,6 +102,11 @@ public sealed record Hero(HeroTone Tone, string Title, string Text, HeroAction A
         if (status.Problem != StatusProblem.None)
         {
             return new(HeroTone.Warning, Get("Hero.Attention"), Problem(status));
+        }
+
+        if (settings.Trigger == MuteTrigger.HeadsetCallMode && !hasMicrophone && !status.InCall)
+        {
+            return new(HeroTone.Active, Get("Hero.Active"), Get("Hero.NoHeadset"), HeroAction.ConnectHeadset);
         }
 
         return new(HeroTone.Active, Get("Hero.Active"), Get(

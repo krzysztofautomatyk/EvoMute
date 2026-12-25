@@ -42,7 +42,7 @@
                 <Button Style="{StaticResource Tile}" Margin="0,0,11,12" AutomationProperties.AutomationId="Page.About" Content="{l:Text About}"
                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{x:Static vm:Section.About}" />
                 <Button Style="{StaticResource Tile}" Margin="0,0,11,12" Content="{l:Text Onboarding.Again}" Command="{Binding StartOnboardingCommand}" />
-                <Button Style="{StaticResource Tile}" Margin="0,0,11,12" Content="{l:Text AddLanguage}" Command="{Binding AddLanguageCommand}" />
+                <Button Style="{StaticResource Tile}" Margin="0,0,11,12" c:Look.Icon="{StaticResource Icon.External}" Content="{l:Text AddLanguage}" Command="{Binding AddLanguageCommand}" />
             </UniformGrid>
             <Button Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="8,2,0,0" Content="{l:Text Reset}" Command="{Binding ResetCommand}"
                     Foreground="{DynamicResource Evo.Error}" />

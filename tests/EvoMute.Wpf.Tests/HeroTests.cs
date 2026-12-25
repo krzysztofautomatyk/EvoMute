@@ -63,13 +63,30 @@ public sealed class HeroTests
     [InlineData(StatusProblem.MicrophoneAccessDenied, EvoMuteState.DeviceUnavailable, HeroTone.Error, HeroAction.MicrophonePrivacy)]
     [InlineData(StatusProblem.MicrophoneFailed, EvoMuteState.DeviceUnavailable, HeroTone.Error, HeroAction.ChooseMicrophone)]
     [InlineData(StatusProblem.InternalError, EvoMuteState.Error, HeroTone.Error, HeroAction.Diagnostics)]
-    [InlineData(StatusProblem.NoOutput, EvoMuteState.Listening, HeroTone.Warning, HeroAction.Test)]
+    [InlineData(StatusProblem.NoOutput, EvoMuteState.Muted, HeroTone.Warning, HeroAction.ChooseOutput)] // as the engine reports it
+    [InlineData(StatusProblem.NoOutput, EvoMuteState.Restoring, HeroTone.Warning, HeroAction.ChooseOutput)]
     [InlineData(StatusProblem.SpeakerLoop, EvoMuteState.Standby, HeroTone.Warning, HeroAction.Test)]
     public void A_problem_says_what_it_is_and_what_helps(StatusProblem problem, EvoMuteState state, HeroTone tone, HeroAction action)
     {
         var hero = Of(s => s with { State = state, Problem = problem });
 
         Assert.Equal((tone, Strings.Get("Problem." + problem), action), (hero.Tone, hero.Text, hero.Action));
+    }
+
+    [Fact]
+    public void A_closed_application_does_not_hide_that_the_automation_works()
+    {
+        var hero = Of(s => s with { RestorePending = true, WaitsForApplication = true });
+
+        Assert.Equal((HeroTone.Active, HeroAction.Test), (hero.Tone, hero.Action));
+    }
+
+    [Fact]
+    public void The_headset_mode_without_a_microphone_says_what_is_missing()
+    {
+        var hero = Hero.Of(new FakeController().Status with { State = EvoMuteState.Standby }, new AppSettings { Trigger = MuteTrigger.HeadsetCallMode }, hasMicrophone: false);
+
+        Assert.Equal((Strings.Get("Hero.NoHeadset"), HeroAction.ConnectHeadset), (hero.Text, hero.Action));
     }
 
     [Fact]

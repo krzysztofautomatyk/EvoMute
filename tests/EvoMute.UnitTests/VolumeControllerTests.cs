@@ -226,6 +226,25 @@ public sealed class VolumeControllerTests : IDisposable
         Assert.False(_headphones.Muted);
     }
 
+    // The watchdog acts on the journal of its own process only; one taken over under the old number was nobody's.
+    [Fact]
+    public void What_an_earlier_process_left_and_is_still_waiting_becomes_the_running_programs_own()
+    {
+        _controller.Mute(Silence);
+        File.WriteAllText(JournalPath, File.ReadAllText(JournalPath).Replace(
+            $"\"ownerProcessId\": {Environment.ProcessId}", $"\"ownerProcessId\": {Environment.ProcessId + 1}"));
+        _headphones.Connected = false;
+        var next = Create();
+        next.AdoptsJournal = true;
+
+        next.Recover();
+        Assert.True(next.HasPending);
+        _headphones.Connected = true;
+        Create().Recover(Environment.ProcessId); // the watchdog of the running program
+
+        Assert.False(_headphones.Muted);
+    }
+
     [Fact]
     public void Damaged_journal_is_survived()
     {

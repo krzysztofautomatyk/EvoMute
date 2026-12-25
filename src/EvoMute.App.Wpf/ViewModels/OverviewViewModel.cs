@@ -16,12 +16,24 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     private readonly AppActions _actions;
     private IReadOnlyList<AudioDeviceInfo> _microphones = [];
     private IReadOnlyList<AudioDeviceInfo> _outputs = [];
+    private readonly IAudioOutputs? _sound;
     private bool _connected;
+    private volatile OutputState _measured = new(true, false, 1);
+    private int _measuring;
+    private long _soundReturned = long.MinValue / 2;
+
+    /// <summary>What Windows says about the output now, whoever changed it.</summary>
+    private sealed record OutputState(bool Exists, bool Muted, float Volume);
+
+    /// <summary>Milliseconds; tests set it.</summary>
+    internal Func<long> Clock { get; init; } = () => Environment.TickCount64;
     private volatile bool _stale = true;
 
     public OverviewViewModel(
-        IEvoMuteController controller, SettingsService settings, IAudioDeviceManager devices, TrayViewModel tray, AppActions actions)
+        IEvoMuteController controller, SettingsService settings, IAudioDeviceManager devices, TrayViewModel tray, AppActions actions,
+        IAudioOutputs? outputs = null)
     {
+        _sound = outputs;
         _controller = controller;
         _settings = settings;
         _devices = devices;
@@ -39,11 +51,14 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     // --- the large card -------------------------------------------------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActionText), nameof(NeedsAttention))]
+    [NotifyPropertyChangedFor(nameof(ActionText), nameof(ActionHelp), nameof(NeedsAttention))]
     public partial Hero Hero { get; private set; }
 
     /// <summary>Something other than "active and waiting"; the other pages then show it too.</summary>
     public bool NeedsAttention => Hero.Tone != HeroTone.Active;
+
+    /// <summary>What the test does and does not show.</summary>
+    public string? ActionHelp => Hero.Action == HeroAction.Test ? Strings.Get("Test.Help") : null;
 
     public string ActionText => Strings.Get("Hero.Action." + Hero.Action);
 
@@ -87,6 +102,10 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Listening), nameof(NotListening))]
     public partial string MicrophoneNote { get; private set; } = "";
+
+    /// <summary>One line below the picture of the level.</summary>
+    [ObservableProperty]
+    public partial string WaveNote { get; private set; } = "";
 
     public bool Listening => MicrophoneNote.Length == 0;
 
@@ -169,8 +188,12 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         }
 
         var current = _settings.Current;
-        Hero = Hero.Of(status, current);
+        Hero = Hero.Of(status, current, _microphones.Count > 0);
         CanAct = Hero.Action != HeroAction.Test || (!status.Paused && status.SuspendedBy is null);
+        if (Tick % 10 == 0)
+        {
+            MeasureOutput(current.OutputDeviceId);
+        }
 
         Microphone = status.Microphone?.Name ?? NameOf(_microphones, current.MicrophoneDeviceId);
         MicrophoneState = Strings.Get(
@@ -192,16 +215,32 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             : "";
         MicrophoneNote = note.Length == 0 ? "" : Strings.Get("NotListening." + note);
 
+        // Said in words below the picture: that nobody listens, or that it is this window that does.
+        WaveNote = Strings.Get(note.Length > 0 ? "Wave.Silent" : current.OnlyWhenMicrophoneInUse ? "Wave.Preview" : "Wave.Live");
+
         var muting = status.State is EvoMuteState.Muted or EvoMuteState.ReleasePending or EvoMuteState.Restoring;
-        IsMuting = muting || status.RestorePending;
+        var pending = status is { RestorePending: true, WaitsForApplication: false };
+        if (IsMuting && !muting && !pending)
+        {
+            _soundReturned = Clock();
+        }
+
+        var output = _measured;
+        var missing = status.Problem == StatusProblem.NoOutput || !output.Exists;
+        IsMuting = (muting && !missing) || pending;
         MutedText = muting && status.MutedApplications == 0
             ? Strings.Get("Overview.WholeOutput")
             : status.MutedApplications.ToString(System.Globalization.CultureInfo.CurrentCulture);
-        SoundState = Strings.Get(!muting ? "Overview.SoundPlaying"
+        SoundState = Strings.Get(missing ? "Overview.SoundMissing"
+            : !muting ? output.Muted ? "Overview.SoundMuted" : "Overview.SoundPlaying"
             : status.State == EvoMuteState.Restoring ? "Overview.SoundReturning"
             : status.Mode == MuteMode.AudioDucking ? "Overview.SoundLowered"
             : "Overview.SoundMuted");
-        SoundDetail = !muting ? Strings.Get(status.RestorePending ? "Overview.SoundPartly" : "Overview.SoundNormal")
+        SoundDetail = missing ? Strings.Get("Overview.SoundChoose")
+            : !muting ? status.RestorePending ? Strings.Get("Overview.SoundPartly")
+                : output.Muted ? Strings.Get("Overview.SoundByYou")
+                : output.Volume < 0.005f ? Strings.Format("Overview.SoundVolume", 0)
+                : Strings.Get("Overview.SoundNormal")
             : status.MutedApplications == 0 ? Strings.Get("Overview.WholeOutput")
             : Strings.Format("Overview.SoundApplications", status.MutedApplications);
         RecoveryText = Strings.Get(status.RestorePending ? "Recovery.Pending" : muting ? "Recovery.Muting" : "Recovery.Clean");
@@ -223,7 +262,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             case HeroAction.Restore:
                 _controller.RestoreAudio();
                 break;
-            case HeroAction.ChooseMicrophone:
+            case HeroAction.ChooseMicrophone or HeroAction.ChooseOutput or HeroAction.ConnectHeadset:
                 Navigate(Section.Devices, null);
                 break;
             case HeroAction.MicrophonePrivacy:
@@ -241,7 +280,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SwitchSound()
     {
-        if (IsMuting)
+        // The button says something else once the sound is back. Whoever was about to press "Restore" must not mute.
+        if (IsMuting || Clock() - _soundReturned < 1000)
         {
             _controller.RestoreAudio();
         }
@@ -249,6 +289,38 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         {
             _controller.MuteNow();
         }
+    }
+
+    // Not on the user interface thread: a device that is just connecting can keep the answer for seconds.
+    private void MeasureOutput(string device)
+    {
+        if (_sound is null || Interlocked.Exchange(ref _measuring, 1) != 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var targets = _sound.OpenTargets(device);
+                _measured = targets.Count == 0
+                    ? new(false, false, 0)
+                    : new(true, targets.All(t => t.Muted), targets.Max(t => t.Volume));
+                foreach (var target in targets)
+                {
+                    target.Dispose();
+                }
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // It disappears just now; asked again in a second.
+            }
+            finally
+            {
+                Volatile.Write(ref _measuring, 0);
+            }
+        });
     }
 
     [RelayCommand]

@@ -273,7 +273,10 @@ internal sealed class Harness : IDisposable
                 NullLogger.Instance),
             Settings, Dialogs, new ImmediateUi(), signed));
 
-    public OverviewViewModel OpenOverview() => new(Controller, Settings, Devices, Tray, Actions);
+    public OverviewViewModel OpenOverview() => new(Controller, Settings, Devices, Tray, Actions) { Clock = () => Now };
+
+    /// <summary>The clock of the overview in milliseconds.</summary>
+    public long Now { get; set; } = 1_000_000;
 
     public string Folder => _folder;
 

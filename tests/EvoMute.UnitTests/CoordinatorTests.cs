@@ -93,6 +93,62 @@ public sealed class CoordinatorTests : IDisposable
     }
 
     [Fact]
+    public void A_change_that_only_a_closed_application_carries_is_told_apart()
+    {
+        _headphones.Sessions.Add(new FakeSession("player", "one"));
+        _settings.Update(s => s with { MuteMode = MuteMode.ApplicationMuting });
+        Speak(5);
+        WaitFor(EvoMuteState.Muted);
+        _headphones.Sessions.Clear(); // closed while muted
+        Pause(12);
+        WaitFor(EvoMuteState.Listening);
+
+        WaitUntil(() => _coordinator.Status is { RestorePending: true, WaitsForApplication: true }, "the closed application");
+        _headphones.Connected = false; // now the output is missing too, and that may change at any moment
+        WaitUntil(() => _coordinator.Status is { RestorePending: true, WaitsForApplication: false }, "the missing output");
+        _headphones.Connected = true;
+    }
+
+    // Leaving the program while Windows does not answer: whoever owns the process has to know, or it would never end.
+    [Fact]
+    public void A_worker_that_hangs_at_the_end_is_known_to_be_stuck()
+    {
+        _settings.Update(s => s with { Rules = [new ApplicationRule { Application = "game", Policy = RulePolicy.Suspend }] });
+        var journal = new RecoveryJournal(Path.Combine(_directory, "stuck.json"), NullLogger<RecoveryJournal>.Instance);
+        var running = new HangingRunning();
+        var coordinator = new ApplicationCoordinator(
+            new FakeCapture(), _devices, _outputs, new FakeDetector(),
+            new VolumeController(_outputs, journal, NullLogger<VolumeController>.Instance),
+            _settings, NullLogger<ApplicationCoordinator>.Instance, running)
+        {
+            SuspendCheckInterval = TimeSpan.FromMilliseconds(20),
+        };
+        coordinator.Start();
+        Assert.True(running.Reached.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        coordinator.Dispose();
+        Assert.Equal((true, false), (coordinator.IsStuck, coordinator.HasStopped));
+
+        running.Go.Set();
+        WaitUntil(() => coordinator.HasStopped, "the worker to end");
+        Assert.False(coordinator.IsStuck);
+    }
+
+    private sealed class HangingRunning : IRunningApplications
+    {
+        public ManualResetEventSlim Reached { get; } = new();
+
+        public ManualResetEventSlim Go { get; } = new();
+
+        public IReadOnlyCollection<string> GetNames()
+        {
+            Reached.Set();
+            Go.Wait();
+            return [];
+        }
+    }
+
+    [Fact]
     public void The_heartbeat_goes_on_while_the_worker_is_free()
     {
         var before = _coordinator.Heartbeat;
@@ -1320,7 +1376,7 @@ public sealed partial class SettingsAndUiTests : IDisposable
             return string.Concat(
                 from y in Enumerable.Range(0, 16)
                 from x in Enumerable.Range(0, 16)
-                select bitmap.GetPixel(x, y).A > 127 ? '#' : '.');
+                select bitmap.GetPixel(x, y) is var pixel && pixel.A <= 127 ? '.' : pixel.GetBrightness() > 0.4 ? 'w' : '#');
         }
     }
 

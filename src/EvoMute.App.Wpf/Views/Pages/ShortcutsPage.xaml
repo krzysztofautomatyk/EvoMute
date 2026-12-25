@@ -38,14 +38,10 @@
                                                     <Trigger Property="IsKeyboardFocused" Value="True">
                                                         <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Evo.AccentIcon}" />
                                                     </Trigger>
-                                                    <MultiDataTrigger>
-                                                        <MultiDataTrigger.Conditions>
-                                                            <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True" />
-                                                            <Condition Binding="{Binding HasKeys}" Value="False" />
-                                                        </MultiDataTrigger.Conditions>
+                                                    <DataTrigger Binding="{Binding Recording}" Value="True">
                                                         <Setter TargetName="Prompt" Property="Visibility" Value="Visible" />
                                                         <Setter TargetName="PART_ContentHost" Property="Visibility" Value="Hidden" />
-                                                    </MultiDataTrigger>
+                                                    </DataTrigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
                                         </TextBox.Template>

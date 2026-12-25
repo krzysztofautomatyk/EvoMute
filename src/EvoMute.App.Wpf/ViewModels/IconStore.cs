@@ -41,19 +41,26 @@ public sealed class IconStore(
     }
 
     /// <summary>Kept like the icon, for when the program does not run.</summary>
-    public string? TitleOf(string application)
+    /// <param name="running">False keeps from looking for a program that is not there.</param>
+    public string? TitleOf(string application, bool running = true)
     {
         if (_titles.TryGetValue(application, out var known))
         {
             return known;
         }
 
-        var path = CachePath(application) + ".txt";
+        var path = TitlePath(application);
         var title = Clean(Read(path) is { } bytes ? Encoding.UTF8.GetString(bytes) : null);
+        if (title is null && !running)
+        {
+            return null; // it may start later
+        }
+
         if (title is null && Clean(describe?.Invoke(application)) is { } found)
         {
             title = found;
             Store(path, Encoding.UTF8.GetBytes(found));
+            Trim();
         }
 
         return _titles[application] = title;
@@ -106,6 +113,8 @@ public sealed class IconStore(
 
     private string CachePath(string application) => Path.Combine(CacheFolder, FileName(application));
 
+    private string TitlePath(string application) => CachePath(application) + ".txt";
+
     private static byte[]? Read(string path)
     {
         try
@@ -136,10 +145,10 @@ public sealed class IconStore(
     {
         try
         {
-            foreach (var file in new DirectoryInfo(CacheFolder).GetFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc).Skip(maxEntries))
+            foreach (var file in new DirectoryInfo(CacheFolder).GetFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc).Skip(maxEntries)
+                .Concat(new DirectoryInfo(CacheFolder).GetFiles("*.txt").OrderByDescending(f => f.LastWriteTimeUtc).Skip(maxEntries)))
             {
                 file.Delete();
-                File.Delete(file.FullName + ".txt");
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

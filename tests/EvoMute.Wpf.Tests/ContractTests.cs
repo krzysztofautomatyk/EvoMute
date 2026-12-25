@@ -249,6 +249,26 @@ public sealed class ContractTests
     }
 
     [Fact]
+    public void The_focus_follows_into_a_page_of_settings_and_back()
+    {
+        using var h = Scenes.Create(AppTheme.Dark, "en");
+        Ui.Show(h, (window, model) =>
+        {
+            string Focused() => System.Windows.Automation.AutomationProperties.GetAutomationId(
+                (DependencyObject)System.Windows.Input.FocusManager.GetFocusedElement(window));
+
+            model.Show(Section.Settings);
+            Ui.Settle();
+            model.OpenCommand.Execute(Section.Updates);
+            Ui.Settle();
+            Assert.Equal("Back", Focused());
+            model.BackCommand.Execute(null);
+            Ui.Settle();
+            Assert.Equal("Page.Updates", Focused());
+        });
+    }
+
+    [Fact]
     public void Dialogs_put_the_focus_on_the_answer_that_changes_nothing()
     {
         Ui.Run(() =>
@@ -292,7 +312,7 @@ public sealed class ContractTests
             }
 
             var share = Difference(picture, file);
-            if (share > 0.002)
+            if (share > 0.0004)
             {
                 Ui.Save(picture, Path.Combine(AppContext.BaseDirectory, "different", $"{theme}-{name}.png"));
                 different.Add($"{name}: {share:P2}");

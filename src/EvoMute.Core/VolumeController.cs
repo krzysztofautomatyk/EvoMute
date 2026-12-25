@@ -209,6 +209,12 @@ public sealed class VolumeController
         }
     }
 
+    /// <summary>
+    /// What an earlier process left and cannot be undone yet becomes this one's own, so that the watchdog of this process,
+    /// which acts on its journal only, goes on with it. For the running program, not for a process that only restores.
+    /// </summary>
+    public bool AdoptsJournal { get; set; }
+
     /// <summary>Undoes what a previous process left behind.</summary>
     /// <param name="ownerProcessId">Only act on a journal written by this process, if given.</param>
     public void Recover(int? ownerProcessId = null)
@@ -235,6 +241,10 @@ public sealed class VolumeController
         _entries.AddRange(document.Entries.Where(e => DateTimeOffset.UtcNow - e.CreatedUtc < MaxEntryAge));
         _logger.LogWarning("Recovering {Count} audio change(s) left by process {Pid}", _entries.Count, document.OwnerProcessId);
         RestoreNow();
+        if (AdoptsJournal && _entries.Count > 0 && document.OwnerProcessId != Environment.ProcessId)
+        {
+            SaveJournal();
+        }
     }
 
     /// <summary>

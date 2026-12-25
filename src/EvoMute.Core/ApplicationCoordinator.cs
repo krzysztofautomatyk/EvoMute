@@ -61,7 +61,13 @@ public sealed record CoordinatorStatus(
     bool Paused = false,
     int MutedApplications = 0,
     bool RestorePending = false,
-    string? Browser = null);
+    string? Browser = null)
+{
+    /// <summary>
+    /// With <see cref="RestorePending"/>: only applications that are closed still carry a change, and their next start undoes it.
+    /// </summary>
+    public bool WaitsForApplication { get; init; }
+}
 
 /// <summary>Turns speech probabilities into a voiced/unvoiced decision with hysteresis.</summary>
 public static class SpeechGate
@@ -137,6 +143,7 @@ public sealed class ApplicationCoordinator : IDisposable
     private string? _publishedSuspendedBy;
     private bool _publishedPaused;
     private bool _publishedRestorePending;
+    private bool _publishedWaits;
     private long _nextSuspendCheck;
     private bool _inCall;
     private string? _browser;
@@ -301,6 +308,9 @@ public sealed class ApplicationCoordinator : IDisposable
     /// <summary>Shut down properly: no more rounds are to be expected.</summary>
     public bool HasStopped => _queue.IsAddingCompleted && !_worker.IsAlive;
 
+    /// <summary>Told to stop, but its thread is still in a call that does not return.</summary>
+    public bool IsStuck => _queue.IsAddingCompleted && _worker.IsAlive;
+
     /// <summary>Latest snapshot, including the live microphone level.</summary>
     public CoordinatorStatus Status => _status;
 
@@ -316,6 +326,7 @@ public sealed class ApplicationCoordinator : IDisposable
         {
             try
             {
+                _volume.AdoptsJournal = true;
                 _volume.Recover();
                 _media?.Resume();
                 UpdateUsers();
@@ -1215,8 +1226,16 @@ public sealed class ApplicationCoordinator : IDisposable
         if (!_volume.IsActive && _volume.HasPending && _machine.State != EvoMuteState.Restoring)
         {
             _volume.RestoreNow();
+            _waitsForApplication = _volume.HasPending && !_volume.BlocksInstallation;
+        }
+        else if (!_volume.HasPending)
+        {
+            _waitsForApplication = false;
         }
     }
+
+    /// <summary>All that is left to restore belongs to applications that are closed; read here because asking Windows is slow.</summary>
+    private bool _waitsForApplication;
 
     private void HandleFault(Exception error)
     {
@@ -1259,11 +1278,15 @@ public sealed class ApplicationCoordinator : IDisposable
             _settings.Enabled && (_suspendReasons & SuspendReason.User) != 0,
             _volume.ChangedApplications,
             !_volume.IsActive && _machine.State != EvoMuteState.Restoring && _volume.HasPending,
-            _inCall ? null : _browser);
+            _inCall ? null : _browser)
+        {
+            WaitsForApplication = _waitsForApplication && !_volume.IsActive && _volume.HasPending,
+        };
         if (_machine.State == _publishedState && problem == _publishedProblem
             && _machine.Reason == _publishedReason && _inCall == _publishedInCall && _status.SuspendedBy == _publishedSuspendedBy
             && _status.Paused == _publishedPaused
             && _status.RestorePending == _publishedRestorePending
+            && _status.WaitsForApplication == _publishedWaits
             && _status.Browser == _publishedBrowser)
         {
             return;
@@ -1277,6 +1300,7 @@ public sealed class ApplicationCoordinator : IDisposable
         _publishedSuspendedBy = _status.SuspendedBy;
         _publishedPaused = _status.Paused;
         _publishedRestorePending = _status.RestorePending;
+        _publishedWaits = _status.WaitsForApplication;
         _publishedBrowser = _status.Browser;
         StateChanged?.Invoke(_status);
     }

@@ -144,14 +144,11 @@
                     <Grid>
                         <Border x:Name="Back" CornerRadius="{StaticResource RadiusButton}" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
-                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" RecognizesAccessKey="False"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                </Style>
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
+                        <!-- A long text in a narrow window becomes smaller instead of being cut. -->
+                        <Viewbox Margin="{TemplateBinding Padding}" StretchDirection="DownOnly" VerticalAlignment="Center"
+                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                            <ContentPresenter RecognizesAccessKey="False" />
+                        </Viewbox>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -179,14 +176,11 @@
                     <Grid>
                         <Border x:Name="Back" CornerRadius="{StaticResource RadiusButton}" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
-                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" RecognizesAccessKey="False"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                </Style>
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
+                        <!-- A long text in a narrow window becomes smaller instead of being cut. -->
+                        <Viewbox Margin="{TemplateBinding Padding}" StretchDirection="DownOnly" VerticalAlignment="Center"
+                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                            <ContentPresenter RecognizesAccessKey="False" />
+                        </Viewbox>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -582,12 +576,13 @@
     <Style x:Key="Meter" TargetType="ProgressBar">
         <Setter Property="Height" Value="6" />
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="Foreground" Value="{DynamicResource Evo.Green}" />
+        <Setter Property="Foreground" Value="{DynamicResource Evo.MeterFill}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid x:Name="PART_Track">
-                        <Border CornerRadius="3" Background="{DynamicResource Evo.Line}" />
+                        <Border CornerRadius="3" Background="{DynamicResource Evo.MeterTrack}" BorderBrush="{DynamicResource Evo.CardStroke}"
+                                BorderThickness="{DynamicResource Evo.CardBorder}" />
                         <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" />
                     </Grid>
                 </ControlTemplate>
@@ -716,7 +711,8 @@
                         <DockPanel Margin="0,0,18,0" MaxWidth="{StaticResource PageMaxWidth}" HorizontalAlignment="Stretch">
                             <Button x:Name="Back" DockPanel.Dock="Right" Style="{StaticResource Small}" AutomationProperties.AutomationId="Back"
                                     Command="{TemplateBinding BackCommand}" Content="{l:Text Settings.Back}" VerticalAlignment="Center" Margin="12,-2,0,0" />
-                            <TextBlock Style="{StaticResource PageTitle}" Text="{TemplateBinding Header}" VerticalAlignment="Top" Margin="0,31,0,0" />
+                            <TextBlock Style="{StaticResource PageTitle}" Text="{TemplateBinding Header}" VerticalAlignment="Top" Margin="0,31,0,0"
+                                       AutomationProperties.LiveSetting="Polite" l:Announce.Changes="True" />
                         </DockPanel>
                         <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroll}">
                             <ContentPresenter x:Name="Body" Margin="0,0,18,18" MaxWidth="{StaticResource PageMaxWidth}" />

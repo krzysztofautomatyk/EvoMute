@@ -51,7 +51,8 @@ internal sealed class SettingsWindows : IDisposable
                     _settings,
                     _services.GetRequiredService<IAudioDeviceManager>(),
                     _tray,
-                    _services.GetRequiredService<AppActions>()),
+                    _services.GetRequiredService<AppActions>(),
+                    _services.GetRequiredService<IAudioOutputs>()),
                 new SettingsViewModel(
                     _services.GetRequiredService<IEvoMuteController>(),
                     _settings,
@@ -185,7 +186,7 @@ internal sealed class SettingsWindows : IDisposable
 
     private void OnSystemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SystemParameters.HighContrast))
+        if (e.PropertyName is nameof(SystemParameters.HighContrast) or nameof(SystemParameters.WindowGlassColor))
         {
             Apply(_settings.Current);
         }

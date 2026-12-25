@@ -57,6 +57,85 @@ public sealed class OverviewViewModelTests
         Assert.Equal((Strings.Get("Overview.WholeOutput"), Strings.Get("Recovery.Muting")), (model.MutedText, model.RecoveryText));
     }
 
+    // The label changes under the pointer when a sentence ends; "Restore" pressed a moment late must not mute for good.
+    [Fact]
+    public void A_click_meant_for_restore_never_mutes()
+    {
+        using var h = new Harness();
+        using var model = Open(h);
+        h.Controller.Report(s => s with { State = EvoMuteState.Muted });
+        model.Refresh();
+        h.Controller.Report(s => s with { State = EvoMuteState.Listening });
+        model.Refresh();
+
+        h.Now += 300;
+        model.SwitchSoundCommand.Execute(null);
+        h.Now += 1000;
+        model.SwitchSoundCommand.Execute(null);
+
+        Assert.Equal(["restore", "mute"], h.Controller.Calls);
+    }
+
+    [Fact]
+    public void The_sound_card_says_what_windows_says()
+    {
+        using var h = new Harness();
+        var outputs = new MeasuredOutputs();
+        using var model = new OverviewViewModel(h.Controller, h.Settings, h.Devices, h.Tray, h.Actions, outputs);
+        (string, string) After(params (bool Muted, float Volume)[] targets)
+        {
+            outputs.Targets = targets;
+            var asked = outputs.Asked;
+            for (var i = 0; i < 200 && outputs.Asked < asked + 2; i++)
+            {
+                model.Refresh();
+                Thread.Sleep(5);
+            }
+
+            model.Refresh();
+            return (model.SoundState, model.SoundDetail);
+        }
+
+        Assert.Equal(("Playing", "Normal volume"), After((false, 0.5f)));
+        Assert.Equal(("Muted", Strings.Get("Overview.SoundByYou")), After((true, 0.5f)));
+        Assert.Equal(("Playing", "Volume 0%"), After((false, 0)));
+        Assert.Equal((Strings.Get("Overview.SoundMissing"), Strings.Get("Overview.SoundChoose")), After());
+    }
+
+    private sealed class MeasuredOutputs : IAudioOutputs
+    {
+        public event Action? SessionCreated { add { } remove { } }
+
+        public volatile (bool Muted, float Volume)[] Targets = [];
+
+        public volatile int Asked;
+
+        public IReadOnlyList<IAudioEndpoint> OpenTargets(string configuredId)
+        {
+            Interlocked.Increment(ref Asked);
+            return [.. Targets.Select(t => new Endpoint { Muted = t.Muted, Volume = t.Volume })];
+        }
+
+        public IAudioEndpoint? OpenEndpoint(string id) => null;
+
+        public IReadOnlyList<IAudioSession> OpenSessions(string endpointId) => [];
+
+        private sealed class Endpoint : IAudioEndpoint
+        {
+            public string Id => "out";
+
+            public bool CanFade => true;
+
+            public float Volume { get; set; }
+
+            public bool Muted { get; set; }
+
+            public void Dispose()
+            {
+            }
+        }
+    }
+
     [Fact]
     public void The_quick_actions_act()
     {

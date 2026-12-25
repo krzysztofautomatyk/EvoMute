@@ -122,7 +122,7 @@ internal static class Updating
             p.GetRequiredService<ILoggerFactory>().CreateLogger("Updates")));
 
     /// <summary>This build refuses releases without the signature of the publisher.</summary>
-    public static bool ChecksPublisher => PublicKey.Length > 0;
+    public static bool ChecksPublisher => _testFeed is null && PublicKey.Length > 0;
 
     // Set at build time once there is a public repository: -p:EvoMuteUpdateRepository=...
     private static string Repository => Metadata("UpdateRepository");

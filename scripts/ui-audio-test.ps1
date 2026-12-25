@@ -36,6 +36,12 @@ function Open-Window {
     }
     throw 'The window did not open'
 }
+function Open-Section([string]$Name) {
+    $named = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    $entry = $window.FindAll('Descendants', $named) | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.TabItem' } | Select-Object -First 1
+    $entry.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep 1
+}
 function Push-Button([string]$Name) {
     $named = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $Name)
     $button = $window.FindAll('Descendants', $named) | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' } | Select-Object -First 1
@@ -50,13 +56,16 @@ $before = Get-Output
 if ($before.Muted) { throw 'The default output is already muted; the test would prove nothing.' }
 try {
     Open-Window
-    Push-Button 'Test the automation'
+    # On Devices: the large button of the overview offers something else on a computer without a microphone.
+    Open-Section 'Devices'
+    Push-Button 'Test muting'
     Start-Sleep -Milliseconds 700
     Assert-That 'the test mutes' (Get-Output).Muted
     Start-Sleep 3
     $after = Get-Output
     Assert-That 'the test gives the sound back by itself' (-not $after.Muted -and $after.Volume -eq $before.Volume)
 
+    Open-Section 'Overview'
     Push-Button 'Mute now'
     Start-Sleep 1
     Assert-That '"Mute now" mutes' (Get-Output).Muted

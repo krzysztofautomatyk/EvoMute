@@ -52,7 +52,7 @@ public sealed partial class ApplicationRow : ObservableObject
     public string Name => _rule.Application;
 
     /// <summary>The name its maker gave the program, or the process name while that is not known.</summary>
-    public string Title => Name == KnownApplications.SystemSounds ? Strings.Get("AppRules.SystemSounds") : _icons.TitleOf(Name) ?? Name;
+    public string Title => Name == KnownApplications.SystemSounds ? Strings.Get("AppRules.SystemSounds") : _icons.TitleOf(Name, IsRunning || ProcessRuns) ?? Name;
 
     /// <summary>What it does now, with the process name when the title hides it.</summary>
     public string Detail => Title.Equals(Name, StringComparison.OrdinalIgnoreCase) || Name == KnownApplications.SystemSounds

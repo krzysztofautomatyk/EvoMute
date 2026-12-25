@@ -39,6 +39,19 @@ internal static class HangRecovery
             null, CheckInterval, CheckInterval);
     }
 
+    /// <summary>The user left while the audio thread hangs: the watchdog restores, and nothing starts again.</summary>
+    public static void EndStuck(bool watched, ILogger logger)
+    {
+        logger.LogCritical("The audio thread did not stop; ending the process so that the audio can be restored");
+        if (!watched)
+        {
+            RestoreNow(logger);
+        }
+
+        using var self = Process.GetCurrentProcess();
+        self.Kill();
+    }
+
     private static void Recover(bool watched, ILogger logger)
     {
         logger.LogCritical("The audio thread has not answered for {Seconds} s; ending the process to restore the audio",

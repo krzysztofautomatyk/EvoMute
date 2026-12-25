@@ -161,7 +161,14 @@ public static class AppHost
             ui.Run(services, instance, showSettings);
         }
 
-        services.GetRequiredService<ApplicationCoordinator>().Dispose();
+        var coordinator = services.GetRequiredService<ApplicationCoordinator>();
+        coordinator.Dispose();
+        if (coordinator.IsStuck)
+        {
+            // Releasing the services would wait for the same call for ever: no end, so no watchdog, and no new start either.
+            HangRecovery.EndStuck(watchdog.IsRunning, logger);
+        }
+
         logger.LogInformation("Stopped");
     }
 

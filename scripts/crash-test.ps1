@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $bench = Join-Path $root 'tools/EvoMute.Bench/bin/Release/net11.0-windows10.0.17763.0/EvoMute.Bench.exe'
 $env:EVOMUTE_DATA_DIR = Join-Path ([IO.Path]::GetTempPath()) "evomute-crash-$PID"
+# Without a name of its own the watchdog would leave the audio to the installed copy, which has another journal.
+$env:EVOMUTE_INSTANCE = 'EvoMuteCrash'
 $failed = 0
 
 function Get-Output {

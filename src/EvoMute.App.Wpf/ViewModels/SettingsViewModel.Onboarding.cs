@@ -10,6 +10,7 @@ public sealed partial class SettingsViewModel
     private const int LastStep = 4;
 
     private bool _tested;
+    private bool _returned;
 
     /// <summary>1 to 4 while the questions are shown, 0 otherwise.</summary>
     public int OnboardingStep
@@ -38,7 +39,8 @@ public sealed partial class SettingsViewModel
 
     public bool DevicesDone => OnboardingStep > 2;
 
-    public bool TestDone => OnboardingStep > 3;
+    // Only a sound that went and came back is a passed test, not "Next".
+    public bool TestDone => OnboardingStep > 3 && _returned;
 
     public bool OnboardingCanGoBack => OnboardingStep > 1;
 
@@ -105,7 +107,7 @@ public sealed partial class SettingsViewModel
     [RelayCommand]
     private void StartOnboarding()
     {
-        (_tested, TestText) = (false, "");
+        (_tested, _returned, TestText) = (false, false, "");
         OnboardingStep = 1;
     }
 
@@ -132,11 +134,19 @@ public sealed partial class SettingsViewModel
             return;
         }
 
+        if (status.Problem == StatusProblem.NoOutput)
+        {
+            Set(TestText, Strings.Get("Problem.NoOutput"), v => TestText = v, nameof(TestText));
+            _tested = false;
+            return;
+        }
+
         var quiet = status.State is EvoMuteState.Muted or EvoMuteState.ReleasePending or EvoMuteState.Restoring;
         var text = quiet ? Strings.Get("Onboarding.TestQuiet")
             : status.RestorePending ? Strings.Get("Recovery.Pending")
             : TestText.Length > 0 ? Strings.Get("Onboarding.TestBack")
             : ""; // not muted yet
+        _returned |= !quiet && text.Length > 0 && !status.RestorePending;
         Set(TestText, text, v => TestText = v, nameof(TestText));
     }
 }

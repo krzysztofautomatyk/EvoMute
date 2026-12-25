@@ -50,7 +50,7 @@
                         <TextBlock Style="{StaticResource Section}" Text="{l:Text Activity}" VerticalAlignment="Center" />
                     </DockPanel>
                     <StackPanel Visibility="{Binding Settings.HasNoActivity, Converter={StaticResource Visible}}" Margin="0,14,0,0">
-                        <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{l:Text Activity.None}" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource Label}" FontSize="{StaticResource FontSizeBody}" Text="{Binding Settings.NoActivityText}" TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource Note}" Margin="0,16,0,0" Text="{l:Text Activity.Hint}" />
                     </StackPanel>
                     <ItemsControl ItemsSource="{Binding Settings.Activity}" Margin="0,10,0,0" Focusable="False" AutomationProperties.Name="{l:Text Activity}">

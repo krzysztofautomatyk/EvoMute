@@ -31,6 +31,7 @@ internal static class Palette
             colors["ActiveText"] = Readable(chosen, dark, active);
             colors["ActiveIcon"] = colors["ActiveText"];
             colors["AccentIcon"] = Readable(chosen, dark, colors["Surface"], bg);
+            colors["Selected"] = colors["AccentIcon"];
         }
 
         return colors;
@@ -66,6 +67,9 @@ internal static class Palette
         ["Warning"] = SystemColors.WindowTextColor,
         ["Error"] = SystemColors.WindowTextColor,
         ["Info"] = SystemColors.WindowTextColor,
+        ["Selected"] = SystemColors.WindowTextColor, // 3 wide, the other cards have 1
+        ["MeterTrack"] = SystemColors.WindowColor,
+        ["MeterFill"] = SystemColors.HighlightColor,
     };
 
     private static Dictionary<string, Color> Dark() => new()
@@ -97,6 +101,9 @@ internal static class Palette
         ["Warning"] = Rgb(0xF1C36D),
         ["Error"] = Rgb(0xFF858D),
         ["Info"] = Rgb(0x72A8FF),
+        ["Selected"] = Rgb(0xB7A2FF),
+        ["MeterTrack"] = Rgb(0x393A40),
+        ["MeterFill"] = Rgb(0x65D5AC),
     };
 
     private static Dictionary<string, Color> Light() => new()
@@ -128,6 +135,9 @@ internal static class Palette
         ["Warning"] = Rgb(0x805300),
         ["Error"] = Rgb(0xB42332),
         ["Info"] = Rgb(0x245CB8),
+        ["Selected"] = Rgb(0x6240C5),
+        ["MeterTrack"] = Rgb(0xD5D5DF),
+        ["MeterFill"] = Rgb(0x176B4B),
     };
 
     /// <summary>Contrast ratio of WCAG, 1 to 21.</summary>

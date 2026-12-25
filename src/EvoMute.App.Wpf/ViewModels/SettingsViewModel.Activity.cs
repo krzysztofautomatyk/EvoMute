@@ -23,6 +23,9 @@ public sealed partial class SettingsViewModel
 
     public bool HasNoActivity => !HasActivity;
 
+    /// <summary>Nothing happened yet, or only things of another cause.</summary>
+    public string NoActivityText => Strings.Get(_shownEvents is { Count: > 0 } ? "Activity.NoneOfCause" : "Activity.None");
+
     public IReadOnlyList<Choice<MuteReason?>> ActivityFilters { get; private set; } = [];
 
     /// <summary>Null shows every cause.</summary>
@@ -74,5 +77,6 @@ public sealed partial class SettingsViewModel
 
         OnPropertyChanged(nameof(HasActivity));
         OnPropertyChanged(nameof(HasNoActivity));
+        OnPropertyChanged(nameof(NoActivityText));
     }
 }

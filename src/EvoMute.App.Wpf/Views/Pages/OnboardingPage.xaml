@@ -49,7 +49,8 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Text}" Text="{l:Text Onboarding.TestHelp}" />
                         <Button Style="{StaticResource Primary}" HorizontalAlignment="Left" MinWidth="300" Margin="0,18,0,0" Content="{l:Text TestMute}"
-                                Command="{Binding OnboardingTestCommand}" />
+                                Command="{Binding OnboardingTestCommand}" IsEnabled="{Binding CanTest}" />
+                        <TextBlock Style="{StaticResource Warning}" Margin="0,12,0,0" Text="{l:Text Test.Paused}" Visibility="{Binding CannotTest, Converter={StaticResource Visible}}" />
                         <TextBlock Style="{StaticResource Text}" Margin="0,16,0,0" MinHeight="28" Foreground="{DynamicResource Evo.Green}" Text="{Binding TestText}"
                                    AutomationProperties.LiveSetting="Assertive" l:Announce.Changes="True" />
                     </StackPanel>

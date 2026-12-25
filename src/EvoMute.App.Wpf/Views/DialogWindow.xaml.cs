@@ -24,6 +24,7 @@ public partial class DialogWindow : Window
         Width *= scale;
         Message.Text = text;
         Yes.Content = action ?? Strings.Get("Dialog.Ok");
+        Yes.IsCancel = kind != DialogKind.Question; // Esc closes a message too
         No.Visibility = kind == DialogKind.Question ? Visibility.Visible : Visibility.Collapsed;
         Mark.Data = (Geometry)FindResource(kind switch
         {

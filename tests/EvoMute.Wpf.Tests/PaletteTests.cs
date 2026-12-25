@@ -57,6 +57,17 @@ public sealed class PaletteTests
         Assert.Equal(names, Palette.HighContrast().Keys.Order());
     }
 
+    // Both were the text colour once: an empty meter looked full.
+    [Fact]
+    public void A_meter_and_a_selection_can_be_seen_in_every_theme()
+    {
+        foreach (var colors in new[] { Palette.Of(true), Palette.Of(false), Palette.HighContrast() })
+        {
+            Assert.True(Palette.Contrast(colors["MeterFill"], colors["MeterTrack"]) >= 3);
+            Assert.True(Palette.Contrast(colors["Selected"], colors["Bg"]) >= 3);
+        }
+    }
+
     [Fact]
     public void The_views_name_no_colour_of_their_own()
     {

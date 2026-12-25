@@ -9,10 +9,23 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
 
     private EvoMute.Desktop.ViewModels.SettingsViewModel Model => (EvoMute.Desktop.ViewModels.SettingsViewModel)DataContext;
 
-    private void OnHotkeyFocused(object sender, KeyboardFocusChangedEventArgs e) => Model.CaptureShortcuts(true);
+    private void OnHotkeyFocused(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        Record(sender, true);
+        Model.CaptureShortcuts(true);
+    }
+
+    private static void Record(object box, bool on)
+    {
+        if (((System.Windows.FrameworkElement)box).DataContext is EvoMute.Desktop.ViewModels.ShortcutRow row)
+        {
+            row.Recording = on;
+        }
+    }
 
     private void OnHotkeyLeft(object sender, KeyboardFocusChangedEventArgs e)
     {
+        Record(sender, false);
         Model.Flush();
         Model.CaptureShortcuts(false);
     }
@@ -23,9 +36,20 @@ public partial class ShortcutsPage : System.Windows.Controls.UserControl
     private void OnHotkeyKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        // Tab and Esc keep their meaning: move on, and close the window.
-        if (key == Key.Tab || (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None))
+        if (key == Key.Tab)
         {
+            return; // moves on, as everywhere
+        }
+
+        if (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            // Ends the recording and changes nothing; the next Esc closes the window as usual.
+            if (((System.Windows.FrameworkElement)sender).DataContext is EvoMute.Desktop.ViewModels.ShortcutRow { Recording: true } row)
+            {
+                row.Recording = false;
+                e.Handled = true;
+            }
+
             return;
         }
 

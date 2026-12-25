@@ -190,6 +190,44 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void A_test_counts_as_passed_only_when_the_sound_came_back()
+    {
+        using var h = new Harness(new AppSettings { OnboardingPending = true });
+        using var model = h.OpenSettings();
+        void ToTheEnd()
+        {
+            while (!model.OnboardingAtEnd)
+            {
+                model.OnboardingNextCommand.Execute(null);
+            }
+        }
+
+        ToTheEnd();
+        Assert.False(model.TestDone); // only "Next"
+
+        model.StartOnboardingCommand.Execute(null);
+        model.OnboardingTestCommand.Execute(null);
+        h.Controller.Report(s => s with { State = EvoMuteState.Muted, Problem = StatusProblem.NoOutput });
+        model.Refresh();
+        Assert.Equal(Strings.Get("Problem.NoOutput"), model.TestText);
+        ToTheEnd();
+        Assert.False(model.TestDone);
+
+        model.StartOnboardingCommand.Execute(null);
+        model.OnboardingTestCommand.Execute(null);
+        h.Controller.Report(s => s with { State = EvoMuteState.Muted, Problem = StatusProblem.None });
+        model.Refresh();
+        h.Controller.Report(s => s with { State = EvoMuteState.Listening });
+        model.Refresh();
+        ToTheEnd();
+        Assert.True(model.TestDone);
+
+        h.Controller.Report(s => s with { Paused = true });
+        model.Refresh();
+        Assert.True(model.CannotTest);
+    }
+
+    [Fact]
     public void Call_programs_keep_the_typed_text()
     {
         using var h = new Harness();
@@ -287,7 +325,7 @@ public sealed class SettingsViewModelTests
         Assert.Contains("2", entry.Result);
 
         model.ActivityFilter = MuteReason.Speech;
-        Assert.True(model.HasNoActivity);
+        Assert.Equal((true, Strings.Get("Activity.NoneOfCause")), (model.HasNoActivity, model.NoActivityText));
         model.ActivityFilter = null;
         Assert.True(model.HasActivity);
     }

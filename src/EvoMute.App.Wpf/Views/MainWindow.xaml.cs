@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         Width = Math.Min(Width * scale, SystemParameters.WorkArea.Width - 16);
         Height = Math.Min(Height * scale, SystemParameters.WorkArea.Height - 16);
         _settings.PropertyChanged += OnSettingsChanged;
+        model.PropertyChanged += OnModelChanged;
         _meter.Tick += (_, _) => Poll();
         IsVisibleChanged += (_, _) => RunMeter();
         StateChanged += (_, _) =>
@@ -74,6 +75,7 @@ public partial class MainWindow : Window
     {
         _meter.Stop();
         _settings.PropertyChanged -= OnSettingsChanged;
+        _model.PropertyChanged -= OnModelChanged;
         base.OnClosed(e);
     }
 
@@ -108,6 +110,54 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(e.PropertyName))
         {
             Localizer.Instance.Refresh();
+        }
+
+        // Each step begins at its first question.
+        if (_step != _settings.OnboardingStep)
+        {
+            _step = _settings.OnboardingStep;
+            if (_step > 0)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Onboarding.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));
+            }
+        }
+    }
+
+    private Section _section = Section.Overview;
+    private int _step;
+
+    // The button that opened a page inside Settings disappears with it, and the focus would be lost.
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.Section))
+        {
+            return;
+        }
+
+        var from = _section;
+        _section = _model.Section;
+        if (_model.IsSubPage)
+        {
+            FocusLater("Back");
+        }
+        else if (_section == Section.Settings && from > Section.Settings)
+        {
+            FocusLater("Page." + from);
+        }
+    }
+
+    private void FocusLater(string id) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        Buttons(this).FirstOrDefault(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetAutomationId(b) == id)?.Focus());
+
+    private static IEnumerable<System.Windows.Controls.Button> Buttons(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            foreach (var button in child is System.Windows.Controls.Button found ? [found] : Buttons(child))
+            {
+                yield return button;
+            }
         }
     }
 

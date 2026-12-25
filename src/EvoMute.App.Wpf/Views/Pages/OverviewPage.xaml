@@ -94,6 +94,8 @@
                                 Tick="{Binding Tick}" Fill="{Binding Foreground, ElementName=HeroTitle}"
                                 ToolTip="{Binding MicrophoneNote}" AutomationProperties.HelpText="{Binding MicrophoneNote}"
                                 AutomationProperties.Name="{l:Text Level}" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource Note}" FontSize="{StaticResource FontSizeCaption}" HorizontalAlignment="Center" VerticalAlignment="Top"
+                               Margin="0,-8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding WaveNote}" ToolTip="{Binding WaveNote}" />
                     <DockPanel Grid.Row="2">
                         <Button x:Name="ProfileLink" DockPanel.Dock="Right" Style="{StaticResource Link}" FontSize="{StaticResource FontSizeCard}" FontWeight="SemiBold"
                                 Foreground="{DynamicResource Evo.Text}" Margin="0,1,-7,0" VerticalAlignment="Center" Content="{Binding Profile}"
@@ -162,7 +164,8 @@
                     <ColumnDefinition Width="11" />
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="ActionButton" Style="{StaticResource Primary}" Content="{Binding ActionText}" Command="{Binding ActCommand}" IsEnabled="{Binding CanAct}" />
+                <Button x:Name="ActionButton" Style="{StaticResource Primary}" Content="{Binding ActionText}" Command="{Binding ActCommand}" IsEnabled="{Binding CanAct}"
+                        ToolTip="{Binding ActionHelp}" AutomationProperties.HelpText="{Binding ActionHelp}" />
                 <Button x:Name="PauseButton" Grid.Column="2" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" IsEnabled="{Binding CanPause}" />
             </Grid>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0" ToolTip="{l:Text Onboarding.Privacy}">

@@ -56,7 +56,7 @@ internal sealed class WindowsDialogs : IDialogs
     // The styles are there only while the main window is: the tray menu asks with the message box of Windows.
     private static bool Show(string text, DialogKind kind, string? action = null)
     {
-        if (System.Windows.Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault(w => w.IsVisible) is { } owner)
+        if (System.Windows.Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault(w => w.IsVisible && w.WindowState != WindowState.Minimized) is { } owner)
         {
             return DialogWindow.Ask(owner, text, kind, action);
         }

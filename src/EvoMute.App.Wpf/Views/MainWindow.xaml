@@ -103,7 +103,7 @@
                 <ContentControl Style="{StaticResource Step}" Tag="{Binding Settings.OnboardingAtTest}" c:Look.Done="{Binding Settings.TestDone, Mode=OneWay}" Content="{l:Text Onboarding.Title.3}" />
                 <ContentControl Style="{StaticResource Step}" Tag="{Binding Settings.OnboardingAtEnd}" Content="{l:Text Onboarding.Title.4}" />
             </StackPanel>
-            <pages:OnboardingPage Grid.Column="1" DataContext="{Binding Settings}">
+            <pages:OnboardingPage x:Name="Onboarding" Grid.Column="1" DataContext="{Binding Settings}">
                 <pages:OnboardingPage.Style>
                     <Style TargetType="UserControl">
                         <Style.Triggers>
